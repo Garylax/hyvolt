@@ -1,20 +1,25 @@
-import { catalog, gear, type Exercise } from './catalog'
-export type Day = { minutes: number; place: number; sport: string }
+import { catalog, type Exercise } from './catalog'
+import { dateKey, type Schedule } from './schedule'
 export const initial = {
   goal: 0,
   frequency: 2,
   usual: 20,
-  level: 1,
-  max: null as number | null,
-  days: Array.from({ length: 7 }, (_, i): Day => ({
-    minutes: [0, 2, 4].includes(i) ? 20 : 0,
-    place: 0,
-    sport: '',
-  })),
-  places: [[0, 1], gear.map((_, i) => i), [], []] as number[][],
-  location: '',
+  maxima: [null, null, null, null] as (number | null)[],
+  schedule: {
+    mode: 'fixed',
+    anchor: dateKey(),
+    interval: 2,
+    duration: 20,
+    days: Array.from({ length: 7 }, (_, i) => ({
+      minutes: [0, 2, 4].includes(i) ? 20 : 0,
+      place: 0,
+    })),
+    overrides: {},
+  } as Schedule,
+  places: [{ name: '', items: [] as number[] }],
+  sex: 1,
   avoid: [] as number[],
-  personal: ['', '', '', ''],
+  personal: ['', '', ''],
   warm: true,
   stretch: true,
   progress: 0,
@@ -31,40 +36,81 @@ export type Options = {
   free: boolean
 }
 export type Step = {
+  cycle?: number
+  slot?: number
   ex?: Exercise
   seconds: number
   reps: number
   kind: 'rest' | 'warm' | 'stretch' | 'work'
 }
+
+export function intensity(p: Profile) {
+  const scores = p.maxima.flatMap((m, i) =>
+    m === null ? [] : [m / [20, 8, 35, 60][i]],
+  )
+  if (!scores.length) return 0
+  const score = scores.reduce((a, b) => a + b, 0) / scores.length
+  return score >= 1 ? 2 : score >= 0.45 ? 1 : 0
+}
 export function pool(p: Profile, o: Options) {
-  return [...catalog, ...p.custom].filter(
+  return [...p.custom, ...catalog].filter(
     (e) =>
-      e.gear.every((g) => p.places[o.place].includes(g)) &&
+      e.gear.every((g) => p.places[o.place].items.includes(g)) &&
       !p.avoid.includes(e.zone) &&
       !o.avoid.includes(e.zone) &&
-      (!e.advanced || o.intensity === 2),
+      (e.zone === 1 && e.gear.includes(2) && e.advanced
+        ? (p.maxima[1] ?? 0) > 0
+        : !e.advanced || o.intensity === 2) &&
+      !(e === catalog[0] && (p.maxima[0] ?? (o.intensity ? 2 : 0)) < 2),
   )
 }
-export function generate(p: Profile, o: Options): Step[] {
+
+function target(p: Profile, o: Options, ex: Exercise): Step {
+  const max = p.maxima[ex.zone]
+  const base =
+    4 +
+    Math.min(2, Math.floor(p.frequency / 2)) +
+    [0, 1, 1, -1][p.goal] +
+    o.intensity * 2
+  const measured = max != null && (ex.timed ? ex.zone === 3 : ex.zone < 3)
+  const amount = measured ? Math.ceil(max * 0.5) : ex.timed ? base * 3 : base
+  const goal = Math.max(
+    1,
+    Math.min(
+      ex.timed ? 60 : 20,
+      measured ? Math.max(1, max) : Infinity,
+      amount + p.progress * (ex.timed ? 3 : 1),
+    ),
+  )
+  return {
+    kind: 'work',
+    ex,
+    seconds: ex.timed ? goal : goal * 3,
+    reps: ex.timed ? 0 : goal,
+  }
+}
+export function generate(
+  p: Profile,
+  o: Options,
+  swaps: Record<number, Exercise> = {},
+): Step[] {
   const allowed = pool(p, o)
   const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
-  const otherSport = !o.free && p.days.some((d) => d.minutes && d.sport)
-  const orders = [
-    [0, 2, 1, 4, 3],
-    [2, 0, 1, 3],
-    [4, 2, 4, 3, 0, 1],
-    [2, 3, 4, 0, 1],
-  ]
   const order =
     o.zone >= 0
       ? [o.zone]
-      : orders[p.goal].filter((z) => !otherSport || z !== 4)
+      : [
+          [0, 2, 1, 4, 3],
+          [2, 0, 1, 3],
+          [4, 2, 4, 3, 0, 1],
+          [2, 3, 4, 0, 1],
+        ][p.goal]
   const groups = order
     .map((z) => allowed.filter((e) => e.zone === z))
     .filter((g) => g.length)
   if (!groups.length && o.zone < 0 && allowed.length) groups.push(allowed)
   let left = Math.floor(o.minutes * 60)
-  if (!groups.length || left < 10 || !Number.isFinite(left)) return []
+  if (!groups.length || !Number.isFinite(left) || left < 10) return []
   const extra = mobility.length ? Math.min(60, Math.floor(left / 5)) : 0
   const steps: Step[] = []
   if (p.warm && extra) {
@@ -73,37 +119,48 @@ export function generate(p: Profile, o: Options): Step[] {
   }
   const end = p.stretch ? extra : 0
   left -= end
-  const effort = Math.max(0, Math.min(2, o.intensity))
-  for (let i = 0; left >= 6; i++) {
-    const group = groups[(i + o.day) % groups.length]
-    const ex = group[(Math.floor(i / groups.length) + o.day) % group.length]
-    const tabata = ex.zone === 4 && ex.timed
-    const reps = Math.max(3, Math.min(18, 6 + effort * 3 + p.progress))
-    const seconds = Math.min(
-      left,
-      tabata ? 20 : ex.timed ? 20 + effort * 10 : reps * 3,
-    )
-    steps.push({
-      kind: 'work',
-      seconds,
-      ex,
-      reps:
-        ex.zone === 5 && ex.timed ? 0 : Math.floor(seconds / (tabata ? 2 : 3)),
-    })
-    left -= seconds
-    const rest = tabata
-      ? 10
-      : Math.max(10, 30 - effort * 6 + (p.goal === 1 ? 10 : 0) - 2 * p.progress)
-    if (left < rest + 12) break
-    steps.push({ kind: 'rest', seconds: rest, reps: 0 })
-    left -= rest
+  const rest = Math.max(
+    10,
+    30 - o.intensity * 6 + (p.goal === 1 ? 10 : 0) - 2 * p.progress,
+  )
+  const circuit: Step[] = []
+  let cost = 0
+  const count = Math.max(
+    groups.length,
+    Math.min(8, new Set(groups.flat()).size, Math.floor(o.minutes / 3)),
+  )
+  for (let slot = 0; slot < count; slot++) {
+    const group = groups[(slot + o.day) % groups.length]
+    const original =
+      group[(Math.floor(slot / groups.length) + o.day) % group.length]
+    const replacement = swaps[slot]
+    const ex = group.includes(replacement) ? replacement : original
+    const step = target(p, o, ex)
+    if (cost + step.seconds > left) {
+      if (slot) break
+      step.seconds = ex.timed ? left : Math.floor(left / 3) * 3
+      if (!ex.timed) step.reps = step.seconds / 3
+    }
+    circuit.push({ ...step, slot })
+    cost += step.seconds + rest
+  }
+  const cycles = Math.floor((left + rest) / cost)
+  for (let cycle = 0; cycle < cycles; cycle++) {
+    for (const step of circuit) {
+      steps.push({ ...step, cycle })
+      if (cycle < cycles - 1 || step !== circuit.at(-1))
+        steps.push({
+          kind: 'rest',
+          seconds: rest,
+          reps: 0,
+          cycle,
+          slot: step.slot,
+        })
+    }
   }
   if (end)
     steps.push({ kind: 'stretch', seconds: end, reps: 0, ex: mobility.at(-1) })
   return steps
-}
-export function dateKey(d = new Date()) {
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-')
 }
 export type Run = {
   options: Options
@@ -113,7 +170,8 @@ export type Run = {
   inStep: number
   paused: boolean
   date: string
-  actual: number[]
+  skipped: number[]
+  countdown: number
   early: boolean
   completed?: number
 }
@@ -125,6 +183,9 @@ export function tick(run: Run, delta: number) {
   if (run.paused || done(run)) return run
   let r = { ...run },
     budget = r.options.minutes * 60
+  const wait = Math.min(delta, r.countdown)
+  r.countdown -= wait
+  delta -= wait
   delta = Math.min(delta, budget - r.elapsed)
   r.elapsed += delta
   r.inStep += delta

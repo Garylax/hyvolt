@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { initial, generate, tick, done, type Options, type Run } from './engine'
+import {
+  initial,
+  intensity,
+  generate,
+  tick,
+  done,
+  type Options,
+  type Run,
+} from './engine'
 import { catalog } from './catalog'
 const base: Options = {
   minutes: 10,
@@ -39,9 +47,9 @@ describe('Planification', () => {
     const p = {
       ...initial,
       custom: [custom],
-      places: [[], [0], [1], [0, 1], initial.places[1]],
+      places: [[], [0], [1], [0, 1]].map((items) => ({ items, name: 'Test' })),
     }
-    for (const [place, list] of p.places.entries()) {
+    for (const [place, { items: list }] of p.places.entries()) {
       const steps = generate(p, {
         ...base,
         minutes: 60,
@@ -65,18 +73,31 @@ describe('Planification', () => {
     expect(generate(p, { ...base, zone: 0 })).toEqual([])
     expect(generate(p, { ...base, minutes: 0 })).toEqual([])
   })
-  it('compte le sport externe comme du cardio et reste déterministe', () => {
-    const p = {
-      ...initial,
-      days: [{ minutes: 30, sport: 'Badminton', place: 0 }],
-    }
-    expect(generate(p, base).some((s) => s.ex?.zone === 4)).toBe(false)
-    expect(generate(initial, base)).toEqual(generate(initial, base))
-    expect(generate(initial, base).some((s) => s.ex?.zone === 4)).toBe(true)
+  it('répète le même cycle et adapte les objectifs selon la calibration', () => {
+    const p = { ...initial, maxima: [18, null, 30, 40] }
+    const steps = generate(p, { ...base, minutes: 20 })
+    expect(steps).toEqual(generate(p, { ...base, minutes: 20 }))
+    const first = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
+    expect(first[0].reps).toBe(9)
+    expect(first[1].reps).toBe(15)
+    expect(first.map((s) => s.ex)).toEqual(
+      steps.filter((s) => s.kind === 'work' && s.cycle === 1).map((s) => s.ex),
+    )
+    expect(intensity(initial)).toBe(0)
+    expect(intensity(p)).toBe(1)
+  })
+  it('module le départ prudent selon le rythme et le ressenti', () => {
+    const reps = (frequency: number, progress = 0) =>
+      generate(
+        { ...initial, frequency, progress },
+        { ...base, intensity: 0 },
+      ).find((s) => s.kind === 'work')!.reps
+    expect(reps(0)).toBeLessThan(reps(4))
+    expect(reps(0, -1)).toBeLessThan(reps(0))
   })
 })
-it('enchaîne le Tabata, fige les pauses et coupe au plafond même après un repos prolongé', () => {
-  const options = { ...base, zone: 4, minutes: 1 }
+it('décompte avant le départ, fige les pauses et coupe au plafond', () => {
+  const options = { ...base, zone: 4, minutes: 2 }
   const steps = generate({ ...initial, warm: false, stretch: false }, options)
   const r: Run = {
     steps,
@@ -87,14 +108,16 @@ it('enchaîne le Tabata, fige les pauses et coupe au plafond même après un rep
     early: false,
     date: '',
     paused: false,
-    actual: [],
+    skipped: [],
+    countdown: 3,
   }
   expect(tick({ ...r, paused: true }, 50).elapsed).toBe(0)
-  expect(tick(r, 20).steps[tick(r, 20).index].kind).toBe('rest')
-  expect(tick(r, 30).index).toBe(2)
-  steps[1].seconds += 20
-  const end = tick(r, 80)
-  expect(end.elapsed).toBe(60)
+  expect(tick(r, 2).countdown).toBe(1)
+  expect(tick(r, 3).elapsed).toBe(0)
+  expect(tick(r, 3 + steps[0].seconds).index).toBe(1)
+  steps[1].seconds += 120
+  const end = tick(r, 150)
+  expect(end.elapsed).toBe(120)
   expect(done(end)).toBe(true)
   expect(end.early).toBe(true)
 })
@@ -108,4 +131,19 @@ it('garde la mobilité personnalisée en répétitions hors des phases au chrono
       .filter((s) => s.kind === 'warm' || s.kind === 'stretch')
       .every((s) => s.ex?.timed),
   ).toBe(true)
+})
+
+it('remplace toutes les occurrences, recalcule le chrono et écarte le matériel absent', () => {
+  const options = { ...base, zone: 3, minutes: 15 }
+  const deadBug = catalog.find((e) => e.name[0] === 'Dead bug')!
+  const work = generate(initial, options, { 0: deadBug }).filter(
+    (s) => s.kind === 'work' && s.slot === 0,
+  )
+  expect(work.length).toBeGreaterThan(1)
+  expect(work.every((s) => s.ex === deadBug && s.reps > 0)).toBe(true)
+  const push = { ...base, zone: 0 }
+  const incline = catalog.find((e) => e.name[0] === 'Pompes inclinées')!
+  expect(generate(initial, push, { 0: incline })).toEqual(
+    generate(initial, push),
+  )
 })

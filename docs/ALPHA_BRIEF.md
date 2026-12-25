@@ -101,3 +101,11 @@ Coach IA, course à pied, nutrition, social, compte, backend, intégrations
 Si une question se pose pendant le développement, ou si un outil externe
 serait utile (ex. Claude Design), Muse met en pause et demande à Gary avant
 de continuer ou d'utiliser l'outil.
+
+## Quota (Gary, 25/12/2026)
+
+Gary ne veut pas que Muse brûle ses tokens sur des contournements. Pour les
+prochains builds APK : réutiliser le script de build manuel existant
+(~/workspace/.hyvolt-apk-build/build.sh, keystore debug conservé) plutôt que
+ré-itérer à la main, ou passer par GitHub Actions si le fichier workflow est
+ajouté au dépôt. Préférer Codex et les scripts rejouables à l'itération Muse.

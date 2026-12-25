@@ -22,23 +22,12 @@ export type Exercise = {
   tip: Pair
   zone: number
   gear: number[]
-  pose: string
   timed: boolean
   advanced: boolean
 }
-const rows: [
-  number,
-  string,
-  string,
-  string,
-  string,
-  string,
-  number?,
-  string?,
-][] = [
+const rows: [number, string, string, string, string, number?, string?][] = [
   [
     0,
-    'push',
     'Pompes',
     'Push-ups',
     'Garde le corps aligné.',
@@ -46,7 +35,6 @@ const rows: [
   ],
   [
     0,
-    'knees',
     'Pompes sur genoux',
     'Knee push-ups',
     'Aligne épaules, hanches et genoux.',
@@ -54,7 +42,6 @@ const rows: [
   ],
   [
     0,
-    'incline',
     'Pompes inclinées',
     'Incline push-ups',
     'Place les mains sur une table fixe.',
@@ -63,7 +50,6 @@ const rows: [
   ],
   [
     0,
-    'push',
     'Pompes serrées',
     'Close-grip push-ups',
     'Garde les coudes près du corps.',
@@ -73,7 +59,6 @@ const rows: [
   ],
   [
     0,
-    'press',
     'Développé au sol',
     'Floor press',
     'Descends les coudes doucement au sol.',
@@ -82,7 +67,6 @@ const rows: [
   ],
   [
     0,
-    'reach',
     'Développé militaire',
     'Overhead press',
     'Monte les haltères sans cambrer.',
@@ -91,7 +75,6 @@ const rows: [
   ],
   [
     0,
-    'down',
     'Extension triceps',
     'Triceps pushdown',
     'Garde les coudes fixes.',
@@ -100,7 +83,6 @@ const rows: [
   ],
   [
     1,
-    'prone',
     'Tirage au sol',
     'Prone pull-down',
     'Sur le ventre, ramène les coudes vers les côtes.',
@@ -108,7 +90,6 @@ const rows: [
   ],
   [
     1,
-    'prone',
     'Ange inversé',
     'Reverse snow angel',
     'Balaye le sol des bras sans hausser les épaules.',
@@ -116,7 +97,6 @@ const rows: [
   ],
   [
     1,
-    'hang',
     'Tractions',
     'Pull-ups',
     'Tire les coudes vers les hanches.',
@@ -126,17 +106,14 @@ const rows: [
   ],
   [
     1,
-    'hang',
     'Suspension active',
     'Active hang',
     'Éloigne les épaules des oreilles.',
     'Draw shoulders away from ears.',
     2,
-    't',
   ],
   [
     1,
-    'row',
     'Rowing haltères',
     'Dumbbell row',
     'Ramène les charges vers la taille.',
@@ -145,7 +122,6 @@ const rows: [
   ],
   [
     1,
-    'curl',
     'Curl biceps',
     'Biceps curl',
     'Monte sans balancer le buste.',
@@ -154,7 +130,6 @@ const rows: [
   ],
   [
     1,
-    'row',
     'Rowing élastique',
     'Band row',
     'Bloque la bande sous les pieds et tire vers toi.',
@@ -163,24 +138,15 @@ const rows: [
   ],
   [
     1,
-    'seat',
     'Tirage horizontal',
     'Seated cable row',
     'Rapproche les omoplates en tirant.',
     'Squeeze shoulder blades together.',
     4,
   ],
+  [2, 'Squats', 'Squats', 'Garde les talons au sol.', 'Keep heels down.'],
   [
     2,
-    'squat',
-    'Squats',
-    'Squats',
-    'Garde les talons au sol.',
-    'Keep heels down.',
-  ],
-  [
-    2,
-    'lunge',
     'Fentes arrière',
     'Reverse lunges',
     'Recule en alternant les jambes.',
@@ -188,7 +154,6 @@ const rows: [
   ],
   [
     2,
-    'bridge',
     'Pont fessier',
     'Glute bridge',
     'Pousse dans les talons pour lever le bassin.',
@@ -196,7 +161,6 @@ const rows: [
   ],
   [
     2,
-    'stand',
     'Mollets debout',
     'Calf raises',
     'Monte sur les pointes puis redescends lentement.',
@@ -204,7 +168,6 @@ const rows: [
   ],
   [
     2,
-    'squat',
     'Goblet squat',
     'Goblet squat',
     'Garde un haltère contre la poitrine.',
@@ -213,7 +176,6 @@ const rows: [
   ],
   [
     2,
-    'row',
     'Soulevé de terre roumain',
     'Romanian deadlift',
     'Recule les hanches, haltères près des jambes.',
@@ -222,7 +184,6 @@ const rows: [
   ],
   [
     2,
-    'lunge',
     'Montées sur banc',
     'Step-ups',
     'Pose le pied entier sur le banc stable.',
@@ -231,7 +192,6 @@ const rows: [
   ],
   [
     2,
-    'seat',
     'Presse à jambes',
     'Leg press',
     'Garde le bassin contre le dossier.',
@@ -240,7 +200,6 @@ const rows: [
   ],
   [
     3,
-    'plank',
     'Planche',
     'Plank',
     'Serre les abdos sans creuser le dos.',
@@ -250,7 +209,6 @@ const rows: [
   ],
   [
     3,
-    'press',
     'Dead bug',
     'Dead bug',
     'Allonge bras et jambe opposés au ras du sol.',
@@ -258,7 +216,6 @@ const rows: [
   ],
   [
     3,
-    'knees',
     'Bird dog',
     'Bird dog',
     'À quatre pattes, étends un bras et la jambe opposée.',
@@ -266,7 +223,6 @@ const rows: [
   ],
   [
     3,
-    'crunch',
     'Crunch',
     'Crunch',
     'Décolle les épaules sans tirer sur la nuque.',
@@ -274,7 +230,6 @@ const rows: [
   ],
   [
     3,
-    'push',
     'Touches épaules',
     'Shoulder taps',
     'Touche chaque épaule sans tourner le bassin.',
@@ -282,7 +237,6 @@ const rows: [
   ],
   [
     3,
-    'crunch',
     'Hollow hold',
     'Hollow hold',
     'Garde le bas du dos au sol, jambes tendues.',
@@ -292,7 +246,6 @@ const rows: [
   ],
   [
     4,
-    'run',
     'Marche active',
     'Fast march',
     'Balance les bras en rythme.',
@@ -300,7 +253,6 @@ const rows: [
   ],
   [
     4,
-    'jack',
     'Jumping jacks',
     'Jumping jacks',
     'Amortis chaque réception.',
@@ -308,7 +260,6 @@ const rows: [
   ],
   [
     4,
-    'run',
     'Montées de genoux',
     'High knees',
     'Monte les genoux en gardant le buste droit.',
@@ -316,7 +267,6 @@ const rows: [
   ],
   [
     4,
-    'climb',
     'Mountain climbers',
     'Mountain climbers',
     'Ramène les genoux vers la poitrine en alternance.',
@@ -326,7 +276,6 @@ const rows: [
   ],
   [
     4,
-    'jack',
     'Pas latéraux',
     'Side steps',
     'Fais un pas de chaque côté, genoux souples.',
@@ -334,7 +283,6 @@ const rows: [
   ],
   [
     4,
-    'seat',
     'Vélo stationnaire',
     'Stationary bike',
     'Pédale à cadence régulière.',
@@ -343,7 +291,6 @@ const rows: [
   ],
   [
     5,
-    'jack',
     'Cercles de bras',
     'Arm circles',
     'Dessine de petits cercles puis agrandis-les.',
@@ -351,7 +298,6 @@ const rows: [
   ],
   [
     5,
-    'stand',
     'Rotations du buste',
     'Torso twists',
     'Tourne doucement, bassin fixe.',
@@ -359,7 +305,6 @@ const rows: [
   ],
   [
     5,
-    'knees',
     'Dos rond, dos creux',
     'Cat-cow',
     'À quatre pattes, arrondis puis déroule le dos.',
@@ -367,7 +312,6 @@ const rows: [
   ],
   [
     5,
-    'lunge',
     'Étirement des hanches',
     'Hip stretch',
     'En fente basse, avance doucement le bassin puis change de côté.',
@@ -375,7 +319,6 @@ const rows: [
   ],
   [
     5,
-    'reach',
     'Étirement latéral',
     'Side stretch',
     'Bras en haut, incline-toi doucement de chaque côté.',
@@ -383,9 +326,8 @@ const rows: [
   ],
 ]
 export const catalog: Exercise[] = rows.map(
-  ([zone, pose, a, b, c, d, g = -1, mode = '']) => ({
+  ([zone, a, b, c, d, g = -1, mode = '']) => ({
     zone,
-    pose,
     name: [a, b],
     tip: [c, d],
     gear: g < 0 ? [] : [g],

@@ -11,20 +11,23 @@ import {
   Moon,
   CheckCircle2,
 } from 'lucide-react'
-import { Setup } from './Setup'
-import { Library, Prepare, Reminders, type Reminder } from './Extras'
+import { Setup, type Editor } from './Setup'
+import { Library, Prepare } from './Extras'
 import {
   initial,
-  dateKey,
+  intensity,
   done,
   type Profile,
   type Run,
   type Options,
 } from './engine'
 import { Player, clock, type Result } from './Player'
-import { Week, weekdays, goals, places, Switch } from './ui'
+import { goals } from './ui'
+import { dateKey, offset, planned, type Day } from './schedule'
+import { WeekView, Calendar, Streak } from './Planning'
+import { SettingsMenu, Reminders } from './Settings'
 import { zones } from './catalog'
-import { enableSound } from './native'
+import { enableSound, type Reminder, remind } from './native'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
@@ -33,48 +36,76 @@ type Entry = Result & {
   elapsed: number
   free: boolean
   early: boolean
-  sets: { name: string[]; actual: number }[]
+  sets: { name: string[] }[]
 }
 type Data = {
-  version: 1
+  version: 2
   profile: Profile
   ready: boolean
   l: number
-  light: boolean
+  theme: number
+  past: Record<string, Day>
+  since: string
   run?: Run
   history: Entry[]
   reminder: Reminder
 }
-const key = 'hyvolt.v1'
+const key = 'hyvolt.v2'
 function read(): Data {
-  const raw = localStorage.getItem(key)
-  if (raw) {
-    const data: Data = JSON.parse(raw)
-    if (data.run?.date !== dateKey()) delete data.run
-    if (data.run) data.run.paused = true
-    return data
+  try {
+    const d: Data = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (
+      d?.version === 2 &&
+      d.profile?.schedule?.days.length === 7 &&
+      d.profile.places.length &&
+      Array.isArray(d.history) &&
+      d.reminder &&
+      d.past &&
+      Number.isFinite(Date.parse(d.since))
+    ) {
+      if (d.run?.date !== dateKey()) delete d.run
+      if (d.run && !done(d.run)) d.run.paused = true
+      return d
+    }
+  } catch {
+    /* Start fresh if storage is unavailable or unreadable. */
   }
   return {
-    version: 1,
+    version: 2,
     profile: initial,
     ready: false,
     l: 0,
-    light: false,
+    theme: 1,
     history: [],
-    reminder: { days: [], time: '08:00' },
+    past: {},
+    since: dateKey(),
+    reminder: { enabled: false, days: [], time: '08:00', delay: 15, count: 1 },
   }
 }
 function App() {
   const [data, set] = useState(read)
-  const { profile: p, l, light, ready, run, history } = data
+  const { profile: p, l, theme, ready, run, history } = data
   const [tab, select] = useState(0),
-    [page, open] = useState(run && done(run) ? 'play' : ''),
+    [page, open] = useState(''),
     [draft, edit] = useState(p)
   const [options, prepare] = useState<Options>()
   const [today, date] = useState(dateKey()),
     [error, fail] = useState(false)
   const day = (new Date().getDay() + 6) % 7,
-    d = p.days[day]
+    d = planned(p.schedule, today)
+  const [parent, back] = useState('')
+  const [reminderError, report] = useState(false)
+  const light = theme === 0
+  const dates = new Set(history.filter((e) => e.sets.length).map((e) => e.date))
+  const editor = ['profile', 'locations', 'week', 'calibration'].includes(page)
+    ? (page as Editor)
+    : undefined
+  function configure(name: string) {
+    edit(p)
+    back(page)
+    go(name)
+  }
+
   function change(v: Partial<Data>) {
     set((old) => ({ ...old, ...v }))
   }
@@ -101,8 +132,42 @@ function App() {
   }, [data])
   useEffect(() => {
     document.documentElement.lang = l ? 'en' : 'fr'
-    document.body.classList.toggle('light', light)
-  }, [l, light])
+    const media = window.matchMedia?.('(prefers-color-scheme: light)')
+    const apply = () =>
+      document.body.classList.toggle(
+        'light',
+        light || (theme === 2 && !!media?.matches),
+      )
+    apply()
+    media?.addEventListener('change', apply)
+    return () => media?.removeEventListener('change', apply)
+  }, [l, theme])
+  useEffect(() => {
+    if (!ready || data.since >= today) return
+    const past = { ...data.past }
+    for (let key = data.since; key < today; key = dateKey(offset(key, 1))) {
+      const day = planned(p.schedule, key)
+      if (day.minutes) past[key] = day
+    }
+    change({ past, since: today })
+  }, [today, ready])
+  useEffect(() => {
+    let active = true
+    remind(data.reminder, p.schedule, l)
+      .then(() => {
+        if (active && data.reminder.enabled) report(false)
+      })
+      .catch(() => {
+        if (active) {
+          report(true)
+          if (data.reminder.enabled)
+            change({ reminder: { ...data.reminder, enabled: false } })
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [data.reminder, p.schedule, l, today])
   useEffect(() => {
     function refresh() {
       date(dateKey())
@@ -122,24 +187,22 @@ function App() {
   }, [today])
   const tabs = [
     t('Aujourd’hui', 'Today'),
-    t('Programme', 'Plan'),
-    t('Exercices', 'Exercises'),
+    t('Mon programme', 'My plan'),
+    t('Mes exercices', 'My exercises'),
   ]
-  const days = weekdays[l].split(' ')
-  const setup = !ready || page === 'profile'
+
+  const setup = !ready || !!editor
   const playing = page === 'play' && run
-  const trained = history.some((e) => !e.free && e.date === today)
-  const scheduled = d.minutes > 0 && !d.sport && !trained
+  const trained = dates.has(today)
+  const scheduled = d.minutes > 0 && !trained
   function launch(free: boolean) {
-    const intensity =
-      p.max === null ? p.level : p.max < 8 ? 0 : p.max < 21 ? 1 : 2
     prepare({
       day,
       free,
       place: free ? 0 : d.place,
       minutes: free ? 15 : d.minutes,
       zone: -1,
-      intensity,
+      intensity: intensity(p),
       avoid: [],
     })
     go('prepare')
@@ -155,7 +218,9 @@ function App() {
       sets: run.steps
         .slice(0, run.completed)
         .flatMap((s, i) =>
-          s.ex ? [{ name: s.ex.name, actual: run.actual[i] }] : [],
+          s.kind === 'work' && s.ex && !run.skipped.includes(i)
+            ? [{ name: s.ex.name }]
+            : [],
         ),
     }
     change({
@@ -169,7 +234,7 @@ function App() {
     })
     go('history')
   }
-  const historyTitle = t('Historique', 'History')
+  const historyTitle = t('Mon historique', 'My history')
   const settings = t('Réglages', 'Settings')
   const brand = (
     <div className="brand">
@@ -193,6 +258,11 @@ function App() {
           update={(fn) =>
             set((old) => (old.run ? { ...old, run: fn(old.run) } : old))
           }
+          abandon={() => {
+            change({ run: undefined })
+            select(0)
+            go()
+          }}
           leave={() => {
             select(0)
             go()
@@ -202,23 +272,23 @@ function App() {
       ) : (
         <>
           <header>
-            {page && !setup ? (
+            {page ? (
               <button
                 className="ghost"
                 aria-label={t('Retour', 'Back')}
-                onClick={() => go()}
+                onClick={() => go(editor || page === 'reminders' ? parent : '')}
               >
                 <ArrowLeft />
               </button>
             ) : (
               brand
             )}
-            {setup ? (
+            {!ready ? (
               <div className="row">
                 <button
                   className="ghost"
                   aria-label={t('Thème', 'Theme')}
-                  onClick={() => change({ light: !light })}
+                  onClick={() => change({ theme: light ? 1 : 0 })}
                 >
                   {light ? <Moon /> : <Sun />}
                 </button>
@@ -243,100 +313,138 @@ function App() {
               {...ctx}
               p={draft}
               patch={(v) => edit({ ...draft, ...v })}
-              cancel={ready ? () => go() : undefined}
-              finish={() => {
-                change({ profile: draft, ready: true })
-                select(ready ? 0 : 1)
-                go()
+              editor={editor}
+              finish={(beginner) => {
+                const maxima = draft.maxima.map((v, i) =>
+                  beginner ||
+                  (i === 1 && !draft.places.some((x) => x.items.includes(2)))
+                    ? null
+                    : v,
+                )
+                change({
+                  profile: {
+                    ...draft,
+                    maxima,
+                    places: draft.places.map((x) => ({
+                      ...x,
+                      name: x.name.trim(),
+                    })),
+                  },
+                  ready: true,
+                  ...(!ready ? { since: dateKey() } : {}),
+                })
+                if (!ready) select(0)
+                go(ready ? parent : '')
               }}
             />
           ) : (
             <div className="stack content" key={page + tab}>
+              {reminderError && (
+                <p role="alert">
+                  {t(
+                    'Rappels indisponibles. Vérifie les autorisations puis réessaie.',
+                    'Reminders unavailable. Check permissions and retry.',
+                  )}
+                </p>
+              )}
               {page === 'settings' ? (
-                <>
-                  <h1>{settings}</h1>
-                  <button onClick={() => change({ l: 1 - l })}>
-                    {l ? 'English → Français' : 'Français → English'}
-                  </button>
-                  <Switch
-                    label={t('Mode clair', 'Light theme')}
-                    on={light}
-                    set={(light) => change({ light })}
-                  />
-                  <button
-                    onClick={() => {
-                      edit(p)
-                      go('profile')
-                    }}
-                  >
-                    {t(
-                      'Modifier mon profil et mes lieux',
-                      'Edit profile and locations',
-                    )}
-                  </button>
-                  <Reminders
-                    {...ctx}
-                    value={data.reminder}
-                    save={(reminder) => change({ reminder })}
-                  />
-                  <small>HYVOLT · ALPHA 0.1</small>
-                </>
-              ) : page === 'week' ? (
-                <>
-                  <h1>{t('Ma semaine', 'My week')}</h1>
-                  <Week {...ctx} />
-                  <button className="primary" onClick={() => go()}>
-                    {t('Terminer', 'Done')}
-                  </button>
-                </>
+                <SettingsMenu
+                  {...ctx}
+                  theme={theme}
+                  language={(l) => change({ l })}
+                  appearance={(theme) => change({ theme })}
+                  open={configure}
+                  reminder={data.reminder}
+                  save={(reminder) => change({ reminder })}
+                />
+              ) : page === 'reminders' ? (
+                <Reminders
+                  {...ctx}
+                  value={data.reminder}
+                  save={(reminder) => {
+                    change({ reminder })
+                    go('settings')
+                  }}
+                />
               ) : page === 'history' ? (
                 <>
                   <h1>{historyTitle}</h1>
-                  {!history.length && (
-                    <p>
-                      {t(
-                        'Tes séances terminées apparaîtront ici.',
-                        'Completed workouts will appear here.',
-                      )}
-                    </p>
-                  )}
-                  {history.map((e, i) => (
-                    <details key={i}>
-                      <summary>
-                        {e.date} · {clock(e.elapsed)} ·{' '}
-                        {e.free ? t('Libre', 'Free') : tabs[1]}
-                      </summary>
-                      <p>
-                        {e.early ? t('Écourtée · ', 'Shortened · ') : ''}
-                        {
-                          [
-                            t('Facile', 'Easy'),
-                            t('Juste', 'Right'),
-                            t('Dur', 'Hard'),
-                          ][e.difficulty]
-                        }{' '}
-                        ·{' '}
-                        {e.fatigue
-                          ? t('Forte fatigue', 'High fatigue')
-                          : t('Fatigue normale', 'Normal fatigue')}
-                      </p>
-                      {e.pain.map((z) => (
-                        <p key={z}>
-                          {t('Douleur', 'Pain')} · {zones[z][l]}
+                  <Calendar l={l} t={t} dates={dates} past={data.past}>
+                    {(month) => {
+                      const entries = history.filter((e) =>
+                        e.date.startsWith(month),
+                      )
+                      return !entries.length ? (
+                        <p>
+                          {t(
+                            'Aucune séance ce mois-ci.',
+                            'No workouts this month.',
+                          )}
                         </p>
-                      ))}
-                      <p>
-                        {t('Ajustement', 'Adjustment')}{' '}
-                        {e.adjust > 0 ? '+' : ''}
-                        {e.adjust}
-                      </p>
-                      {e.sets.map((s, j) => (
-                        <p key={j}>
-                          {s.name[l]} {s.actual ? '× ' + s.actual : ''}
-                        </p>
-                      ))}
-                    </details>
-                  ))}
+                      ) : (
+                        entries.map((e, i) => {
+                          const counts = new Map<string, number>()
+                          for (const { name } of e.sets)
+                            counts.set(name[l], (counts.get(name[l]) ?? 0) + 1)
+                          return (
+                            <details key={month + i}>
+                              <summary>
+                                {offset(e.date).toLocaleDateString(
+                                  l ? 'en-GB' : 'fr-FR',
+                                  {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  },
+                                )}{' '}
+                                · {clock(e.elapsed)} ·{' '}
+                                {e.free ? t('Libre', 'Free') : tabs[1]}
+                              </summary>
+                              <p>
+                                {e.early
+                                  ? t('Écourtée · ', 'Shortened · ')
+                                  : ''}
+                                {
+                                  [
+                                    t('Facile', 'Easy'),
+                                    t('Juste', 'Right'),
+                                    t('Dur', 'Hard'),
+                                  ][e.difficulty]
+                                }{' '}
+                                ·{' '}
+                                {e.fatigue
+                                  ? t('Forte fatigue', 'High fatigue')
+                                  : t('Fatigue normale', 'Normal fatigue')}
+                              </p>
+                              {e.pain.map((z) => (
+                                <p key={z}>
+                                  {t('Douleur', 'Pain')} · {zones[z][l]}
+                                </p>
+                              ))}
+                              <p>
+                                {t('Variation d’intensité', 'Intensity change')}{' '}
+                                {e.adjust > 0 ? '+' : ''}
+                                {e.adjust}
+                              </p>
+                              {Array.from(counts, ([name, n]) => (
+                                <p key={name}>
+                                  {name} · ×{n}
+                                </p>
+                              ))}
+                              {!counts.size && (
+                                <p>
+                                  {t(
+                                    'Aucun exercice validé',
+                                    'No completed exercises',
+                                  )}
+                                </p>
+                              )}
+                            </details>
+                          )
+                        })
+                      )
+                    }}
+                  </Calendar>
                   <button
                     className="primary"
                     onClick={() => {
@@ -360,33 +468,14 @@ function App() {
                 <Library {...ctx} />
               ) : tab === 1 ? (
                 <>
-                  <h1>{t('Ta semaine', 'Your week')}</h1>
-                  <section>
-                    {p.days.map((x, i) => (
-                      <div
-                        className={'line ' + (i === day ? 'current' : '')}
-                        key={i}
-                      >
-                        <strong>{days[i]}</strong>
-                        <span>
-                          {x.minutes
-                            ? (i === day && trained
-                                ? t('Terminée', 'Done')
-                                : x.sport || places(p)[x.place][l]) +
-                              ' · ' +
-                              x.minutes +
-                              ' min'
-                            : t('Repos', 'Rest')}
-                        </span>
-                      </div>
-                    ))}
-                  </section>
+                  <h1>{t('Ma semaine', 'My week')}</h1>
+                  <WeekView {...ctx} completed={dates} past={data.past} />
                   <button className="primary" onClick={() => select(0)}>
                     {tabs[0]}
                     <ArrowRight />
                   </button>
-                  <button onClick={() => go('week')}>
-                    {t('Modifier la semaine', 'Edit schedule')}
+                  <button onClick={() => configure('week')}>
+                    {t('Modifier mon rythme', 'Edit schedule')}
                   </button>
                   <button className="ghost" onClick={() => go('history')}>
                     {historyTitle}
@@ -401,23 +490,36 @@ function App() {
                       month: 'long',
                     })}
                   </small>
-                  <h1>{tabs[0]}</h1>
+                  <div className="row between">
+                    <h1>{tabs[0]}</h1>
+                    <Streak dates={dates} t={t} />
+                  </div>
                   {run ? (
                     <section className="stack">
-                      <small>Pause · {clock(run.elapsed)}</small>
+                      <small>
+                        {done(run)
+                          ? t('Bilan à compléter', 'Review pending')
+                          : 'Pause'}{' '}
+                        · {clock(run.elapsed)}
+                      </small>
                       <h2>
-                        {run.steps[run.index]?.ex?.name[l] ||
-                          t('Repos', 'Rest')}
+                        {done(run)
+                          ? t('Mon bilan', 'My review')
+                          : run.steps[run.index]?.ex?.name[l] ||
+                            t('Repos', 'Rest')}
                       </h2>
                       <button
                         className="primary"
                         onClick={() => {
                           enableSound()
-                          change({ run: { ...run, paused: false } })
+                          if (!done(run))
+                            change({ run: { ...run, paused: false } })
                           go('play')
                         }}
                       >
-                        {t('Reprendre', 'Resume')}
+                        {done(run)
+                          ? t('Faire le bilan', 'Review workout')
+                          : t('Reprendre', 'Resume')}
                       </button>
                     </section>
                   ) : (
@@ -426,14 +528,12 @@ function App() {
                         {trained ? (
                           <>
                             <CheckCircle2 />
-                            <h2>{t('Séance enregistrée', 'Workout logged')}</h2>
+                            <h2>{t('Séance terminée', 'Workout complete')}</h2>
                           </>
                         ) : d.minutes ? (
                           <>
-                            <small>
-                              {d.sport ? 'Cardio' : places(p)[d.place][l]}
-                            </small>
-                            <h2>{d.sport || goals[p.goal][l]}</h2>
+                            <small>{p.places[d.place].name}</small>
+                            <h2>{goals[p.goal][l]}</h2>
                             <b>{d.minutes} min</b>
                           </>
                         ) : (
@@ -447,15 +547,6 @@ function App() {
                             >
                               {t('Préparer ma séance', 'Prepare workout')}
                               <ArrowRight />
-                            </button>
-                            <button
-                              className="ghost"
-                              onClick={() => launch(false)}
-                            >
-                              {t(
-                                'J’ai plus ou moins de temps',
-                                'I have more or less time',
-                              )}
                             </button>
                           </>
                         )}

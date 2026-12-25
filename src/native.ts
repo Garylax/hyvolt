@@ -1,26 +1,61 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
+import { dateKey, offset, planned, weekday, type Schedule } from './schedule'
 export const native = Capacitor.getPlatform() === 'android'
-export async function remind(days: number[], time: string, l: number) {
+export type Reminder = {
+  enabled: boolean
+  days: number[]
+  time: string
+  delay: number
+  count: number
+}
+export function reminderDates(r: Reminder, s: Schedule, now = new Date()) {
+  const dates: Date[] = []
+  const [hours, minutes] = r.time.split(':').map(Number)
+  if (!r.enabled) return dates
+  for (let i = 0; i <= 90; i++) {
+    const day = offset(dateKey(now), i)
+    if (
+      !planned(s, dateKey(day)).minutes ||
+      (r.days.length && !r.days.includes(weekday(day)))
+    )
+      continue
+    day.setHours(hours, minutes, 0, 0)
+    for (let j = 0; j < r.count; j++) {
+      const at = new Date(
+        day.getTime() - Math.round((r.delay * (r.count - j)) / r.count) * 60000,
+      )
+      if (at > now) dates.push(at)
+    }
+  }
+  return dates
+}
+// Keep rapid changes in order while Android is handling a permission prompt.
+let pending = Promise.resolve()
+export function remind(r: Reminder, s: Schedule, l: number) {
+  const scheduled = pending.then(() => reschedule(r, s, l))
+  pending = scheduled.catch(() => {})
+  return scheduled
+}
+async function reschedule(r: Reminder, s: Schedule, l: number) {
   if (!native) return
   if (
-    days.length &&
+    r.enabled &&
     (await LocalNotifications.requestPermissions()).display !== 'granted'
   )
     throw Error()
-  const [hour, minute] = time.split(':').map(Number)
   const { notifications } = await LocalNotifications.getPending()
   if (notifications.length) await LocalNotifications.cancel({ notifications })
-  if (days.length)
+  const dates = reminderDates(r, s)
+  if (dates.length)
     await LocalNotifications.schedule({
-      notifications: days.map((i) => ({
+      notifications: dates.map((at, i) => ({
         id: i + 1,
         title: 'HYVOLT',
-        body: l ? 'Time for your workout.' : 'C’est l’heure de ta séance.',
-        schedule: {
-          on: { weekday: ((i + 1) % 7) + 1, hour, minute, second: 0 },
-          repeats: true,
-        },
+        body: l
+          ? 'Your workout starts at ' + r.time
+          : 'Ta séance commence à ' + r.time,
+        schedule: { at },
       })),
     })
 }
