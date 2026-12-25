@@ -1,7 +1,8 @@
+import { useBack } from './navigation'
+import { Injuries } from './Injuries'
 import { useState } from 'react'
 import {
   ArrowRight,
-  ArrowLeft,
   Layers,
   Dumbbell,
   Activity,
@@ -21,7 +22,8 @@ import {
   Equipment,
   clock,
   Duration,
-  Avoid,
+  Back,
+  Modal,
   Wheel,
   Segments,
   Select,
@@ -34,6 +36,7 @@ import { dateKey } from './schedule'
 
 function Locations({ p, patch, t, l }: Context) {
   const [index, choose] = useState(0)
+  const [deleting, ask] = useState<boolean>()
   const multiple = p.places.length > 1
   const current = p.places[index]
   const update = (v: Partial<typeof current>) =>
@@ -56,9 +59,16 @@ function Locations({ p, patch, t, l }: Context) {
         ...s,
         days: s.days.map((d) => ({ ...d, place: place(d.place) })),
         place: place(s.place),
+        overrides: Object.fromEntries(
+          Object.entries(s.overrides ?? {}).map(([day, d]) => [
+            day,
+            { ...d, place: place(d.place) },
+          ]),
+        ),
       },
     })
     choose(0)
+    ask(undefined)
   }
   const all = current.items.length === gear.length
   return (
@@ -70,9 +80,35 @@ function Locations({ p, patch, t, l }: Context) {
         ]}
         value={Number(multiple)}
         set={(i) => {
-          if (!!i !== multiple) i ? add() : remove(true)
+          if (!!i !== multiple) i ? add() : ask(true)
         }}
       />
+      {deleting != null && (
+        <Modal
+          title={t('Confirmer la suppression ?', 'Confirm deletion?')}
+          close={() => ask(undefined)}
+        >
+          <p>
+            {deleting
+              ? t(
+                  'Seul le premier lieu sera conservé.',
+                  'Only the first location will be kept.',
+                )
+              : t(
+                  'Supprimer ce lieu et son matériel',
+                  'Remove this location and its equipment',
+                ) +
+                ' · ' +
+                current.name}
+          </p>
+          <button onClick={() => ask(undefined)}>
+            {t('Annuler', 'Cancel')}
+          </button>
+          <button className="danger" onClick={() => remove(deleting)}>
+            {t('Supprimer', 'Delete')}
+          </button>
+        </Modal>
+      )}
       {multiple && (
         <>
           <div className="chips">
@@ -90,7 +126,7 @@ function Locations({ p, patch, t, l }: Context) {
               {t('Ajouter', 'Add')}
             </button>
           </div>
-          <button className="remove" onClick={() => remove()}>
+          <button className="remove" onClick={() => ask(false)}>
             <Trash2 size={18} />
             {t('Supprimer ce lieu', 'Remove this location')}
           </button>
@@ -152,28 +188,24 @@ function Personal({ p, patch, t }: Context) {
           }
           return (
             <div key={i}>
-              <strong>{label}</strong>
+              <div className="row between">
+                <strong>{label}</strong>
+                <button
+                  className="ghost"
+                  aria-pressed={!!value}
+                  onClick={() => change(value ? null : start)}
+                >
+                  {value ? t('Effacer', 'Clear') : t('Choisir', 'Set')}
+                </button>
+              </div>
               <Wheel
                 min={[1, 50, 10][i]}
                 max={[120, 250, 350][i]}
+                jumps={[1, 5]}
                 label={label}
                 value={value ? Number(value) : start}
                 set={change}
               />
-              <button
-                className="ghost"
-                aria-pressed={!!value}
-                onClick={() => change(value ? null : start)}
-              >
-                {value ? (
-                  <>
-                    <Check size={16} />
-                    {value}
-                  </>
-                ) : (
-                  t('Choisir', 'Set')
-                )}
-              </button>
             </div>
           )
         })}
@@ -202,11 +234,24 @@ function Calibration({
   skip,
   beginner,
 }: Context & { skip: () => void; beginner: boolean }) {
+  const [baseline] = useState(p.maxima)
   const [disabled, disable] = useState<number[]>([])
   const [previous, remember] = useState(p.maxima)
   return (
     <>
-      <button aria-pressed={beginner} onClick={skip}>
+      <p>
+        {t(
+          'Après échauffement, indique le maximum de répétitions d’affilée pour chaque exercice et le temps maximal tenu en gainage. Chaque test est facultatif.',
+          'Warm up, then enter your maximum consecutive reps and longest plank hold. Every test is optional.',
+        )}
+      </p>
+      <p>
+        {t(
+          'Refais le point chaque mois pour suivre tes progrès et ajuster tes programmes.',
+          'Retest monthly to track progress and update your plans.',
+        )}
+      </p>
+      <button className="skip-test" aria-pressed={beginner} onClick={skip}>
         {beginner
           ? t('Rétablir mes valeurs', 'Restore my results')
           : t(
@@ -223,12 +268,6 @@ function Calibration({
         </p>
       ) : (
         <>
-          <p>
-            {t(
-              'Échauffe-toi avant de tester tes maximums. Chaque test est facultatif.',
-              'Warm up before testing your limits. Every test is optional.',
-            )}
-          </p>
           {[
             t('Pompes', 'Push-ups'),
             t('Tractions', 'Pull-ups'),
@@ -266,38 +305,23 @@ function Calibration({
                     {t('Je ne sais pas', 'I don’t know')}
                   </button>
                 </div>
-                <div className="calibrate">
-                  {i === 3 && (
-                    <button
-                      disabled={unknown || !p.maxima[i]}
-                      onClick={() =>
-                        change(Math.max(0, (p.maxima[i] ?? 0) - 60))
-                      }
-                    >
-                      −1 min
-                    </button>
-                  )}
-                  <Wheel
-                    horizontal
-                    min={-1}
-                    max={i === 3 ? 600 : 200}
-                    label={label + ' · ' + unit}
-                    disabled={unknown}
-                    format={i === 3 ? clock : String}
-                    value={(unknown ? previous[i] : p.maxima[i]) ?? -1}
-                    set={(n) => change(n === -1 ? null : n)}
-                  />
-                  {i === 3 && (
-                    <button
-                      disabled={unknown || p.maxima[i] === 600}
-                      onClick={() =>
-                        change(Math.min(600, (p.maxima[i] ?? 0) + 60))
-                      }
-                    >
-                      +1 min
-                    </button>
-                  )}
-                </div>
+                {baseline[i] != null && (
+                  <p>
+                    {t('Dernier maximum', 'Previous best')} ·{' '}
+                    {i === 3 ? clock(baseline[i]) : baseline[i]}
+                  </p>
+                )}
+                <Wheel
+                  min={-1}
+                  max={i === 3 ? 600 : 200}
+                  label={label + ' · ' + unit}
+                  jumps={i === 3 ? [30] : [1, 5]}
+                  unit={i === 3 ? 's' : ''}
+                  disabled={unknown}
+                  format={i === 3 ? clock : String}
+                  value={(unknown ? previous[i] : p.maxima[i]) ?? -1}
+                  set={(n) => change(n === -1 ? null : n)}
+                />
               </section>
             )
           })}
@@ -340,9 +364,9 @@ export function Setup(
     t('Où t’entraînes-tu ?', 'Where do you train?'),
     t('Quel rythme vises-tu ?', 'What’s your target schedule?'),
     t('Mon rythme', 'My schedule'),
-    t('Des zones à éviter ?', 'Any areas to avoid?'),
+    t('Mes blessures', 'My injuries'),
     t('Mes informations', 'My details'),
-    t('Calibration de mon niveau', 'My fitness calibration'),
+    t('Tes maximums', 'Your maximums'),
     t('Un rappel pour tes séances ?', 'Workout reminders?'),
   ]
   const descriptions = [
@@ -376,6 +400,7 @@ export function Setup(
     move(n === 2 && !p.frequency ? (i === 3 ? 1 : 3) : n)
     window.scrollTo(0, 0)
   }
+  useBack(() => go(i - 1), 1, !editor && i >= 0)
   if (!editor && i < 0)
     return (
       <div className="setup welcome">
@@ -397,7 +422,7 @@ export function Setup(
       </div>
     )
   return (
-    <div className="setup">
+    <div className="setup" key={editor ?? i}>
       {editor ? (
         <h1>{titles[editor]}</h1>
       ) : (
@@ -530,9 +555,7 @@ export function Setup(
               )
             })}
           {n === 5 && <Rhythm {...props} />}
-          {n === 6 && (
-            <Avoid l={l} value={p.avoid} set={(avoid) => patch({ avoid })} />
-          )}
+          {n === 6 && <Injuries {...props} />}
           {n === 7 && <Personal {...props} />}
           {n === 8 && (
             <Calibration
@@ -553,11 +576,7 @@ export function Setup(
         <p>{t('Donne un nom à chaque lieu.', 'Name each location.')}</p>
       )}
       <footer>
-        {!editor && (
-          <button aria-label={t('Retour', 'Back')} onClick={() => go(i - 1)}>
-            <ArrowLeft />
-          </button>
-        )}
+        {!editor && <Back t={t} onClick={() => go(i - 1)} footer />}
         <button
           className="primary"
           disabled={

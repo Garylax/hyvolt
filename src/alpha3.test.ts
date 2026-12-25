@@ -124,14 +124,14 @@ function response(value: unknown) {
 }
 it('compare les versions numériques et privilégie un APK du dépôt', async () => {
   const url =
-    'https://github.com/Garylax/hyvolt/releases/download/v0.3.0-alpha.10/hyvolt.apk'
+    'https://github.com/Garylax/hyvolt/releases/download/v0.4.0-alpha.10/hyvolt.apk'
   const fetch = vi
     .fn()
     .mockResolvedValue(
       response([
-        { tag_name: 'v0.3.0-alpha.4' },
+        { tag_name: 'v0.4.0-alpha.4' },
         {
-          tag_name: 'v0.3.0-alpha.10',
+          tag_name: 'v0.4.0-alpha.10',
           assets: [{ browser_download_url: url }],
         },
         { tag_name: '1.0.0', draft: true },
@@ -139,7 +139,7 @@ it('compare les versions numériques et privilégie un APK du dépôt', async ()
     )
   vi.stubGlobal('fetch', fetch)
   await expect(checkUpdates()).resolves.toEqual({
-    version: 'v0.3.0-alpha.10',
+    version: 'v0.4.0-alpha.10',
     url,
   })
   expect(fetch.mock.calls[0][0]).toBe(

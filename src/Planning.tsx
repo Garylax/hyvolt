@@ -1,8 +1,23 @@
-import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Flame, Check, X } from 'lucide-react'
+import { generate, intensity } from './engine'
+import type { Entry } from './storage'
+import { useBack } from './navigation'
+import { useState, Fragment } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Check,
+  X,
+  Plus,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
 import {
   type Context,
   Duration,
+  goals,
+  clock,
+  Modal,
   Multi,
   Select,
   Wheel,
@@ -44,12 +59,16 @@ function Location({
     />
   ) : null
 }
+function reveal(el: HTMLElement | null) {
+  el?.scrollIntoView?.({ block: 'nearest' })
+}
 function StartDate({
   value,
   set,
   t,
 }: Pick<Context, 't'> & { value: string; set: (key: string) => void }) {
   const [open, show] = useState(false)
+  useBack(() => show(false), 2, open)
   const [year, month, day] = value.split('-').map(Number)
   const last = (y: number, m: number) => new Date(y, m, 0).getDate()
   function choose(y: number, m: number, d: number) {
@@ -69,6 +88,7 @@ function StartDate({
       </button>
       {open && (
         <div className="date-wheels">
+          <strong>{t('Jour', 'Day')}</strong>
           <Wheel
             min={1}
             max={last(year, month)}
@@ -77,6 +97,7 @@ function StartDate({
             value={day}
             set={(d) => choose(year, month, d)}
           />
+          <strong>{t('Mois', 'Month')}</strong>
           <Wheel
             min={1}
             max={12}
@@ -85,6 +106,7 @@ function StartDate({
             value={month}
             set={(m) => choose(year, m, day)}
           />
+          <strong>{t('Année', 'Year')}</strong>
           <Wheel
             min={2000}
             max={Math.max(year, new Date().getFullYear() + 10)}
@@ -104,6 +126,7 @@ export function Rhythm(ctx: Context) {
   const names = weekdays[l].split(' ')
   const selected = s.days.flatMap((d, i) => (d.minutes ? [i] : []))
   const [active, show] = useState<number>()
+  useBack(() => show(undefined), 2, active != null && s.mode === 'custom')
   return (
     <>
       <p>
@@ -112,7 +135,7 @@ export function Rhythm(ctx: Context) {
       {s.mode === 'regular' ? (
         <>
           <div className="interval">
-            {s.interval === 1 ? t('Chaque', 'Every') : t('Tous les', 'Every')}{' '}
+            {t('Intervalle en jours', 'Interval in days')}
             <Wheel
               label={s.interval === 1 ? t('jour', 'day') : t('jours', 'days')}
               min={1}
@@ -179,86 +202,259 @@ export function Rhythm(ctx: Context) {
                   </div>
                 )
               return (
-                <div className="day" key={i}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={!!d.minutes}
-                      onChange={(e) => {
-                        update({ minutes: e.target.checked ? s.duration : 0 })
-                        if (active === i) show(undefined)
-                      }}
-                    />
-                    {names[i]}
-                  </label>
-                  {!!d.minutes && (
-                    <button
-                      className="ghost"
-                      aria-expanded={active === i}
-                      onClick={() => show(active === i ? undefined : i)}
-                    >
-                      {p.places.length > 1 && (
-                        <span>{p.places[d.place].name}</span>
-                      )}
-                      {d.minutes} min <ChevronRight size={16} />
-                    </button>
+                <Fragment key={i}>
+                  {active === i && !!d.minutes && (
+                    <section className="stack day-editor" ref={reveal}>
+                      <strong>{names[i]}</strong>
+                      <Duration
+                        value={d.minutes}
+                        set={(minutes) => update({ minutes })}
+                      />
+                      <Location
+                        ctx={ctx}
+                        value={d.place}
+                        set={(place) => update({ place })}
+                      />
+                    </section>
                   )}
-                </div>
+                  <div className="day">
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!!d.minutes}
+                        onChange={(e) => {
+                          update({ minutes: e.target.checked ? s.duration : 0 })
+                          show(e.target.checked ? i : undefined)
+                        }}
+                      />
+                      {names[i]}
+                    </label>
+                    {!!d.minutes && (
+                      <button
+                        className="ghost"
+                        aria-expanded={active === i}
+                        onClick={() => show(active === i ? undefined : i)}
+                      >
+                        {p.places.length > 1 && (
+                          <span>{p.places[d.place].name}</span>
+                        )}
+                        {d.minutes} min <ChevronRight size={16} />
+                      </button>
+                    )}
+                  </div>
+                </Fragment>
               )
             })}
           </div>
-          {s.mode === 'custom' &&
-            active != null &&
-            !!s.days[active].minutes && (
-              <section className="stack">
-                <strong>{names[active]}</strong>
-                <Duration
-                  key={active}
-                  value={s.days[active].minutes}
-                  set={(minutes) =>
-                    edit({
-                      days: s.days.map((d, j) =>
-                        j === active ? { ...d, minutes } : d,
-                      ),
-                    })
-                  }
-                />
-                <Location
-                  ctx={ctx}
-                  value={s.days[active].place}
-                  set={(place) =>
-                    edit({
-                      days: s.days.map((d, j) =>
-                        j === active ? { ...d, place } : d,
-                      ),
-                    })
-                  }
-                />
-              </section>
-            )}
         </>
       )}
     </>
   )
 }
+function DayWorkout({
+  ctx,
+  day,
+  date,
+  history,
+  save,
+}: {
+  ctx: Context
+  day: Day
+  date: string
+  history: Entry[]
+  save: (day: Day) => void
+}) {
+  const { p, t, l } = ctx
+  const [draft, edit] = useState<Day>()
+  const [deleting, ask] = useState(false)
+  useBack(() => edit(undefined), 2, !!draft)
+  const entries = history.filter((e) => e.date === date)
+  const steps =
+    day.minutes && date >= dateKey()
+      ? generate(p, {
+          ...day,
+          date,
+          day: weekday(offset(date)),
+          zone: -1,
+          intensity: intensity(p),
+          avoid: [],
+          free: false,
+        })
+      : []
+  const work = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
+  return (
+    <section
+      className="stack day-workout"
+      key={draft ? 'edit' : 'show'}
+      ref={reveal}
+    >
+      <h2>
+        {offset(date).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        })}
+      </h2>
+      {entries.map((entry, i) => (
+        <div key={i}>
+          <strong>
+            {entry.name} · {clock(entry.elapsed)}
+          </strong>
+          <p>
+            {entry.time} · {entry.sets.length} {t('séries', 'sets')}
+          </p>
+        </div>
+      ))}
+      {draft ? (
+        <>
+          <strong>{t('Durée maximale', 'Time limit')}</strong>
+          <Duration
+            value={draft.minutes}
+            set={(minutes) => edit({ ...draft, minutes })}
+          />
+          <Location
+            ctx={ctx}
+            value={draft.place}
+            set={(place) => edit({ ...draft, place })}
+          />
+          <p>{t('Pour cette date uniquement.', 'Only for this date.')}</p>
+          <div className="row">
+            <button onClick={() => edit(undefined)}>
+              {t('Annuler', 'Cancel')}
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                save(draft)
+                edit(undefined)
+              }}
+            >
+              {t('Sauvegarder', 'Save')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {day.minutes ? (
+            <>
+              <strong>
+                {t('Séance prévue', 'Planned workout')} · {day.minutes} min
+              </strong>
+              {p.places.length > 1 && p.places[day.place] && (
+                <p>{p.places[day.place].name}</p>
+              )}
+              {!!work.length && (
+                <div>
+                  <small>
+                    {goals[p.goal][l]} ·{' '}
+                    {
+                      steps.filter((s) => s.kind === 'work' && s.slot === 0)
+                        .length
+                    }{' '}
+                    cycles
+                  </small>
+                  {work.map((s) => (
+                    <div className="line" key={s.slot}>
+                      <span>{s.ex!.name[l]}</span>
+                      <span>{s.reps ? '×' + s.reps : clock(s.seconds)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!work.length && date >= dateKey() && (
+                <p>
+                  {t(
+                    'Aucune séance compatible avec tes réglages.',
+                    'No compatible workout with these settings.',
+                  )}
+                </p>
+              )}
+            </>
+          ) : (
+            <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
+          )}
+          <button
+            onClick={() =>
+              edit({
+                minutes: day.minutes || p.schedule.duration,
+                place: p.places[day.place] ? day.place : 0,
+              })
+            }
+          >
+            {day.minutes ? <Pencil size={18} /> : <Plus />}
+            {day.minutes
+              ? t('Modifier la séance', 'Edit workout')
+              : t('Ajouter une séance', 'Add workout')}
+          </button>
+          {!!day.minutes && (
+            <button className="remove" onClick={() => ask(true)}>
+              <Trash2 size={18} />
+              {t('Supprimer la séance', 'Delete workout')}
+            </button>
+          )}
+        </>
+      )}
+      {deleting && (
+        <Modal
+          title={t('Supprimer cette séance ?', 'Delete workout?')}
+          close={() => ask(false)}
+        >
+          <p>
+            {t(
+              'Seul le planning de ce jour change. Ton historique est conservé.',
+              'Only this day’s plan changes. Your history is preserved.',
+            )}
+          </p>
+          <button onClick={() => ask(false)}>{t('Annuler', 'Cancel')}</button>
+          <button
+            className="danger"
+            onClick={() => {
+              save({ place: 0, minutes: 0 })
+              ask(false)
+            }}
+          >
+            {t('Supprimer', 'Delete')}
+          </button>
+        </Modal>
+      )}
+    </section>
+  )
+}
 export function WeekView(
   ctx: Context & {
-    completed?: Set<string>
-    past?: Record<string, Day>
+    completed: Set<string>
+    past: Record<string, Day>
+    history: Entry[]
+    savePast: (past: Record<string, Day>) => void
   },
 ) {
   const { p, l, t, completed, past } = ctx,
     s = p.schedule
   const today = dateKey()
   const [week, move] = useState(0)
+  const [selected, show] = useState('')
   const monday = offset(today, 7 * week - weekday(offset(today)))
   const locale = l ? 'en-GB' : 'fr-FR'
+  const getDay = (key: string) =>
+    key < today ? (past[key] ?? { minutes: 0, place: 0 }) : planned(s, key)
+  function save(day: Day) {
+    if (selected < today) ctx.savePast({ ...past, [selected]: day })
+    else
+      ctx.patch({
+        schedule: { ...s, overrides: { ...s.overrides, [selected]: day } },
+      })
+  }
+  useBack(() => show(''), 1, !!selected)
+  function page(n: number) {
+    show('')
+    move(n)
+  }
   return (
     <>
       <div className="pager">
         <button
           aria-label={t('Semaine précédente', 'Previous week')}
-          onClick={() => move(week - 1)}
+          onClick={() => page(week - 1)}
         >
           <ChevronLeft />
         </button>
@@ -271,35 +467,50 @@ export function WeekView(
         </strong>
         <button
           aria-label={t('Semaine suivante', 'Next week')}
-          onClick={() => move(week + 1)}
+          onClick={() => page(week + 1)}
         >
           <ChevronRight />
         </button>
       </div>
-      <section>
+      <section className="week">
         {weekdays[l].split(' ').map((name, i) => {
           const day = offset(dateKey(monday), i),
             key = dateKey(day)
-          const d = key < today && past ? past[key] : planned(s, key)
+          const d = getDay(key)
           const label = name + ' ' + day.getDate()
-          const info = completed?.has(key)
+          const info = completed.has(key)
             ? t('Terminée', 'Done')
-            : d?.minutes
+            : d.minutes
               ? key < today
                 ? t('Manquée', 'Missed')
-                : (p.places[d.place]?.name ?? '') + ' · ' + d.minutes + ' min'
+                : (p.places.length > 1 ? p.places[d.place].name + ' · ' : '') +
+                  d.minutes +
+                  ' min'
               : t('Repos', 'Rest')
           return (
-            <div
+            <button
               key={key}
+              aria-pressed={key === selected}
+              aria-current={key === today ? 'date' : undefined}
+              onClick={() => show(key === selected ? '' : key)}
               className={'line ' + (key === today ? 'current' : '')}
             >
               <strong>{label}</strong>
               <span>{info}</span>
-            </div>
+            </button>
           )
         })}
       </section>
+      {selected && (
+        <DayWorkout
+          key={selected}
+          ctx={ctx}
+          date={selected}
+          day={getDay(selected)}
+          history={ctx.history}
+          save={save}
+        />
+      )}
     </>
   )
 }

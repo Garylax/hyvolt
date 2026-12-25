@@ -1,8 +1,9 @@
-import { CalendarDays, ChevronRight, List } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Calendar } from './Planning'
 import { ratings } from './Player'
 import { zones } from './catalog'
-import { clock, type Context } from './ui'
+import { Statistics } from './Statistics'
+import { Segments, clock, type Context } from './ui'
 import type { Entry, Data } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
@@ -18,8 +19,10 @@ export function History({
   day,
   view,
   detail,
+  sessions,
 }: Pick<Context, 't' | 'l'> &
   Pick<Data, 'past' | 'history'> & {
+    sessions: boolean
     dates: Set<string>
     calendar: boolean
     day: string
@@ -34,15 +37,14 @@ export function History({
   return (
     <>
       <div hidden={!!day} className="stack">
-        <div className="row between">
-          <h1>{calendar ? grid : list}</h1>
-          <button
-            aria-label={calendar ? list : grid}
-            onClick={() => view(calendar ? 'history' : 'calendar')}
-          >
-            {calendar ? <List /> : <CalendarDays />}
-          </button>
-        </div>
+        <h1>{sessions ? t('Mes séances', 'My workouts') : list}</h1>
+        {sessions && <Statistics history={history} t={t} />}
+        {sessions && <h2>{list}</h2>}
+        <Segments
+          items={[grid, t('Liste', 'List')]}
+          value={calendar ? 0 : 1}
+          set={(i) => view(i ? 'history' : 'calendar')}
+        />
         {calendar ? (
           <Calendar dates={dates} t={t} past={past} l={l} open={detail} />
         ) : history.length ? (

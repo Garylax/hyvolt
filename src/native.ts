@@ -29,11 +29,18 @@ export function remind(r: Reminder, s: Schedule, l: number) {
   pending = scheduled.catch(() => {})
   return scheduled
 }
+export async function allowReminders() {
+  try {
+    return (await LocalNotifications.requestPermissions()).display === 'granted'
+  } catch {
+    return false
+  }
+}
 async function reschedule(r: Reminder, s: Schedule, l: number) {
   if (!native) return
   if (
     r.enabled &&
-    (await LocalNotifications.requestPermissions()).display !== 'granted'
+    (await LocalNotifications.checkPermissions()).display !== 'granted'
   )
     throw Error()
   const { notifications } = await LocalNotifications.getPending()

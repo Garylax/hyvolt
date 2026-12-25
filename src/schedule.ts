@@ -5,6 +5,7 @@ export type Schedule = {
   interval: number
   duration: number
   days: Day[]
+  overrides?: Record<string, Day>
   place: number
 }
 export function dateKey(d = new Date()) {
@@ -19,6 +20,7 @@ export function offset(key: string, n = 0) {
 }
 export const weekday = (d: Date) => (d.getDay() + 6) % 7
 export function planned(s: Schedule, key: string): Day {
+  if (s.overrides?.[key]) return s.overrides[key]
   const day = s.days[weekday(offset(key))]
   if (s.mode !== 'regular')
     return s.mode === 'fixed' && day.minutes
@@ -37,4 +39,11 @@ export function streak(dates: Set<string>, today: string) {
     key = dateKey(offset(key, -1))
   }
   return n
+}
+
+export function nextMonth(key: string) {
+  const d = offset(key)
+  const last = new Date(d.getFullYear(), d.getMonth() + 2, 0)
+  last.setDate(Math.min(d.getDate(), last.getDate()))
+  return dateKey(last)
 }

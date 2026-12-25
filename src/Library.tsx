@@ -1,3 +1,4 @@
+import { useBack } from './navigation'
 import { useState } from 'react'
 import {
   Plus,
@@ -5,12 +6,19 @@ import {
   LayoutGrid,
   List,
   Dumbbell,
-  ArrowLeft,
   Search,
   ChevronRight,
 } from 'lucide-react'
 import { catalog, gear, zones, type Exercise } from './catalog'
-import { type Context, Select, Switch, Equipment, Duration, clock } from './ui'
+import {
+  type Context,
+  Back,
+  Select,
+  Switch,
+  Equipment,
+  Duration,
+  clock,
+} from './ui'
 
 type Text = Pick<Context, 'l' | 't'>
 const normalize = (s: string) =>
@@ -29,11 +37,13 @@ export function ExerciseList({
   choose,
   grid = false,
   controls,
+  filters,
   ...ctx
 }: Text & {
   list: Exercise[]
   choose: (e: Exercise) => void
   grid?: boolean
+  filters?: React.ReactNode
   controls?: React.ReactNode
 }) {
   const { l, t } = ctx
@@ -64,6 +74,7 @@ export function ExerciseList({
         </form>
         {controls}
       </div>
+      {filters}
       {!results.length && (
         <p>
           {t(
@@ -159,6 +170,8 @@ export function Library({ p, patch, l, t }: Context) {
   const [visible, show] = useState(false),
     [grid, layout] = useState(false)
   const [page, open] = useState<Exercise | 'new'>()
+  useBack(() => go(), 1, !!page)
+  useBack(() => show(false), 1, visible && !page)
   const all = t('Tous', 'All')
   const list = [...p.custom, ...catalog].filter(
     (e) =>
@@ -178,13 +191,7 @@ export function Library({ p, patch, l, t }: Context) {
     <>
       {page && (
         <div className="stack subpage">
-          <button
-            className="ghost icon"
-            aria-label={t('Retour', 'Back')}
-            onClick={() => go()}
-          >
-            <ArrowLeft />
-          </button>
+          <Back t={t} onClick={() => go()} />
           {page === 'new' ? (
             <NewExercise
               l={l}
@@ -229,36 +236,11 @@ export function Library({ p, patch, l, t }: Context) {
       <div className="stack" hidden={!!page}>
         <div className="row between">
           <h1>{t('Mes exercices', 'My exercises')}</h1>
-          <button aria-label={t('Créer', 'Create')} onClick={() => go('new')}>
-            <Plus />
+          <button className="new-exercise" onClick={() => go('new')}>
+            <Plus size={18} />
+            {t('Nouvel exercice', 'New exercise')}
           </button>
         </div>
-        {visible && (
-          <section className="stack">
-            <Select
-              label={t('Matériel', 'Equipment')}
-              items={[
-                all,
-                t('Sans matériel', 'Bodyweight'),
-                ...gear.map((g) => g[l]),
-              ]}
-              value={equipmentId}
-              set={material}
-            />
-            <Select
-              label={t('Lieu', 'Location')}
-              items={[all, ...p.places.map((x) => x.name)]}
-              value={place}
-              set={choose}
-            />
-            <Select
-              label="Zone"
-              items={[all, ...zones.map((x) => x[l])]}
-              value={zone}
-              set={filter}
-            />
-          </section>
-        )}
         <ExerciseList
           key={revision}
           l={l}
@@ -266,6 +248,34 @@ export function Library({ p, patch, l, t }: Context) {
           list={list}
           grid={grid}
           choose={go}
+          filters={
+            visible && (
+              <section className="filters">
+                <Select
+                  label={t('Matériel', 'Equipment')}
+                  items={[
+                    all,
+                    t('Sans matériel', 'Bodyweight'),
+                    ...gear.map((g) => g[l]),
+                  ]}
+                  value={equipmentId}
+                  set={material}
+                />
+                <Select
+                  label={t('Lieu', 'Location')}
+                  items={[all, ...p.places.map((x) => x.name)]}
+                  value={place}
+                  set={choose}
+                />
+                <Select
+                  label="Zone"
+                  items={[all, ...zones.map((x) => x[l])]}
+                  value={zone}
+                  set={filter}
+                />
+              </section>
+            )
+          }
           controls={
             <>
               <button

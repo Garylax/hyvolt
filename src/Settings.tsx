@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useBack } from './navigation'
+import { useEffect, useState } from 'react'
 import {
   Bell,
   UserRound,
@@ -7,11 +8,54 @@ import {
   Download,
   RefreshCw,
   Plus,
+  Pencil,
   Trash2,
 } from 'lucide-react'
-import { type Context, Segments, Switch, Select, Wheel, two } from './ui'
-import { type Reminder, native } from './native'
+import {
+  type Context,
+  Segments,
+  Switch,
+  Select,
+  Duration,
+  clock,
+  Modal,
+} from './ui'
+import { type Reminder, native, allowReminders } from './native'
 import { version, checkUpdates, type Update } from './releases'
+
+function DownloadLink({ t, update }: Pick<Context, 't'> & { update: Update }) {
+  return (
+    <a className="download" href={update.url} target="_blank" rel="noreferrer">
+      <Download size={18} />
+      {t('Télécharger Hyvolt ', 'Download Hyvolt ')}
+      {update.version}
+    </a>
+  )
+}
+
+export function UpdatePrompt({
+  t,
+  defer,
+}: Pick<Context, 't'> & { defer: boolean }) {
+  const [update, set] = useState<Update | null>(null)
+  useEffect(() => {
+    // A failed background check should never interrupt an offline workout.
+    checkUpdates()
+      .then(set)
+      .catch(() => {})
+  }, [])
+  if (!update || defer) return null
+  const close = () => set(null)
+  return (
+    <Modal
+      title={t('Mise à jour disponible', 'Update available')}
+      close={close}
+    >
+      <DownloadLink update={update} t={t} />
+      <button onClick={close}>{t('Plus tard', 'Later')}</button>
+    </Modal>
+  )
+}
 
 function Updates({ t }: Pick<Context, 't'>) {
   const [state, set] = useState<'idle' | 'busy' | 'error' | null | Update>(
@@ -46,13 +90,7 @@ function Updates({ t }: Pick<Context, 't'>) {
             )}
           </p>
         ) : (
-          typeof state === 'object' && (
-            <a href={state.url} target="_blank" rel="noreferrer">
-              <Download size={18} />
-              {t('Télécharger Hyvolt ', 'Download Hyvolt ')}
-              {state.version}
-            </a>
-          )
+          typeof state === 'object' && <DownloadLink update={state} t={t} />
         )}
         <small>HYVOLT · {version}</small>
       </div>
@@ -68,7 +106,9 @@ export function SettingsMenu({
   open,
   reminder,
   save,
+  reset,
 }: Context & {
+  reset: () => void
   theme: number
   language: (l: number) => void
   appearance: (theme: number) => void
@@ -76,6 +116,9 @@ export function SettingsMenu({
   reminder: Reminder
   save: (r: Reminder) => void
 }) {
+  const [confirm, ask] = useState(false)
+  const [failed, fail] = useState(false)
+  const close = () => ask(false)
   return (
     <>
       <h1>{t('Réglages', 'Settings')}</h1>
@@ -130,17 +173,57 @@ export function SettingsMenu({
           <Bell />
           {t('Mes notifications', 'My notifications')}
         </h2>
-        <Switch
-          label={t('Me rappeler mes séances', 'Remind me about workouts')}
-          on={reminder.enabled}
-          set={(enabled) => save({ ...reminder, enabled })}
-        />
+        <ReminderSwitch value={reminder} set={save} t={t} />
         <button onClick={() => open('reminders')}>
           {t('Modifier mes rappels', 'Edit reminders')}
         </button>
         <Availability t={t} />
       </section>
       <Updates t={t} />
+      <button
+        className="danger"
+        onClick={() => {
+          fail(false)
+          ask(true)
+        }}
+      >
+        <Trash2 size={18} />
+        {t('Réinitialiser complètement', 'Reset everything')}
+      </button>
+      {confirm && (
+        <Modal
+          title={t('Effacer toutes tes données ?', 'Erase all your data?')}
+          close={close}
+        >
+          <p>
+            {t(
+              'Ton profil, tes programmes, tes exercices, tes rappels et ton historique seront définitivement supprimés de cet appareil.',
+              'Your profile, programs, exercises, reminders and history will be permanently deleted from this device.',
+            )}
+          </p>
+          {failed && (
+            <p role="alert">
+              {t(
+                'Impossible d’effacer le stockage local.',
+                'Could not clear local storage.',
+              )}
+            </p>
+          )}
+          <button onClick={close}>{t('Annuler', 'Cancel')}</button>
+          <button
+            className="danger"
+            onClick={() => {
+              try {
+                reset()
+              } catch {
+                fail(true)
+              }
+            }}
+          >
+            {t('Tout effacer', 'Erase everything')}
+          </button>
+        </Modal>
+      )}
     </>
   )
 }
@@ -157,18 +240,49 @@ function Availability({ t }: Pick<Context, 't'>) {
 }
 
 type Fields = { value: Reminder; set: (r: Reminder) => void; t: Context['t'] }
-export function ReminderFields({ value: r, set, t }: Fields) {
-  const [hour, minute] = r.time.split(':').map(Number)
-  const change = (v: Partial<Reminder>) => set({ ...r, ...v })
-  const [active, show] = useState(0)
-  const duplicate = new Set(r.delays).size !== r.delays.length
+function ReminderSwitch({ value, set, t }: Fields) {
+  const [denied, report] = useState(false)
+  const [busy, wait] = useState(false)
   return (
     <>
       <Switch
         label={t('Me rappeler mes séances', 'Remind me about workouts')}
-        on={r.enabled}
-        set={(enabled) => change({ enabled })}
+        on={value.enabled}
+        set={async (enabled) => {
+          if (busy) return
+          report(false)
+          if (enabled && native) {
+            wait(true)
+            const granted = await allowReminders()
+            wait(false)
+            if (!granted) {
+              report(true)
+              return
+            }
+          }
+          set({ ...value, enabled })
+        }}
       />
+      {denied && (
+        <p role="alert">
+          {t(
+            'Autorise les notifications dans les réglages Android puis réessaie.',
+            'Enable notifications in Android settings and retry.',
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+export function ReminderFields({ value: r, set, t }: Fields) {
+  const [hour, minute] = r.time.split(':').map(Number)
+  const change = (v: Partial<Reminder>) => set({ ...r, ...v })
+  const [active, show] = useState(-1)
+  useBack(() => show(-1), 2, active >= 0)
+  const duplicate = new Set(r.delays).size !== r.delays.length
+  return (
+    <>
+      <ReminderSwitch value={r} set={set} t={t} />
       <Availability t={t} />
       {r.enabled && (
         <>
@@ -180,23 +294,15 @@ export function ReminderFields({ value: r, set, t }: Fields) {
                 'Same time on every scheduled day.',
               )}
             </p>
-            <div className="clock">
-              <Wheel
-                label="h"
-                value={hour}
-                max={23}
-                format={two}
-                set={(h) => change({ time: two(h) + ':' + two(minute) })}
-              />
-              :
-              <Wheel
-                label="min"
-                value={minute}
-                max={59}
-                format={two}
-                set={(m) => change({ time: two(hour) + ':' + two(m) })}
-              />
-            </div>
+            <Duration
+              label={t('Heure de séance', 'Workout time')}
+              unit="min"
+              value={hour * 60 + minute}
+              min={0}
+              max={1439}
+              format={clock}
+              set={(n) => change({ time: clock(n) })}
+            />
           </section>
           <strong>
             {t('Minutes avant la séance', 'Minutes before workout')}
@@ -208,7 +314,7 @@ export function ReminderFields({ value: r, set, t }: Fields) {
                   aria-expanded={active === i}
                   onClick={() => show(active === i ? -1 : i)}
                 >
-                  {delay + ' min'}
+                  {delay + ' min'} <Pencil size={18} />
                 </button>
                 <button
                   className="icon"
@@ -225,7 +331,8 @@ export function ReminderFields({ value: r, set, t }: Fields) {
                 </button>
               </div>
               {active === i && (
-                <Wheel
+                <Duration
+                  min={0}
                   value={delay}
                   max={1440}
                   label="min"

@@ -1,6 +1,6 @@
+import { useBack } from './navigation'
 import { useState } from 'react'
 import {
-  ArrowLeft,
   ArrowUp,
   Plus,
   Pencil,
@@ -20,6 +20,7 @@ import {
 } from './circuit'
 import {
   type Context,
+  Back,
   Segments,
   Select,
   Avoid,
@@ -97,6 +98,7 @@ export function Prepare({
     else if (stage) go(stage - 1)
     else leave()
   }
+  useBack(back)
   function load(program: Program) {
     const {
       items,
@@ -184,18 +186,15 @@ export function Prepare({
   return (
     <>
       <header>
-        <button
-          className="ghost"
-          aria-label={t('Retour', 'Back')}
-          onClick={back}
-        >
-          <ArrowLeft />
-        </button>
+        <Back t={t} onClick={back} />
         <div className="brand">
           HY<span>V</span>OLT
         </div>
       </header>
-      <div className="stack content">
+      <div
+        className="stack content"
+        key={[stage, screen, !!draft, slot].join('-')}
+      >
         <progress value={stage + 1} max={3} />
         <small>
           {title} · {stage + 1} / 3
@@ -232,12 +231,14 @@ export function Prepare({
                   </button>
                 )}
               </div>
-              <Select
-                label={t('Lieu', 'Location')}
-                items={p.places.map((x) => x.name)}
-                value={o.place}
-                set={(place) => edit({ place })}
-              />
+              {p.places.length > 1 && (
+                <Select
+                  label={t('Lieu', 'Location')}
+                  items={p.places.map((x) => x.name)}
+                  value={o.place}
+                  set={(place) => edit({ place })}
+                />
+              )}
               {o.free && (
                 <>
                   <Select
@@ -516,6 +517,7 @@ function CircuitEditor({
   add: () => void
 }) {
   const [amount, adjust] = useState<number>()
+  useBack(() => adjust(undefined), 2, amount != null)
   return (
     <>
       {plan.items.map(({ ex, amount: n, valid }, i) => (
@@ -563,7 +565,7 @@ function CircuitEditor({
             </p>
           )}
           {amount === i && (
-            <Wheel
+            <Duration
               min={1}
               max={ex?.timed ? 600 : 200}
               label={ex?.timed ? 's' : t('rép.', 'reps')}

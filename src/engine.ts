@@ -18,7 +18,9 @@ export const initial = {
   } as Schedule,
   places: [{ name: '', items: [] as number[] }],
   sex: -1,
+  // Legacy exclusions stay in force until the user sets an end date.
   avoid: [] as number[],
+  injuries: {} as Record<number, string>,
   personal: ['', '', ''],
   warm: true,
   stretch: true,
@@ -31,6 +33,7 @@ export type Options = {
   place: number
   zone: number
   intensity: number
+  date?: string
   day: number
   avoid: number[]
   free: boolean
@@ -53,11 +56,16 @@ export function intensity(p: Profile) {
   const score = scores.reduce((a, b) => a + b, 0) / scores.length
   return score >= 1 ? 2 : score >= 0.45 ? 1 : 0
 }
+export function resting(p: Profile, zone: number, date = dateKey()) {
+  return p.avoid.includes(zone) || p.injuries[zone] > date
+}
+
 export function pool(p: Profile, o: Options) {
+  const date = o.date ?? dateKey()
   return [...p.custom, ...catalog].filter(
     (e) =>
       e.gear.every((g) => p.places[o.place].items.includes(g)) &&
-      !p.avoid.includes(e.zone) &&
+      !resting(p, e.zone, date) &&
       !o.avoid.includes(e.zone) &&
       (e.zone === 1 && e.gear.includes(2) && e.advanced
         ? (p.maxima[1] ?? 0) > 0

@@ -1,5 +1,14 @@
-import { useLayoutEffect, useRef, useState, useId, useMemo } from 'react'
+import { useBack } from './navigation'
 import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useId,
+  useMemo,
+} from 'react'
+import {
+  ArrowLeft,
   Check,
   ChevronDown,
   Dumbbell,
@@ -40,9 +49,21 @@ export function Select({
 }) {
   const [open, show] = useState(false)
   const id = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const [menu, position] = useState({ above: false, height: 300 })
+  useBack(() => show(false), 7, open)
+  useEffect(() => {
+    if (!open) return
+    function outside(e: PointerEvent) {
+      if (!root.current?.contains(e.target as Node)) show(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
   return (
     <div
       className="dropdown"
+      ref={root}
       onKeyDown={(e) => {
         if (e.key === 'Escape') show(false)
       }}
@@ -50,34 +71,50 @@ export function Select({
         if (!e.currentTarget.contains(e.relatedTarget)) show(false)
       }}
     >
-      <div className="row between">
-        <span>{label}</span>
+      <span>{label}</span>
+      <div className="anchor">
         <button
           aria-expanded={open}
           aria-controls={id}
           aria-label={label + ' · ' + items[value]}
-          onClick={() => show(!open)}
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect()
+            const dialog = e.currentTarget
+              .closest('dialog')
+              ?.getBoundingClientRect()
+            const above = rect.top - (dialog?.top ?? 0)
+            const below = (dialog?.bottom ?? window.innerHeight) - rect.bottom
+            position({
+              above: above > below,
+              height: Math.max(48, Math.max(above, below) - 12),
+            })
+            show(!open)
+          }}
         >
-          {items[value]} <ChevronDown size={18} />
+          <span>{items[value]}</span> <ChevronDown size={18} />
         </button>
+        {open && (
+          <div
+            className={menu.above ? 'options above' : 'options'}
+            style={{ maxHeight: Math.min(menu.height, 300) }}
+            id={id}
+          >
+            {items.map((s, i) => (
+              <button
+                key={i}
+                aria-pressed={value === i}
+                onClick={() => {
+                  set(i)
+                  show(false)
+                }}
+              >
+                {s}
+                {i === value && <Check size={18} />}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {open && (
-        <div className="options" id={id}>
-          {items.map((s, i) => (
-            <button
-              key={i}
-              aria-pressed={value === i}
-              onClick={() => {
-                set(i)
-                show(false)
-              }}
-            >
-              {s}
-              {i === value && <Check size={18} />}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
@@ -196,7 +233,8 @@ type WheelProps = {
   max?: number
   label?: string
   disabled?: boolean
-  horizontal?: boolean
+  jumps?: number[]
+  unit?: string
   format?: (n: number) => string
 }
 export function Wheel({
@@ -206,12 +244,12 @@ export function Wheel({
   max = 100,
   label = 'min',
   disabled = false,
-  horizontal = false,
+  jumps,
+  unit = '',
   format = String,
 }: WheelProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const axis = horizontal ? 'scrollLeft' : 'scrollTop'
-  const size = horizontal && format === clock ? 80 : 48
+  const size = format === clock ? 80 : max >= 1000 ? 64 : 48
   // Keep the scroll track stable during touch scrolling, even for large ranges.
   const ticks = useMemo(
     () =>
@@ -226,85 +264,142 @@ export function Wheel({
     const el = ref.current!
     const current = el.children.item(value - min)
     current?.classList.add('picked')
-    if (Math.round(el[axis] / size) !== value - min)
-      el[axis] = (value - min) * size
+    if (Math.round(el.scrollLeft / size) !== value - min)
+      el.scrollLeft = (value - min) * size
     return () => current?.classList.remove('picked')
-  }, [value, min, axis, size, ticks])
+  }, [value, min, size, ticks])
   const choose = (n: number) => {
     if (!disabled) set(Math.max(min, Math.min(max, n)))
   }
   const display = (n: number) => (n === -1 ? '—' : format(n))
   return (
-    <div className={horizontal ? 'scale' : 'counter'}>
-      {horizontal && <Triangle size={14} aria-hidden />}
-      <div
-        className={'wheel' + (size === 80 ? ' wide' : '')}
-        ref={ref}
-        role="spinbutton"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
-        aria-label={label}
-        aria-valuenow={value}
-        aria-valuetext={display(value)}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        onKeyDown={(e) => {
-          const keys: Record<string, number> = {
-            ArrowRight: 1,
-            ArrowUp: 1,
-            ArrowLeft: -1,
-            ArrowDown: -1,
-            PageUp: 10,
-            PageDown: -10,
-            Home: min - value,
-            End: max - value,
-          }
-          if (Object.hasOwn(keys, e.key)) {
-            e.preventDefault()
-            choose(value + keys[e.key])
-          }
-        }}
-        onClick={(e) => {
-          const n = (e.target as HTMLElement).dataset.value
-          if (n !== undefined) choose(+n)
-        }}
-        onScroll={(e) => {
-          const n = min + Math.round(e.currentTarget[axis] / size)
-          if (n !== value) choose(n)
-        }}
-      >
-        {ticks}
+    <div className={jumps ? 'duration' : undefined}>
+      <div className="scale">
+        <Triangle size={14} aria-hidden />
+        <div
+          className={size === 80 ? 'wheel wide' : 'wheel'}
+          style={{ '--tick': size + 'px' } as React.CSSProperties}
+          ref={ref}
+          role="spinbutton"
+          tabIndex={disabled ? -1 : 0}
+          aria-disabled={disabled}
+          aria-label={label}
+          aria-valuenow={value}
+          aria-valuetext={display(value)}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          onKeyDown={(e) => {
+            const keys: Record<string, number> = {
+              ArrowRight: 1,
+              ArrowUp: 1,
+              ArrowLeft: -1,
+              ArrowDown: -1,
+              PageUp: 10,
+              PageDown: -10,
+              Home: min - value,
+              End: max - value,
+            }
+            if (Object.hasOwn(keys, e.key)) {
+              e.preventDefault()
+              choose(value + keys[e.key])
+            }
+          }}
+          onClick={(e) => {
+            const n = (e.target as HTMLElement).dataset.value
+            if (n !== undefined) choose(+n)
+          }}
+          onScroll={(e) => {
+            const n = min + Math.round(e.currentTarget.scrollLeft / size)
+            if (n !== value) choose(n)
+          }}
+        >
+          {ticks}
+        </div>
       </div>
-      {!horizontal && <span>{label}</span>}
+      {jumps && (
+        <div className="nudges">
+          {[...jumps.map((n) => -n).reverse(), ...jumps].map((delta) => {
+            const text =
+              (delta > 0 ? '+' : '−') +
+              Math.abs(delta) +
+              (unit ? ' ' + unit : '')
+            return (
+              <button
+                key={delta}
+                disabled={
+                  disabled ||
+                  (delta < 0 ? value <= Math.max(0, min) : value >= max)
+                }
+                onClick={() => choose(Math.max(0, Math.max(0, value) + delta))}
+              >
+                {text}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
 
 export function Duration({
-  value,
-  set,
   min = 1,
   max = 180,
   label = 'min',
+  ...props
 }: WheelProps) {
-  const button = (delta: number) => (
-    <button
-      aria-label={(delta > 0 ? '+' : '−') + Math.abs(delta) + ' ' + label}
-      disabled={delta < 0 ? value <= min : value >= max}
-      onClick={() => set(Math.min(max, Math.max(min, value + delta)))}
-    >
-      {delta > 0 ? '+' : '−'}
-      {Math.abs(delta)}
+  return (
+    <Wheel
+      min={min}
+      max={max}
+      label={label}
+      unit={label}
+      jumps={[1, 5]}
+      {...props}
+    />
+  )
+}
+
+export function Back({
+  t,
+  onClick,
+  footer = false,
+}: Pick<Context, 't'> & { onClick: () => void; footer?: boolean }) {
+  return (
+    <button className={footer ? 'back' : 'back ghost'} onClick={onClick}>
+      <ArrowLeft size={20} />
+      {t('Retour', 'Back')}
     </button>
   )
+}
+
+export function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string
+  close: () => void
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [visible, show] = useState(false)
+  useBack(close, 6)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    if (dialog.showModal) dialog.showModal()
+    else dialog.open = true
+    // Wheels need a visible scroll track when they mount.
+    show(true)
+    return () => dialog.close?.()
+  }, [])
   return (
-    <div className="duration">
-      {button(-5)}
-      {button(-1)}
-      <Wheel {...{ value, set, min, max, label }} />
-      {button(1)}
-      {button(5)}
-    </div>
+    <dialog ref={ref} aria-label={title} onCancel={close}>
+      <div className="stack">
+        <h2>{title}</h2>
+        {visible && children}
+      </div>
+    </dialog>
   )
 }
 export function Segments({

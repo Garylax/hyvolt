@@ -115,3 +115,14 @@ ajouté au dépôt. Préférer Codex et les scripts rejouables à l'itération M
 Demander moins, agir plus. Muse tranche seul les détails d'implémentation et
 les choix réversibles. Pause et question uniquement si : outil externe nouveau,
 coût quota significatif, ou direction produit ambiguë qui changerait le résultat.
+
+## État au 25/12/2026 au soir
+
+- Alpha 0.2 testée par Gary, retour complet dans FEEDBACK_ALPHA2.md.
+- Alpha 0.3 codée par Codex (effort high), 21/21 tests, poussée sur GitHub,
+  release alpha-20261225-2243 publiée par GitHub Actions.
+- Chaîne de livraison : push snapshot Muse (sans .github/workflows, que Gary
+  maintient) → workflow tarball (dépôt sha256, checkout impossible) →
+  release APK signée avec la clé debug du secret DEBUG_KEYSTORE_BASE64.
+- Bouton « Vérifier les mises à jour » ajouté en 0.3 (releases GitHub).
+- En attente : retour de Gary sur l'alpha 0.3.

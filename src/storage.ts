@@ -2,7 +2,7 @@ import { initial, done, type Profile, type Run } from './engine'
 import type { Result } from './Player'
 import type { Program } from './circuit'
 import type { Reminder } from './native'
-import { dateKey, offset, type Day } from './schedule'
+import { dateKey, nextMonth, offset, type Day } from './schedule'
 import { gear, zones, type Exercise } from './catalog'
 
 export type Entry = Result & {
@@ -12,10 +12,12 @@ export type Entry = Result & {
   elapsed: number
   free: boolean
   early: boolean
+  incomplete?: boolean
   sets: { name: string[] }[]
 }
 export type Data = {
-  version: 3
+  version: 4
+  calibrationDue: string
   profile: Profile
   ready: boolean
   l: number
@@ -27,11 +29,21 @@ export type Data = {
   reminder: Reminder
   programs: Program[]
 }
-export const key = 'hyvolt.v3'
+export const key = 'hyvolt.v4'
+export function resetData() {
+  for (const k of ['hyvolt.v1', 'hyvolt.v2', 'hyvolt.v3', key])
+    localStorage.removeItem(k)
+  return fresh()
+}
+
 function fresh(): Data {
   return {
-    version: 3,
-    profile: initial,
+    version: 4,
+    calibrationDue: nextMonth(dateKey()),
+    profile: {
+      ...initial,
+      schedule: { ...initial.schedule, anchor: dateKey() },
+    },
     ready: false,
     l: 0,
     theme: 1,
@@ -70,13 +82,34 @@ function validate(d: Data) {
     r = d.reminder
   const place = (v: number) => number(v, 0, p.places.length - 1)
   return (
-    d.version === 3 &&
+    d.version === 4 &&
+    validDate(d.calibrationDue) &&
+    p.injuries &&
+    typeof p.injuries === 'object' &&
+    !Array.isArray(p.injuries) &&
+    Object.entries(p.injuries).every(
+      ([zone, end]) => number(+zone, 0, zones.length - 1) && validDate(end),
+    ) &&
+    (s.overrides === undefined ||
+      (s.overrides &&
+        typeof s.overrides === 'object' &&
+        !Array.isArray(s.overrides) &&
+        Object.entries(s.overrides).every(
+          ([day, x]) =>
+            validDate(day) && place(x.place) && number(x.minutes, 0, 180),
+        ))) &&
     number(d.l, 0, 1) &&
     number(d.theme, 0, 2) &&
     typeof d.ready === 'boolean' &&
     validDate(d.since) &&
     d.past &&
     typeof d.past === 'object' &&
+    Object.entries(d.past).every(
+      ([day, x]) =>
+        validDate(day) &&
+        number(x.minutes, 0, 180) &&
+        number(x.place, 0, Number.MAX_SAFE_INTEGER),
+    ) &&
     number(p.goal, 0, 3) &&
     number(p.progress, -3, 3) &&
     number(p.frequency, 0, 7) &&
@@ -147,10 +180,12 @@ function migrate(d: Legacy): Data {
   if (d.run) d.run.options.name = name(d.run.options.free)
   return {
     ...d,
-    version: 3,
+    version: 4,
+    calibrationDue: nextMonth(dateKey()),
     programs: [],
     profile: {
       ...p,
+      injuries: {},
       sex: p.sex === 2 ? 1 : p.sex === 0 ? 0 : -1,
       custom: p.custom.map((e, i) => ({ ...e, id: 'legacy-' + i })),
       personal: p.personal.map((v, i) =>
@@ -179,36 +214,55 @@ function migrate(d: Legacy): Data {
 export function read(): Data {
   try {
     const value = JSON.parse(
-      localStorage.getItem(key) ?? localStorage.getItem('hyvolt.v2') ?? 'null',
+      localStorage.getItem(key) ??
+        localStorage.getItem('hyvolt.v3') ??
+        localStorage.getItem('hyvolt.v2') ??
+        'null',
     )
-    const d: Data = value?.version === 2 ? migrate(value) : value
+    const d: Data =
+      value?.version === 2
+        ? migrate(value)
+        : value?.version === 3
+          ? {
+              ...value,
+              version: 4,
+              calibrationDue: nextMonth(dateKey()),
+              profile: { ...value.profile, injuries: {} },
+            }
+          : value
     if (!d || !validate(d)) return fresh()
+    for (const [zone, end] of Object.entries(d.profile.injuries))
+      if (end <= dateKey()) delete d.profile.injuries[+zone]
     const run = d.run
     if (run) {
-      if (
-        run.date !== dateKey() ||
-        !run.options ||
-        !number(run.options.minutes, 1, 180) ||
-        !Array.isArray(run.steps) ||
-        !run.steps.length ||
-        !number(run.index, 0, run.steps.length) ||
-        (run.options.name !== undefined &&
-          typeof run.options.name !== 'string') ||
-        (run.time !== undefined && typeof run.time !== 'string') ||
-        !number(run.countdown, 0, 3) ||
-        !number(run.elapsed, 0, run.options.minutes * 60) ||
-        !number(run.inStep, 0, run.elapsed) ||
-        (run.completed !== undefined &&
-          !number(run.completed, 0, run.steps.length - 1)) ||
-        !Array.isArray(run.skipped) ||
-        !run.steps.every(
-          (s) =>
-            number(s.seconds, 1, 10800) &&
-            (s.kind === 'rest' || (s.ex && exercise(s.ex))),
+      try {
+        if (
+          run.date !== dateKey() ||
+          !run.options ||
+          !number(run.options.minutes, 1, 180) ||
+          !Array.isArray(run.steps) ||
+          !run.steps.length ||
+          !number(run.index, 0, run.steps.length) ||
+          (run.options.name !== undefined &&
+            typeof run.options.name !== 'string') ||
+          (run.time !== undefined && typeof run.time !== 'string') ||
+          !number(run.countdown, 0, 3) ||
+          !number(run.elapsed, 0, run.options.minutes * 60) ||
+          !number(run.inStep, 0, run.elapsed) ||
+          (run.completed !== undefined &&
+            !number(run.completed, 0, run.steps.length - 1)) ||
+          !Array.isArray(run.skipped) ||
+          !run.steps.every(
+            (s) =>
+              number(s.seconds, 1, 10800) &&
+              (s.kind === 'rest' || (s.ex && exercise(s.ex))),
+          )
         )
-      )
+          delete d.run
+        else if (!done(run)) run.paused = true
+      } catch {
         delete d.run
-      else if (!done(run)) run.paused = true
+      }
     }
     return d
   } catch {

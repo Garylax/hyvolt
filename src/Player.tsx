@@ -1,3 +1,5 @@
+import { useBack } from './navigation'
+import { RestDays } from './Injuries'
 import { useEffect, useState } from 'react'
 import {
   Pause,
@@ -8,16 +10,18 @@ import {
   Dumbbell,
 } from 'lucide-react'
 import { type Run, next, done, tick } from './engine'
-import { type Context, Avoid, Switch, Segments, clock } from './ui'
+import { type Context, Back, Avoid, Switch, Segments, clock } from './ui'
 import { awake, signal, enableSound } from './native'
 export type Result = {
   difficulty: number
   fatigue: number
+  restDays?: number
   pain: number[]
   adjust: number
 }
 type Props = Context & {
   run: Run
+  blocked: boolean
   update: (fn: (r: Run) => Run) => void
   abandon: () => void
   leave: () => void
@@ -55,6 +59,11 @@ export function Player(props: Props) {
   useEffect(() => {
     if (r.index && !r.paused) signal()
   }, [r.index])
+  useBack(() => {
+    if (confirm) ask(false)
+    else if (running) update((v) => ({ ...v, paused: true }))
+    else leave()
+  })
   if (done(r)) return <Feedback {...props} />
   const s = r.steps[r.index],
     ex = s.ex,
@@ -96,22 +105,31 @@ export function Player(props: Props) {
                 'This workout will not appear in your history.',
               )}
             </p>
-            <button onClick={() => ask(false)}>{t('Retour', 'Back')}</button>
+            <Back t={t} onClick={() => ask(false)} />
             <button onClick={props.abandon}>
               {t('Confirmer l’abandon', 'Discard workout')}
             </button>
           </>
         ) : (
           <>
-            <button
-              className="primary"
-              onClick={() => {
-                enableSound()
-                update((v) => ({ ...v, paused: false }))
-              }}
-            >
-              {t('Reprendre', 'Resume')}
-            </button>
+            {props.blocked ? (
+              <p role="alert">
+                {t(
+                  'La suite de la séance sollicite une zone actuellement au repos.',
+                  'This workout includes exercises for an area you are resting.',
+                )}
+              </p>
+            ) : (
+              <button
+                className="primary"
+                onClick={() => {
+                  enableSound()
+                  update((v) => ({ ...v, paused: false }))
+                }}
+              >
+                {t('Reprendre', 'Resume')}
+              </button>
+            )}
             <button onClick={leave}>
               {t('Reprendre plus tard aujourd’hui', 'Resume later today')}
             </button>
@@ -171,6 +189,7 @@ export function Player(props: Props) {
           <Timer size={16} /> {clock(r.elapsed)}
         </small>
         <button
+          className="icon"
           aria-label="Pause"
           onClick={() => update((v) => ({ ...v, paused: true }))}
         >
@@ -257,10 +276,11 @@ export function Player(props: Props) {
     </div>
   )
 }
-function Feedback({ run: r, update, save, t, l, p }: Props) {
+function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
   const [difficulty, diff] = useState(3),
     [injury, report] = useState(false),
     [fatigue, fat] = useState(0),
+    [days, setDays] = useState(7),
     [pain, hurt] = useState<number[]>([])
   const failed =
     r.early ||
@@ -281,10 +301,17 @@ function Feedback({ run: r, update, save, t, l, p }: Props) {
     if (s.cycle !== undefined)
       counts.set(s.cycle, (counts.get(s.cycle) ?? 0) + 1)
   const rounds = [...counts.values()].filter((n) => n === size).length
-  const finish = (v: number) => save({ difficulty, fatigue, pain, adjust: v })
+  const finish = (v: number) =>
+    save({
+      difficulty,
+      fatigue,
+      pain,
+      adjust: v,
+      ...(pain.length ? { restDays: days } : {}),
+    })
   return (
     <div className="stack content">
-      {r.paused && r.completed !== undefined && (
+      {!blocked && r.paused && r.completed !== undefined && (
         <button
           onClick={() =>
             update((v) => ({
@@ -382,6 +409,7 @@ function Feedback({ run: r, update, save, t, l, p }: Props) {
             )}
           </p>
           <Avoid l={l} value={pain} set={hurt} />
+          {!!pain.length && <RestDays days={days} set={setDays} t={t} l={l} />}
         </>
       )}
       <footer className="review">

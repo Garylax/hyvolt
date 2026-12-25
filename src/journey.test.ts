@@ -7,6 +7,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   vi.setSystemTime(new Date(2026, 11, 25, 9))
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
+  const startup = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => [{ tag_name: 'v0.4.0-alpha.5' }],
+  })
+  vi.stubGlobal('fetch', startup)
   localStorage.setItem('hyvolt.v2', '{invalid')
   document.body.innerHTML = '<div id="root"></div>'
   await act(async () => {
@@ -42,7 +47,20 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       )
     act(() => b.click())
   }
-  const state = () => JSON.parse(localStorage.getItem('hyvolt.v3')!)
+  const state = () => JSON.parse(localStorage.getItem('hyvolt.v4')!)
+  function back() {
+    act(() => {
+      window.dispatchEvent(new Event('hyvolt-back'))
+    })
+  }
+  expect(startup).toHaveBeenCalledTimes(1)
+  expect(document.querySelector('dialog a')?.textContent).toContain(
+    'v0.4.0-alpha.5',
+  )
+  back()
+  expect(document.querySelector('dialog')).toBeNull()
+  tap('Commencer')
+  back()
   tap('Commencer')
   tap('Continuer')
   tap('0')
@@ -58,6 +76,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   click('.compact input')
   for (let i = 0; i < 5; i++) tap('Continuer')
   expect(document.body.textContent).toContain('Tractions')
+  expect(document.querySelector('h1')?.textContent).toBe('Tes maximums')
+  tap('+30 s')
+  expect(document.querySelector('.wide .picked')?.textContent).toBe('00:30')
   tap('Je ne sais pas')
   expect(document.querySelector('.wheel')?.getAttribute('aria-disabled')).toBe(
     'true',
@@ -73,6 +94,8 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Je débute · passer la calibration')
   expect(document.body.textContent).toContain('Me rappeler mes séances')
   tap('Créer mon programme')
+  expect(state().calibrationDue).toBe('2027-01-25')
+  expect(document.body.textContent).not.toContain('Maison')
   expect(state().profile.maxima).toEqual([null, null, null, null])
   tap('Préparer ma séance')
   tap('+5 min')
@@ -100,7 +123,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     vi.advanceTimersByTime(3000)
   })
   expect(state().run.elapsed).toBe(0)
-  tap('Pause')
+  back()
   tap('Arrêter et faire le bilan')
   tap('Reprendre la séance')
   tap('Pause')
@@ -120,11 +143,14 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   }
   tap('Douleur ou blessure ?')
   expect(document.body.textContent).toContain('zones à exclure')
-  tap('Douleur ou blessure ?')
+  tap('Jambes et fessiers')
+  tap('+1 j')
   tap('Dur')
   tap('Valider l’adaptation')
   expect(document.body.textContent).toContain('Mon historique')
   expect(state().profile.progress).toBe(-1)
+  expect(state().profile.injuries).toEqual({ 2: '2027-01-02' })
+  expect(state().profile.avoid).toEqual([])
   expect(state().history[0].sets.length).toBeGreaterThan(0)
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
@@ -184,12 +210,21 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Me rappeler mes séances')
   tap('Modifier mes rappels')
   tap('Ajouter un rappel')
-  click('.row + .counter .wheel span:nth-child(18)')
+  click('.row + .duration .wheel [data-value="7"]')
+  tap('+5 min')
   tap('Sauvegarder')
-  expect(state().reminder).toMatchObject({ enabled: true, delays: [15, 17] })
+  expect(state().reminder).toMatchObject({
+    enabled: true,
+    delays: [15, 7],
+    time: '08:05',
+  })
   tap('Mes lieux et mon matériel')
   tap('À différents endroits')
   type('input', 'Salle')
+  tap('Supprimer ce lieu')
+  expect(document.querySelector('dialog')?.textContent).toContain('Salle')
+  back()
+  expect(document.querySelector('dialog')).toBeNull()
   tap('Sauvegarder')
   expect(state().profile.places[0].items.length).toBe(8)
   expect(state().profile.places[1]).toEqual({ name: 'Salle', items: [] })
@@ -197,6 +232,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Personnalisé')
   expect(document.querySelectorAll('.days .day')).toHaveLength(7)
   click('.days .day button')
+  expect(
+    document
+      .querySelector('.day-editor + .day button')
+      ?.getAttribute('aria-expanded'),
+  ).toBe('true')
   tap('+1 min')
   expect(document.querySelector('.day button')?.textContent).toContain('21 min')
   tap('Rythme régulier')
@@ -205,7 +245,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('input[type=date]')).toBeNull()
   const interval = document.querySelector<HTMLElement>('.interval .wheel')!
   act(() => {
-    interval.scrollTop = 48 * 4
+    interval.scrollLeft = 48 * 4
     interval.dispatchEvent(new Event('scroll'))
   })
   expect(interval.getAttribute('aria-valuenow')).toBe('5')
@@ -227,7 +267,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   click('.exercise')
   expect(document.querySelector('.subpage')?.textContent).toContain('Conseil')
   tap('Retour')
-  tap('Créer')
+  tap('Nouvel exercice')
   type('.subpage input', 'Test libre')
   tap('Exercice chronométré')
   tap('+1 s')
@@ -286,6 +326,23 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.complete')?.textContent).toBe('25')
   click('.complete')
   expect(document.querySelector('dl')?.textContent).toContain('Polyvalence')
+  back()
+  back()
+  tap('Réglages')
+  tap('Réinitialiser complètement')
+  tap('Annuler')
+  expect(read().history).toHaveLength(1)
+  tap('Réinitialiser complètement')
+  tap('Tout effacer')
+  expect(document.querySelector('.welcome')).toBeTruthy()
+  expect(read()).toMatchObject({
+    ready: false,
+    programs: [],
+    history: [],
+    reminder: { enabled: false },
+    profile: { injuries: {}, custom: [] },
+  })
+  expect(localStorage.getItem('hyvolt.v2')).toBeNull()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
