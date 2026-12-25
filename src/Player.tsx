@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Pause } from 'lucide-react'
+import {
+  Pause,
+  Pointer,
+  CircleCheckBig,
+  Timer,
+  Layers,
+  Dumbbell,
+} from 'lucide-react'
 import { type Run, next, done, tick } from './engine'
-import { type Context, Avoid } from './ui'
+import { type Context, Avoid, Switch, Segments, clock } from './ui'
 import { awake, signal, enableSound } from './native'
-export function clock(n: number) {
-  return [Math.floor(n / 60), Math.floor(n % 60)]
-    .map((x) => String(x).padStart(2, '0'))
-    .join(':')
-}
 export type Result = {
   difficulty: number
   fatigue: number
@@ -56,9 +58,16 @@ export function Player(props: Props) {
   if (done(r)) return <Feedback {...props} />
   const s = r.steps[r.index],
     ex = s.ex,
-    upcoming = r.steps.slice(r.index + 1).find((x) => x.ex)?.ex
+    upcoming = r.steps.slice(r.index + 1).find((x) => x.kind !== 'rest')
+  function phase(step: typeof s) {
+    return step.kind === 'warm'
+      ? t('Échauffement', 'Warm-up')
+      : step.kind === 'stretch'
+        ? t('Étirements', 'Stretching')
+        : (step.ex?.name[l] ?? t('Repos', 'Rest'))
+  }
   const remaining = r.options.minutes * 60 - r.elapsed
-  const rest = t('Repos', 'Rest')
+
   const cycles = r.steps.filter((x) => x.kind === 'work' && x.slot === 0).length
   const size = r.steps.filter((x) => x.kind === 'work' && x.cycle === 0).length
   const cycle = s.cycle ?? (s.kind === 'warm' ? 0 : cycles - 1)
@@ -126,6 +135,10 @@ export function Player(props: Props) {
       </div>
     )
   const manual = s.kind === 'work' && !ex?.timed
+  const nextCycle =
+    s.kind === 'rest' && upcoming?.cycle != null && upcoming.cycle > cycle
+  const entering =
+    s.kind === 'work' && s.slot === 0 && cycle > 0 && r.inStep < 3
   return (
     <div className="player">
       <div className="pills" style={{ gap: 'min(4px, ' + 30 / cycles + '%)' }}>
@@ -142,19 +155,20 @@ export function Player(props: Props) {
       </div>
       <div className="row between">
         <small>
-          {s.kind === 'warm'
-            ? t('Échauffement', 'Warm-up')
-            : s.kind === 'stretch'
-              ? t('Étirements', 'Stretch')
-              : 'Cycle ' +
-                (cycle + 1) +
-                ' / ' +
-                cycles +
-                ' · ' +
-                t('Exercice ', 'Exercise ') +
-                ((s.slot ?? 0) + 1) +
-                ' / ' +
-                size}
+          {s.kind === 'warm' || s.kind === 'stretch'
+            ? r.options.name
+            : 'Cycle ' +
+              (cycle + 1) +
+              ' / ' +
+              cycles +
+              ' · ' +
+              t('Exercice ', 'Exercise ') +
+              ((s.slot ?? 0) + 1) +
+              ' / ' +
+              size}
+        </small>
+        <small className="elapsed">
+          <Timer size={16} /> {clock(r.elapsed)}
         </small>
         <button
           aria-label="Pause"
@@ -180,19 +194,29 @@ export function Player(props: Props) {
             }
             onClick={() => update(next)}
           >
-            <b>{clock(s.kind === 'rest' ? s.seconds - r.inStep : r.inStep)}</b>
-            {ex && <strong>{manual ? s.reps + ' ×' : s.seconds + ' s'}</strong>}
-            <h1>{ex?.name[l] ?? rest}</h1>
-            {ex && <p>{ex.tip[l]}</p>}
+            {(entering || nextCycle) && (
+              <strong className="transition" key={cycle}>
+                Cycle {cycle + (nextCycle ? 2 : 1)}
+              </strong>
+            )}
+            {s.kind === 'work' && <small>{t('Exercice', 'Exercise')}</small>}
+            <h1>{phase(s)}</h1>
+            <b>
+              {manual
+                ? '×' + s.reps
+                : clock(Math.min(remaining, s.seconds - r.inStep))}
+            </b>
+            {manual && <small>{clock(r.inStep)}</small>}
             {s.kind === 'work' && (
-              <p>
-                {t('Touche le centre pour valider', 'Tap the centre to finish')}
-              </p>
+              <span className="tap">
+                <Pointer />
+                {t('Touche pour valider', 'Tap to complete')}
+              </span>
             )}
           </button>
-          <p>
+          <p className="upcoming">
             {upcoming
-              ? t('Ensuite · ', 'Next · ') + upcoming.name[l]
+              ? t('Ensuite · ', 'Next · ') + phase(upcoming)
               : t('Dernière étape', 'Last step')}
           </p>
           {s.kind === 'rest' ? (
@@ -201,19 +225,19 @@ export function Player(props: Props) {
                 {t('Passer', 'Skip')}
               </button>
               <button
-                disabled={remaining < s.seconds - r.inStep + 10}
+                disabled={remaining < s.seconds - r.inStep + 5}
                 onClick={() =>
                   update((v) => ({
                     ...v,
                     steps: v.steps.map((step, i) =>
                       i === v.index
-                        ? { ...step, seconds: step.seconds + 10 }
+                        ? { ...step, seconds: step.seconds + 5 }
                         : step,
                     ),
                   }))
                 }
               >
-                +10 s
+                +5 s
               </button>
             </div>
           ) : (
@@ -234,19 +258,29 @@ export function Player(props: Props) {
   )
 }
 function Feedback({ run: r, update, save, t, l, p }: Props) {
-  const [difficulty, diff] = useState(1),
+  const [difficulty, diff] = useState(3),
+    [injury, report] = useState(false),
     [fatigue, fat] = useState(0),
     [pain, hurt] = useState<number[]>([])
   const failed =
     r.early ||
     r.steps.some((s, i) => s.kind === 'work' && r.skipped.includes(i))
   const change =
-    failed || difficulty === 2 || fatigue || pain.length
+    failed || difficulty >= 4 || fatigue || pain.length
       ? -1
-      : difficulty === 0
+      : difficulty <= 2
         ? 1
         : 0
   const adjust = Math.min(3, Math.max(-3, p.progress + change)) - p.progress
+  const sets = r.steps
+    .slice(0, r.completed)
+    .filter((s, i) => s.kind === 'work' && !r.skipped.includes(i))
+  const size = r.steps.filter((s) => s.kind === 'work' && s.cycle === 0).length
+  const counts = new Map<number, number>()
+  for (const s of sets)
+    if (s.cycle !== undefined)
+      counts.set(s.cycle, (counts.get(s.cycle) ?? 0) + 1)
+  const rounds = [...counts.values()].filter((n) => n === size).length
   const finish = (v: number) => save({ difficulty, fatigue, pain, adjust: v })
   return (
     <div className="stack content">
@@ -265,45 +299,50 @@ function Feedback({ run: r, update, save, t, l, p }: Props) {
           {t('Reprendre la séance', 'Resume workout')}
         </button>
       )}
-      <small>
-        {clock(r.elapsed)} ·{' '}
-        {r.early
-          ? t('Séance écourtée', 'Shortened workout')
-          : t('Séance terminée', 'Workout complete')}
-      </small>
-      <h1>{t('Ton ressenti', 'How did it feel?')}</h1>
-      {[
-        [
-          t('Difficulté', 'Difficulty'),
-          t('Facile', 'Easy'),
-          t('Juste', 'Right'),
-          t('Dur', 'Hard'),
-        ],
-        [t('Fatigue', 'Fatigue'), t('Normale', 'Normal'), t('Forte', 'High')],
-      ].map(([label, ...choices], j) => (
-        <div key={j}>
-          <h3>{label}</h3>
-          <div className="row">
-            {choices.map((x, i) => (
-              <button
-                key={x}
-                aria-pressed={(j ? fatigue : difficulty) === i}
-                onClick={() => (j ? fat(i) : diff(i))}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
+      <div className="celebrate">
+        <CircleCheckBig size={46} />
+        <h1>
+          {r.early
+            ? t('Séance écourtée', 'Shortened workout')
+            : t('Bien joué !', 'Nicely done!')}
+        </h1>
+        <p>
+          {t('Programme', 'Program')} · {r.options.name}
+        </p>
+      </div>
+      <section className="stats">
+        <div>
+          <Timer />
+          <small>{t('Temps', 'Time')}</small>
+          <b>{clock(r.elapsed)}</b>
         </div>
-      ))}
-      <h3>{t('Douleur ou blessure ?', 'Pain or injury?')}</h3>
-      <p>
-        {t(
-          'Sélectionne les zones à exclure des prochaines séances ou laisse vide.',
-          'Select areas to exclude from future workouts or leave blank.',
-        )}
-      </p>
-      <Avoid l={l} value={pain} set={hurt} />
+        <div>
+          <Layers />
+          <small>Cycles</small>
+          <b>{rounds}</b>
+        </div>
+        <div>
+          <Dumbbell />
+          <small>{t('Séries', 'Sets')}</small>
+          <b>{sets.length}</b>
+        </div>
+      </section>
+      <h2>
+        {t('Ton ressenti', 'How did it feel?')} · {ratings(t)[difficulty - 1]}
+      </h2>
+      <div className="ratings">
+        {ratings(t).map((label, i) => (
+          <button
+            aria-label={label}
+            key={i}
+            aria-pressed={difficulty === i + 1}
+            onClick={() => diff(i + 1)}
+          >
+            <b>{i + 1}</b>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
       <section>
         <strong>{t('Prochaine séance', 'Next workout')}</strong>
         <p>
@@ -320,16 +359,60 @@ function Feedback({ run: r, update, save, t, l, p }: Props) {
               : t('Même intensité.', 'Same intensity.')}
         </p>
       </section>
-      <button className="primary" onClick={() => finish(adjust)}>
-        {adjust
-          ? t('Valider l’adaptation', 'Apply change')
-          : t('Terminer', 'Finish')}
-      </button>
-      {!!adjust && (
-        <button onClick={() => finish(0)}>
-          {t('Garder l’intensité', 'Keep intensity')}
-        </button>
+      <h3>{t('Fatigue', 'Fatigue')}</h3>
+      <Segments
+        items={[t('Normale', 'Normal'), t('Forte', 'High')]}
+        value={fatigue}
+        set={fat}
+      />
+      <Switch
+        label={t('Douleur ou blessure ?', 'Pain or injury?')}
+        on={injury}
+        set={(on) => {
+          report(on)
+          hurt([])
+        }}
+      />
+      {injury && (
+        <>
+          <p>
+            {t(
+              'Sélectionne les zones à exclure des prochaines séances.',
+              'Select areas to exclude from future workouts.',
+            )}
+          </p>
+          <Avoid l={l} value={pain} set={hurt} />
+        </>
       )}
+      <footer className="review">
+        {!!adjust && (
+          <button
+            disabled={injury && !pain.length}
+            className="ghost"
+            onClick={() => finish(0)}
+          >
+            {t('Garder l’intensité', 'Keep intensity')}
+          </button>
+        )}
+        <button
+          disabled={injury && !pain.length}
+          className="primary"
+          onClick={() => finish(adjust)}
+        >
+          {adjust
+            ? t('Valider l’adaptation', 'Apply change')
+            : t('Terminer', 'Finish')}
+        </button>
+      </footer>
     </div>
   )
+}
+export function ratings(t: Context['t']) {
+  return [
+    t('Très facile', 'Very easy'),
+    t('Facile', 'Easy'),
+    t('Juste', 'Right'),
+    t('Dur', 'Hard'),
+    t('Très dur', 'Very hard'),
+  ]
 }

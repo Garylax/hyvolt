@@ -1,0 +1,123 @@
+import { CalendarDays, ChevronRight, List } from 'lucide-react'
+import { Calendar } from './Planning'
+import { ratings } from './Player'
+import { zones } from './catalog'
+import { clock, type Context } from './ui'
+import type { Entry, Data } from './storage'
+function short(date: string) {
+  const [y, m, d] = date.split('-')
+  return [d, m, y.slice(2)].join('/')
+}
+export function History({
+  t,
+  l,
+  history,
+  past,
+  dates,
+  calendar,
+  day,
+  view,
+  detail,
+}: Pick<Context, 't' | 'l'> &
+  Pick<Data, 'past' | 'history'> & {
+    dates: Set<string>
+    calendar: boolean
+    day: string
+    view: (s: string) => void
+    detail: (s: string) => void
+  }) {
+  const list = t('Mon historique', 'My history'),
+    grid = t('Calendrier', 'Calendar')
+  const feeling = (e: Entry) =>
+    e.difficulty + '/5 · ' + ratings(t)[e.difficulty - 1]
+  const entries = history.filter((e) => e.date === day)
+  return (
+    <>
+      <div hidden={!!day} className="stack">
+        <div className="row between">
+          <h1>{calendar ? grid : list}</h1>
+          <button
+            aria-label={calendar ? list : grid}
+            onClick={() => view(calendar ? 'history' : 'calendar')}
+          >
+            {calendar ? <List /> : <CalendarDays />}
+          </button>
+        </div>
+        {calendar ? (
+          <Calendar dates={dates} t={t} past={past} l={l} open={detail} />
+        ) : history.length ? (
+          history.map((e, i) => (
+            <button className="entry" key={i} onClick={() => detail(e.date)}>
+              <small>
+                {short(e.date)} · {e.time}
+              </small>
+              <strong>{e.name}</strong>
+              <span>
+                {t('Temps', 'Time')} · {clock(e.elapsed)}
+              </span>
+              <span>
+                {t('Ressenti', 'Effort')} · {feeling(e)}
+              </span>
+              <ChevronRight />
+            </button>
+          ))
+        ) : (
+          <p>{t('Aucune séance pour le moment.', 'No workouts yet.')}</p>
+        )}
+      </div>
+      {day && (
+        <>
+          <h1>{short(day)}</h1>
+          {!entries.length && (
+            <p>
+              {past[day]?.minutes
+                ? t('Séance manquée', 'Missed workout')
+                : t('Aucune séance ce jour.', 'No workout this day.')}
+            </p>
+          )}
+          {entries.map((e, i) => {
+            const counts = new Map<string, number>()
+            for (const { name } of e.sets)
+              counts.set(name[l], (counts.get(name[l]) ?? 0) + 1)
+            return (
+              <section key={i} className="stack">
+                <h2>
+                  {e.early
+                    ? t('Séance écourtée', 'Shortened workout')
+                    : t('Séance terminée', 'Workout complete')}
+                </h2>
+                <dl>
+                  <dt>{t('Programme', 'Program')}</dt>
+                  <dd>{e.name}</dd>
+                  <dt>{t('Heure', 'Start')}</dt>
+                  <dd>{e.time}</dd>
+                  <dt>{t('Temps', 'Time')}</dt>
+                  <dd>{clock(e.elapsed)}</dd>
+                  <dt>{t('Ressenti', 'Effort')}</dt>
+                  <dd>{feeling(e)}</dd>
+                  <dt>{t('Fatigue', 'Fatigue')}</dt>
+                  <dd>
+                    {e.fatigue ? t('Forte', 'High') : t('Normale', 'Normal')}
+                  </dd>
+                  <dt>{t('Douleur', 'Pain')}</dt>
+                  <dd>
+                    {e.pain.map((i) => zones[i][l]).join(', ') ||
+                      t('Aucune', 'None')}
+                  </dd>
+                </dl>
+                <strong>
+                  {t('Séries validées', 'Completed sets')} · {e.sets.length}
+                </strong>
+                {Array.from(counts, ([name, n]) => (
+                  <p key={name}>
+                    {name} · ×{n}
+                  </p>
+                ))}
+              </section>
+            )
+          })}
+        </>
+      )}
+    </>
+  )
+}

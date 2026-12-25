@@ -1,16 +1,32 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { act } from 'react'
+import { read } from './storage'
 it('crée le programme, joue une séance du jour, adapte la suite et conserve le bilan', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 25, 9))
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
-  localStorage.setItem('hyvolt.v1', '{invalid')
+  localStorage.setItem('hyvolt.v2', '{invalid')
   document.body.innerHTML = '<div id="root"></div>'
   await act(async () => {
     await import('./main')
   })
+  function click(selector: string) {
+    const el = document.querySelector<HTMLElement>(selector)
+    expect(el, selector).toBeTruthy()
+    act(() => el!.click())
+  }
+  function type(selector: string, value: string) {
+    const el = document.querySelector<HTMLInputElement>(selector)!
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(el, value)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
   function tap(label: string) {
     const b = Array.from(document.querySelectorAll('button')).find(
       (b) =>
@@ -18,34 +34,55 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         b.getAttribute('aria-label') === label,
     )
     if (!b)
-      throw Error('Bouton absent ' + label + ' / ' + document.body.textContent)
+      throw Error(
+        'Bouton absent ' +
+          label +
+          ' / ' +
+          document.body.textContent?.slice(0, 350),
+      )
     act(() => b.click())
   }
-  const state = () => JSON.parse(localStorage.getItem('hyvolt.v2')!)
+  const state = () => JSON.parse(localStorage.getItem('hyvolt.v3')!)
   tap('Commencer')
-  for (let i = 0; i < 3; i++) tap('Continuer')
-  const input = document.querySelector('input')!
-  act(() => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!.set!.call(input, 'Maison')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  tap('Tout cocher')
+  tap('Continuer')
+  tap('0')
+  tap('Continuer')
+  expect(document.querySelector('h1')?.textContent).toContain('Où')
+  tap('Retour')
+  tap('2')
+  tap('Continuer')
+  tap('+1 min')
+  tap('−1 min')
+  tap('Continuer')
+  type('input', 'Maison')
+  click('.compact input')
   for (let i = 0; i < 5; i++) tap('Continuer')
   expect(document.body.textContent).toContain('Tractions')
   tap('Je ne sais pas')
   expect(document.querySelector('.wheel')?.getAttribute('aria-disabled')).toBe(
     'true',
   )
-  tap('Je débute')
+  expect(document.querySelector('.wide')?.textContent).toContain('01:00')
+  tap('Je ne sais pas')
+  click('.scale .wheel span:nth-child(12)')
+  tap('Je débute · passer la calibration')
+  tap('Retour')
+  expect(
+    document.querySelector('.scale .wheel')?.getAttribute('aria-valuenow'),
+  ).toBe('10')
+  tap('Je débute · passer la calibration')
+  expect(document.body.textContent).toContain('Me rappeler mes séances')
+  tap('Créer mon programme')
   expect(state().profile.maxima).toEqual([null, null, null, null])
   tap('Préparer ma séance')
   tap('+5 min')
   tap('Revenir à 20 min')
   tap('Suivant')
   tap('Suivant')
+  tap('Éditer le programme')
+  expect(document.body.textContent).not.toContain('Échauffement')
+  tap('Retour')
+  expect(document.body.textContent).toContain('Commencer')
   tap('Éditer le programme')
   const swap = document.querySelector<HTMLButtonElement>(
     'button.line:not(:disabled)',
@@ -56,7 +93,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     '.content > p + button',
   )!
   act(() => replacement.click())
-  tap('Terminer les modifications')
+  tap('Sauvegarder')
   expect(document.body.textContent).toContain(replacement.textContent)
   tap('Commencer')
   act(() => {
@@ -81,63 +118,160 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       })
     else tap('Valider cet exercice')
   }
+  tap('Douleur ou blessure ?')
+  expect(document.body.textContent).toContain('zones à exclure')
+  tap('Douleur ou blessure ?')
   tap('Dur')
   tap('Valider l’adaptation')
   expect(document.body.textContent).toContain('Mon historique')
   expect(state().profile.progress).toBe(-1)
   expect(state().history[0].sets.length).toBeGreaterThan(0)
   expect(state().run).toBeUndefined()
-  tap('Aujourd’hui')
+  expect(state().history[0]).toMatchObject({
+    time: '09:00',
+    name: 'Polyvalence',
+    difficulty: 4,
+  })
+  click('.entry')
+  expect(document.querySelector('.content > h1')?.textContent).toContain(
+    '25/12/26',
+  )
+  expect(document.querySelector('dl')?.textContent).toContain('Polyvalence')
+  tap('Retour')
+  tap('Retour')
   expect(document.body.textContent).toContain('1 jour')
   tap('Réglages')
+  tap('Langue · Français')
+  tap('English')
+  expect(document.documentElement.lang).toBe('en')
+  tap('Language · English')
+  tap('Français')
+  expect(document.documentElement.lang).toBe('fr')
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => [{ tag_name: 'v0.4.0' }],
+      }),
+  )
+  async function check() {
+    const update = Array.from(document.querySelectorAll('button')).find(
+      (x) => x.textContent === 'Vérifier les mises à jour',
+    )
+    await act(async () => update!.click())
+  }
+  await check()
+  expect(document.querySelector('.version')?.textContent).toContain(
+    'Vérification impossible',
+  )
+  await check()
+  expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
+    'https://github.com/Garylax/hyvolt/releases/tag/v0.4.0',
+  )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
   tap('Modifier mon profil')
+  expect(document.body.textContent).not.toContain('séance habituelle')
+  expect(document.querySelector('input[type=number]')).toBeNull()
+  click('.personal .wheel [data-value="35"]')
   tap('Femme')
-  tap('Enregistrer')
-  expect(state().profile.sex).toBe(2)
+  tap('Sauvegarder')
+  expect(state().profile.sex).toBe(1)
+  expect(state().profile.personal[0]).toBe('35')
   tap('Me rappeler mes séances')
   tap('Modifier mes rappels')
-  tap('3')
-  tap('Enregistrer')
-  expect(state().reminder).toMatchObject({ enabled: true, count: 3 })
+  tap('Ajouter un rappel')
+  click('.row + .counter .wheel span:nth-child(18)')
+  tap('Sauvegarder')
+  expect(state().reminder).toMatchObject({ enabled: true, delays: [15, 17] })
   tap('Mes lieux et mon matériel')
   tap('À différents endroits')
-  const gym = document.querySelector('input')!
-  act(() => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value',
-    )!.set!.call(gym, 'Salle')
-    gym.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-  tap('Enregistrer')
+  type('input', 'Salle')
+  tap('Sauvegarder')
   expect(state().profile.places[0].items.length).toBe(8)
   expect(state().profile.places[1]).toEqual({ name: 'Salle', items: [] })
   tap('Mon rythme')
+  tap('Personnalisé')
+  expect(document.querySelectorAll('.days .day')).toHaveLength(7)
+  click('.days .day button')
+  tap('+1 min')
+  expect(document.querySelector('.day button')?.textContent).toContain('21 min')
   tap('Rythme régulier')
-  tap('Enregistrer')
+  click('.interval + div button')
+  expect(document.querySelectorAll('.date-wheels .wheel')).toHaveLength(3)
+  expect(document.querySelector('input[type=date]')).toBeNull()
+  const interval = document.querySelector<HTMLElement>('.interval .wheel')!
+  act(() => {
+    interval.scrollTop = 48 * 4
+    interval.dispatchEvent(new Event('scroll'))
+  })
+  expect(interval.getAttribute('aria-valuenow')).toBe('5')
+  click('.interval .wheel [data-value="2"]')
+  tap('Sauvegarder')
   tap('Retour')
   tap('Mon programme')
-  const date = document.querySelector('summary')!
-  act(() => date.click())
-  tap('+5 min')
-  expect(state().profile.schedule.overrides).toEqual({
-    '2026-12-27': { minutes: 25, place: 0 },
-  })
+  expect(document.querySelector('summary')).toBeNull()
   tap('Semaine suivante')
-  expect(document.querySelector('summary')?.textContent).toContain('20 min')
+  expect(document.body.textContent).toContain('20 min')
   tap('Mes exercices')
   expect(document.querySelector('select')).toBeNull()
   tap('Filtres')
-  expect(document.querySelectorAll('select')).toHaveLength(3)
+  expect(document.querySelectorAll('select')).toHaveLength(0)
+  expect(document.querySelectorAll('.dropdown')).toHaveLength(3)
   tap('Grille')
   expect(document.querySelector('.tiles')).toBeTruthy()
+  type('[type=search]', 'squat')
+  click('.exercise')
+  expect(document.querySelector('.subpage')?.textContent).toContain('Conseil')
+  tap('Retour')
+  tap('Créer')
+  type('.subpage input', 'Test libre')
+  tap('Exercice chronométré')
+  tap('+1 s')
+  tap('Sauvegarder')
+  expect(state().profile.custom[0].seconds).toBe(31)
   tap('Aujourd’hui')
   tap('Séance libre')
   tap('Suivant')
   tap('Suivant')
+  tap('Ajouter un exercice')
+  type('[type=search]', 'test libre')
+  click('.exercise')
+  tap('Sauvegarder')
+  type('input', 'Circuit 1')
+  tap('Sauvegarder')
+  expect(state().programs[0]).toMatchObject({
+    name: 'Circuit 1',
+    cycles: 3,
+    minutes: 15,
+    rest: 20,
+    between: 45,
+  })
+  tap('Retour')
+  tap('Retour')
+  tap('Retour')
+  tap('Séance libre')
+  tap('Circuit 1 · 15 min')
+  tap('Suivant')
+  tap('Suivant')
   tap('Commencer')
+  expect(state().run.options.name).toBe('Circuit 1')
+  expect(read().run?.paused).toBe(true)
+  expect(read().programs[0].name).toBe('Circuit 1')
+  act(() => {
+    vi.advanceTimersByTime(3000)
+  })
+  tap('Passer')
+  expect(document.querySelector('.focus b')?.textContent).toBe('00:31')
+  act(() => {
+    vi.advanceTimersByTime(31000)
+  })
+  tap('+5 s')
+  expect(document.querySelector('.focus b')?.textContent).toBe('00:50')
+  expect(document.querySelector('.transition')?.textContent).toBe('Cycle 2')
   tap('Pause')
   tap('Abandonner la séance')
   tap('Confirmer l’abandon')
@@ -147,9 +281,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     vi.setSystemTime(new Date(2026, 11, 28, 9))
     document.dispatchEvent(new Event('visibilitychange'))
   })
-  tap('Mon historique')
+  tap('Calendrier')
   expect(document.querySelector('.missed')?.textContent).toBe('27')
   expect(document.querySelector('.complete')?.textContent).toBe('25')
+  click('.complete')
+  expect(document.querySelector('dl')?.textContent).toContain('Polyvalence')
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })

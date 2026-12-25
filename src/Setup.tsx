@@ -9,18 +9,25 @@ import {
   Check,
   Mars,
   Venus,
-  UserRound,
+  Trash2,
+  CalendarDays,
+  Repeat2,
+  SlidersHorizontal,
   Plus,
 } from 'lucide-react'
 import {
   type Context,
   goals,
+  Equipment,
+  clock,
   Duration,
   Avoid,
   Wheel,
   Segments,
   Select,
 } from './ui'
+import { ReminderFields } from './Settings'
+import { type Reminder } from './native'
 import { gear } from './catalog'
 import { modes, rhythmNames, Rhythm } from './Planning'
 import { dateKey } from './schedule'
@@ -48,12 +55,7 @@ function Locations({ p, patch, t, l }: Context) {
       schedule: {
         ...s,
         days: s.days.map((d) => ({ ...d, place: place(d.place) })),
-        overrides: Object.fromEntries(
-          Object.entries(s.overrides).map(([key, d]) => [
-            key,
-            { ...d, place: place(d.place) },
-          ]),
-        ),
+        place: place(s.place),
       },
     })
     choose(0)
@@ -88,7 +90,8 @@ function Locations({ p, patch, t, l }: Context) {
               {t('Ajouter', 'Add')}
             </button>
           </div>
-          <button className="ghost" onClick={() => remove()}>
+          <button className="remove" onClick={() => remove()}>
+            <Trash2 size={18} />
             {t('Supprimer ce lieu', 'Remove this location')}
           </button>
         </>
@@ -104,37 +107,26 @@ function Locations({ p, patch, t, l }: Context) {
         />
       </label>
       <h2>{t('Matériel à disposition', 'Available equipment')}</h2>
-      <button
-        onClick={() => update({ items: all ? [] : gear.map((_, i) => i) })}
-      >
+      <label className="check compact">
+        <input
+          type="checkbox"
+          checked={all}
+          onChange={() => update({ items: all ? [] : gear.map((_, i) => i) })}
+        />
         {all
           ? t('Tout décocher', 'Uncheck all')
           : t('Tout cocher', 'Check all')}
-      </button>
-      <section className="equipment">
-        {gear.map((x, i) => (
-          <label key={i}>
-            <input
-              type="checkbox"
-              checked={current.items.includes(i)}
-              onChange={(e) =>
-                update({
-                  items: e.target.checked
-                    ? [...current.items, i]
-                    : current.items.filter((g) => g !== i),
-                })
-              }
-            />
-            {x[l]}
-          </label>
-        ))}
-      </section>
+      </label>
+      <Equipment
+        items={current.items}
+        l={l}
+        set={(items) => update({ items })}
+      />
     </>
   )
 }
 
 function Personal({ p, patch, t }: Context) {
-  const Icon = [Mars, UserRound, Venus][p.sex]
   return (
     <>
       <p>
@@ -143,106 +135,179 @@ function Personal({ p, patch, t }: Context) {
           'Optional · stored on this device only.',
         )}
       </p>
-      {[
-        t('Âge', 'Age'),
-        t('Taille (cm)', 'Height (cm)'),
-        t('Poids (kg)', 'Weight (kg)'),
-      ].map((label, i) => (
-        <label key={i}>
-          {label}
-          <input
-            type="number"
-            min="0"
-            value={p.personal[i]}
-            onChange={(e) =>
-              patch({
-                personal: p.personal.map((x, j) =>
-                  j === i ? e.target.value : x,
-                ),
-              })
-            }
-          />
-        </label>
-      ))}
-      <strong className="row">
-        <Icon key={p.sex} />
-        {t('Sexe', 'Sex')}
-      </strong>
-      <Segments
-        items={[
-          t('Homme', 'Male'),
-          t('Neutre', 'Neutral'),
-          t('Femme', 'Female'),
-        ]}
-        value={p.sex}
-        set={(sex) => patch({ sex })}
-      />
+      <section className="personal">
+        {[
+          t('Âge', 'Age'),
+          t('Taille (cm)', 'Height (cm)'),
+          t('Poids (kg)', 'Weight (kg)'),
+        ].map((label, i) => {
+          const start = [30, 170, 70][i]
+          const value = p.personal[i]
+          function change(n: number | null) {
+            patch({
+              personal: p.personal.map((v, j) =>
+                i === j ? (n === null ? '' : String(n)) : v,
+              ),
+            })
+          }
+          return (
+            <div key={i}>
+              <strong>{label}</strong>
+              <Wheel
+                min={[1, 50, 10][i]}
+                max={[120, 250, 350][i]}
+                label={label}
+                value={value ? Number(value) : start}
+                set={change}
+              />
+              <button
+                className="ghost"
+                aria-pressed={!!value}
+                onClick={() => change(value ? null : start)}
+              >
+                {value ? (
+                  <>
+                    <Check size={16} />
+                    {value}
+                  </>
+                ) : (
+                  t('Choisir', 'Set')
+                )}
+              </button>
+            </div>
+          )
+        })}
+      </section>
+      <strong>{t('Sexe', 'Sex')}</strong>
+      <div className="segments">
+        {[Mars, Venus].map((Icon, i) => (
+          <button
+            key={i}
+            aria-pressed={p.sex === i}
+            onClick={() => patch({ sex: p.sex === i ? -1 : i })}
+          >
+            <Icon />
+            {i ? t('Femme', 'Female') : t('Homme', 'Male')}
+          </button>
+        ))}
+      </div>
     </>
   )
 }
 
-function Calibration({ p, patch, t, skip }: Context & { skip: () => void }) {
+function Calibration({
+  p,
+  patch,
+  t,
+  skip,
+  beginner,
+}: Context & { skip: () => void; beginner: boolean }) {
   const [disabled, disable] = useState<number[]>([])
-  const [previous, remember] = useState(p.maxima.map((m) => m ?? -1))
+  const [previous, remember] = useState(p.maxima)
   return (
     <>
-      <button onClick={skip}>{t('Je débute', 'I’m just starting')}</button>
-      <p>
-        {t(
-          'Échauffe-toi avant de tester tes maximums. Chaque test est facultatif.',
-          'Warm up before testing your limits. Every test is optional.',
-        )}
-      </p>
-      {[
-        t('Pompes', 'Push-ups'),
-        t('Tractions', 'Pull-ups'),
-        t('Squats', 'Squats'),
-        t('Gainage', 'Plank'),
-      ].map((label, i) => {
-        if (i === 1 && !p.places.some((x) => x.items.includes(2))) return null
-        const unknown = disabled.includes(i)
-        function set(n: number | null) {
-          patch({
-            maxima: p.maxima.map((m, j) =>
-              j === i ? (n === -1 ? null : n) : m,
-            ),
-          })
-          if (n !== null) remember(previous.map((m, j) => (j === i ? n : m)))
-        }
-        return (
-          <section key={i}>
-            <div className="row between">
-              <strong>{label}</strong>
-              <button
-                aria-pressed={unknown}
-                onClick={() => {
-                  disable(
-                    unknown
-                      ? disabled.filter((j) => j !== i)
-                      : [...disabled, i],
-                  )
-                  set(unknown ? previous[i] : null)
-                }}
-              >
-                {t('Je ne sais pas', 'I don’t know')}
-              </button>
-            </div>
-            <Wheel
-              min={-1}
-              disabled={unknown}
-              label={i === 3 ? 's' : t('répétitions', 'reps')}
-              value={previous[i]}
-              max={i === 3 ? 600 : 200}
-              set={set}
-            />
-          </section>
-        )
-      })}
-      {p.maxima.every((m) => m === null) && (
+      <button aria-pressed={beginner} onClick={skip}>
+        {beginner
+          ? t('Rétablir mes valeurs', 'Restore my results')
+          : t(
+              'Je débute · passer la calibration',
+              'I’m new · skip calibration',
+            )}
+      </button>
+      {beginner ? (
+        <p>
+          {t(
+            'Sauvegarde pour repartir sans test.',
+            'Save to start without a test.',
+          )}
+        </p>
+      ) : (
+        <>
+          <p>
+            {t(
+              'Échauffe-toi avant de tester tes maximums. Chaque test est facultatif.',
+              'Warm up before testing your limits. Every test is optional.',
+            )}
+          </p>
+          {[
+            t('Pompes', 'Push-ups'),
+            t('Tractions', 'Pull-ups'),
+            t('Squats', 'Squats'),
+            t('Gainage', 'Plank'),
+          ].map((label, i) => {
+            if (i === 1 && !p.places.some((x) => x.items.includes(2)))
+              return null
+            const unknown = disabled.includes(i)
+            function change(n: number | null) {
+              patch({ maxima: p.maxima.map((m, j) => (i === j ? n : m)) })
+            }
+            const unit = i === 3 ? 'mm:ss' : t('rép.', 'reps')
+            return (
+              <section className="calibration" key={i}>
+                <div className="row between">
+                  <strong>
+                    {label} <small>{unit}</small>
+                  </strong>
+                  <button
+                    aria-pressed={unknown}
+                    onClick={() => {
+                      disable(
+                        unknown
+                          ? disabled.filter((j) => j !== i)
+                          : [...disabled, i],
+                      )
+                      if (!unknown)
+                        remember(
+                          previous.map((v, j) => (j === i ? p.maxima[i] : v)),
+                        )
+                      change(unknown ? previous[i] : null)
+                    }}
+                  >
+                    {t('Je ne sais pas', 'I don’t know')}
+                  </button>
+                </div>
+                <div className="calibrate">
+                  {i === 3 && (
+                    <button
+                      disabled={unknown || !p.maxima[i]}
+                      onClick={() =>
+                        change(Math.max(0, (p.maxima[i] ?? 0) - 60))
+                      }
+                    >
+                      −1 min
+                    </button>
+                  )}
+                  <Wheel
+                    horizontal
+                    min={-1}
+                    max={i === 3 ? 600 : 200}
+                    label={label + ' · ' + unit}
+                    disabled={unknown}
+                    format={i === 3 ? clock : String}
+                    value={(unknown ? previous[i] : p.maxima[i]) ?? -1}
+                    set={(n) => change(n === -1 ? null : n)}
+                  />
+                  {i === 3 && (
+                    <button
+                      disabled={unknown || p.maxima[i] === 600}
+                      onClick={() =>
+                        change(Math.min(600, (p.maxima[i] ?? 0) + 60))
+                      }
+                    >
+                      +1 min
+                    </button>
+                  )}
+                </div>
+              </section>
+            )
+          })}
+        </>
+      )}
+      {(beginner || p.maxima.every((m) => m === null)) && (
         <p>
           {t(
             'Départ prudent selon ton objectif et ton rythme actuel. Tes bilans guideront la suite.',
-            'Start gently based on your goal and current routine. Workout reviews will guide adjustments.',
+            'Start gently based on your goal and routine. Reviews will guide adjustments.',
           )}
         </p>
       )}
@@ -252,10 +317,16 @@ function Calibration({ p, patch, t, skip }: Context & { skip: () => void }) {
 
 export type Editor = 'profile' | 'locations' | 'week' | 'calibration'
 export function Setup(
-  props: Context & { finish: (beginner?: boolean) => void; editor?: Editor },
+  props: Context & {
+    reminder: Reminder
+    finish: (beginner: boolean, reminder: Reminder) => void
+    editor?: Editor
+  },
 ) {
   const { p, patch, t, l, editor, finish } = props
   const [i, move] = useState(-1)
+  const [beginner, skip] = useState(false)
+  const [reminder, setReminder] = useState(props.reminder)
   const questions = [
     t('Quel est ton objectif ?', 'What is your goal?'),
     t(
@@ -272,6 +343,7 @@ export function Setup(
     t('Des zones à éviter ?', 'Any areas to avoid?'),
     t('Mes informations', 'My details'),
     t('Calibration de mon niveau', 'My fitness calibration'),
+    t('Un rappel pour tes séances ?', 'Workout reminders?'),
   ]
   const descriptions = [
     t('Combiner muscle et endurance', 'Balance strength and stamina'),
@@ -287,7 +359,7 @@ export function Setup(
   }
   const sections = editor
     ? {
-        profile: [0, 1, 2, 6, 7],
+        profile: [0, 6, 7],
         locations: [3],
         week: [4, 5],
         calibration: [8],
@@ -296,9 +368,12 @@ export function Setup(
   const validPlaces = p.places.every((x) => x.name.trim())
   const validSchedule =
     p.schedule.mode === 'regular' || p.schedule.days.some((d) => d.minutes)
+  const total = questions.length - Number(!p.frequency)
+  const step = i + 1 - Number(!p.frequency && i > 2)
   const last = i === questions.length - 1
   function go(n: number) {
-    move(n)
+    if (n === 8) skip(false)
+    move(n === 2 && !p.frequency ? (i === 3 ? 1 : 3) : n)
     window.scrollTo(0, 0)
   }
   if (!editor && i < 0)
@@ -313,10 +388,12 @@ export function Setup(
             'Strength and stamina without compromise.',
           )}
         </h1>
-        <button className="primary" onClick={() => go(0)}>
-          {t('Commencer', 'Start')}
-          <ArrowRight />
-        </button>
+        <footer>
+          <button className="primary" onClick={() => go(0)}>
+            {t('Commencer', 'Start')}
+            <ArrowRight />
+          </button>
+        </footer>
       </div>
     )
   return (
@@ -325,9 +402,9 @@ export function Setup(
         <h1>{titles[editor]}</h1>
       ) : (
         <>
-          <progress value={i + 1} max={questions.length} />
+          <progress value={step} max={total} />
           <small>
-            {t('Mon profil', 'My profile')} · {i + 1} / {questions.length}
+            {t('Mon profil', 'My profile')} · {step} / {total}
           </small>
         </>
       )}
@@ -386,52 +463,90 @@ export function Setup(
             <Duration
               value={p.usual}
               set={(usual) =>
-                patch(
-                  editor
-                    ? { usual }
-                    : {
-                        usual,
-                        schedule: {
-                          ...p.schedule,
-                          duration: usual,
-                          days: p.schedule.days.map((d) => ({
-                            ...d,
-                            minutes: d.minutes ? usual : 0,
-                          })),
-                        },
-                      },
-                )
+                patch({
+                  usual,
+                  schedule: {
+                    ...p.schedule,
+                    duration: usual,
+                    days: p.schedule.days.map((d) => ({
+                      ...d,
+                      minutes: d.minutes ? usual : 0,
+                    })),
+                  },
+                })
               }
             />
           )}
           {n === 3 && <Locations {...props} />}
           {n === 4 &&
-            rhythmNames(t).map((label, j) => (
-              <button
-                key={j}
-                aria-pressed={p.schedule.mode === modes[j]}
-                onClick={() =>
-                  patch({
-                    schedule: {
-                      ...p.schedule,
-                      mode: modes[j],
-                      anchor:
-                        p.schedule.mode === 'regular'
-                          ? p.schedule.anchor
-                          : dateKey(),
-                    },
-                  })
-                }
-              >
-                {label}
-              </button>
-            ))}
+            rhythmNames(t).map((label, j) => {
+              const Icon = [CalendarDays, Repeat2, SlidersHorizontal][j]
+              const selected = p.schedule.mode === modes[j]
+              return (
+                <button
+                  key={j}
+                  className="choice"
+                  aria-label={label}
+                  aria-pressed={selected}
+                  onClick={() =>
+                    patch({
+                      schedule: {
+                        ...p.schedule,
+                        mode: modes[j],
+                        anchor:
+                          p.schedule.mode === 'regular'
+                            ? p.schedule.anchor
+                            : dateKey(),
+                      },
+                    })
+                  }
+                >
+                  <span className="symbol">
+                    <Icon />
+                  </span>
+                  <span>
+                    <strong>{label}</strong>
+                    <em>
+                      {
+                        [
+                          t(
+                            'Les mêmes jours chaque semaine, une durée commune.',
+                            'Same weekdays and duration every week.',
+                          ),
+                          t(
+                            'Un intervalle en jours, toujours la même durée.',
+                            'A set number of days apart, always the same duration.',
+                          ),
+                          t(
+                            'Une durée et un lieu pour chaque jour choisi.',
+                            'Choose a duration and place for each weekday.',
+                          ),
+                        ][j]
+                      }
+                    </em>
+                  </span>
+                  <i>{selected && <Check size={16} />}</i>
+                </button>
+              )
+            })}
           {n === 5 && <Rhythm {...props} />}
           {n === 6 && (
             <Avoid l={l} value={p.avoid} set={(avoid) => patch({ avoid })} />
           )}
           {n === 7 && <Personal {...props} />}
-          {n === 8 && <Calibration {...props} skip={() => finish(true)} />}
+          {n === 8 && (
+            <Calibration
+              {...props}
+              beginner={beginner}
+              skip={() => {
+                skip(!beginner)
+                if (!editor) go(9)
+              }}
+            />
+          )}
+          {n === 9 && (
+            <ReminderFields value={reminder} set={setReminder} t={t} />
+          )}
         </div>
       ))}
       {sections.includes(3) && !validPlaces && (
@@ -447,7 +562,10 @@ export function Setup(
           className="primary"
           disabled={
             (sections.includes(3) && !validPlaces) ||
-            (sections.includes(5) && !validSchedule)
+            (sections.includes(5) && !validSchedule) ||
+            (last &&
+              reminder.enabled &&
+              new Set(reminder.delays).size !== reminder.delays.length)
           }
           onClick={() => {
             if (
@@ -456,12 +574,12 @@ export function Setup(
               p.maxima[1] !== null
             )
               patch({ maxima: p.maxima.map((m, j) => (j === 1 ? null : m)) })
-            if (editor || last) finish()
+            if (editor || last) finish(beginner, reminder)
             else go(i + 1)
           }}
         >
           {editor
-            ? t('Enregistrer', 'Save')
+            ? t('Sauvegarder', 'Save')
             : last
               ? t('Créer mon programme', 'Create my plan')
               : t('Continuer', 'Continue')}

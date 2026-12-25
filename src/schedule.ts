@@ -5,7 +5,7 @@ export type Schedule = {
   interval: number
   duration: number
   days: Day[]
-  overrides: Record<string, Day>
+  place: number
 }
 export function dateKey(d = new Date()) {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
@@ -27,7 +27,7 @@ export function planned(s: Schedule, key: string): Day {
   // ISO date-only strings use UTC midnight, even across DST transitions.
   const distance = (Date.parse(key) - Date.parse(s.anchor)) / 86400000
   if (distance < 0 || distance % s.interval) return { minutes: 0, place: 0 }
-  return s.overrides[key] ?? { minutes: s.duration, place: 0 }
+  return { minutes: s.duration, place: s.place }
 }
 export function streak(dates: Set<string>, today: string) {
   let n = 0,

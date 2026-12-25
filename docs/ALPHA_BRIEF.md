@@ -109,3 +109,9 @@ prochains builds APK : réutiliser le script de build manuel existant
 (~/workspace/.hyvolt-apk-build/build.sh, keystore debug conservé) plutôt que
 ré-itérer à la main, ou passer par GitHub Actions si le fichier workflow est
 ajouté au dépôt. Préférer Codex et les scripts rejouables à l'itération Muse.
+
+## Autonomie (Gary, 25/12/2026)
+
+Demander moins, agir plus. Muse tranche seul les détails d'implémentation et
+les choix réversibles. Pause et question uniquement si : outil externe nouveau,
+coût quota significatif, ou direction produit ambiguë qui changerait le résultat.

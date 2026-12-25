@@ -12,76 +12,20 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { Setup, type Editor } from './Setup'
-import { Library, Prepare } from './Extras'
-import {
-  initial,
-  intensity,
-  done,
-  type Profile,
-  type Run,
-  type Options,
-} from './engine'
-import { Player, clock, type Result } from './Player'
-import { goals } from './ui'
-import { dateKey, offset, planned, type Day } from './schedule'
-import { WeekView, Calendar, Streak } from './Planning'
+import { Prepare } from './Extras'
+import { Library } from './Library'
+import { History } from './History'
+import { read, key, type Data, type Entry } from './storage'
+import { intensity, done, type Profile, type Options } from './engine'
+import { Player, type Result } from './Player'
+import { goals, clock, two } from './ui'
+import { dateKey, offset, planned } from './schedule'
+import { WeekView, Streak } from './Planning'
 import { SettingsMenu, Reminders } from './Settings'
-import { zones } from './catalog'
-import { enableSound, type Reminder, remind } from './native'
+import { enableSound, remind } from './native'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
-type Entry = Result & {
-  date: string
-  elapsed: number
-  free: boolean
-  early: boolean
-  sets: { name: string[] }[]
-}
-type Data = {
-  version: 2
-  profile: Profile
-  ready: boolean
-  l: number
-  theme: number
-  past: Record<string, Day>
-  since: string
-  run?: Run
-  history: Entry[]
-  reminder: Reminder
-}
-const key = 'hyvolt.v2'
-function read(): Data {
-  try {
-    const d: Data = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (
-      d?.version === 2 &&
-      d.profile?.schedule?.days.length === 7 &&
-      d.profile.places.length &&
-      Array.isArray(d.history) &&
-      d.reminder &&
-      d.past &&
-      Number.isFinite(Date.parse(d.since))
-    ) {
-      if (d.run?.date !== dateKey()) delete d.run
-      if (d.run && !done(d.run)) d.run.paused = true
-      return d
-    }
-  } catch {
-    /* Start fresh if storage is unavailable or unreadable. */
-  }
-  return {
-    version: 2,
-    profile: initial,
-    ready: false,
-    l: 0,
-    theme: 1,
-    history: [],
-    past: {},
-    since: dateKey(),
-    reminder: { enabled: false, days: [], time: '08:00', delay: 15, count: 1 },
-  }
-}
 function App() {
   const [data, set] = useState(read)
   const { profile: p, l, theme, ready, run, history } = data
@@ -93,6 +37,7 @@ function App() {
     [error, fail] = useState(false)
   const day = (new Date().getDay() + 6) % 7,
     d = planned(p.schedule, today)
+  const [detail, showDay] = useState('')
   const [parent, back] = useState('')
   const [reminderError, report] = useState(false)
   const light = theme === 0
@@ -110,6 +55,7 @@ function App() {
     set((old) => ({ ...old, ...v }))
   }
   function go(s = '') {
+    showDay('')
     open(s)
     window.scrollTo(0, 0)
   }
@@ -212,6 +158,8 @@ function App() {
     const entry: Entry = {
       ...result,
       date: run.date,
+      time: run.time ?? '—',
+      name: run.options.name || t('Séance libre', 'Free workout'),
       elapsed: run.elapsed,
       early: run.early,
       free: run.options.free,
@@ -269,6 +217,25 @@ function App() {
           }}
           save={save}
         />
+      ) : page === 'prepare' && options ? (
+        <Prepare
+          {...ctx}
+          options={options}
+          leave={() => go()}
+          programs={data.programs}
+          save={(programs) => change({ programs })}
+          start={(r) => {
+            const now = new Date()
+            change({
+              run: {
+                ...r,
+                date: dateKey(now),
+                time: two(now.getHours()) + ':' + two(now.getMinutes()),
+              },
+            })
+            go('play')
+          }}
+        />
       ) : (
         <>
           <header>
@@ -276,7 +243,15 @@ function App() {
               <button
                 className="ghost"
                 aria-label={t('Retour', 'Back')}
-                onClick={() => go(editor || page === 'reminders' ? parent : '')}
+                onClick={() =>
+                  go(
+                    detail
+                      ? page
+                      : editor || page === 'reminders'
+                        ? parent
+                        : '',
+                  )
+                }
               >
                 <ArrowLeft />
               </button>
@@ -314,7 +289,8 @@ function App() {
               p={draft}
               patch={(v) => edit({ ...draft, ...v })}
               editor={editor}
-              finish={(beginner) => {
+              reminder={data.reminder}
+              finish={(beginner, reminder) => {
                 const maxima = draft.maxima.map((v, i) =>
                   beginner ||
                   (i === 1 && !draft.places.some((x) => x.items.includes(2)))
@@ -331,6 +307,7 @@ function App() {
                     })),
                   },
                   ready: true,
+                  reminder,
                   ...(!ready ? { since: dateKey() } : {}),
                 })
                 if (!ready) select(0)
@@ -366,102 +343,18 @@ function App() {
                     go('settings')
                   }}
                 />
-              ) : page === 'history' ? (
-                <>
-                  <h1>{historyTitle}</h1>
-                  <Calendar l={l} t={t} dates={dates} past={data.past}>
-                    {(month) => {
-                      const entries = history.filter((e) =>
-                        e.date.startsWith(month),
-                      )
-                      return !entries.length ? (
-                        <p>
-                          {t(
-                            'Aucune séance ce mois-ci.',
-                            'No workouts this month.',
-                          )}
-                        </p>
-                      ) : (
-                        entries.map((e, i) => {
-                          const counts = new Map<string, number>()
-                          for (const { name } of e.sets)
-                            counts.set(name[l], (counts.get(name[l]) ?? 0) + 1)
-                          return (
-                            <details key={month + i}>
-                              <summary>
-                                {offset(e.date).toLocaleDateString(
-                                  l ? 'en-GB' : 'fr-FR',
-                                  {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    year: 'numeric',
-                                  },
-                                )}{' '}
-                                · {clock(e.elapsed)} ·{' '}
-                                {e.free ? t('Libre', 'Free') : tabs[1]}
-                              </summary>
-                              <p>
-                                {e.early
-                                  ? t('Écourtée · ', 'Shortened · ')
-                                  : ''}
-                                {
-                                  [
-                                    t('Facile', 'Easy'),
-                                    t('Juste', 'Right'),
-                                    t('Dur', 'Hard'),
-                                  ][e.difficulty]
-                                }{' '}
-                                ·{' '}
-                                {e.fatigue
-                                  ? t('Forte fatigue', 'High fatigue')
-                                  : t('Fatigue normale', 'Normal fatigue')}
-                              </p>
-                              {e.pain.map((z) => (
-                                <p key={z}>
-                                  {t('Douleur', 'Pain')} · {zones[z][l]}
-                                </p>
-                              ))}
-                              <p>
-                                {t('Variation d’intensité', 'Intensity change')}{' '}
-                                {e.adjust > 0 ? '+' : ''}
-                                {e.adjust}
-                              </p>
-                              {Array.from(counts, ([name, n]) => (
-                                <p key={name}>
-                                  {name} · ×{n}
-                                </p>
-                              ))}
-                              {!counts.size && (
-                                <p>
-                                  {t(
-                                    'Aucun exercice validé',
-                                    'No completed exercises',
-                                  )}
-                                </p>
-                              )}
-                            </details>
-                          )
-                        })
-                      )
-                    }}
-                  </Calendar>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      select(0)
-                      go()
-                    }}
-                  >
-                    {tabs[0]}
-                  </button>
-                </>
-              ) : page === 'prepare' && options ? (
-                <Prepare
+              ) : page === 'history' || page === 'calendar' ? (
+                <History
                   {...ctx}
-                  options={options}
-                  start={(r) => {
-                    change({ run: { ...r, date: dateKey() } })
-                    go('play')
+                  dates={dates}
+                  past={data.past}
+                  history={history}
+                  calendar={page === 'calendar'}
+                  view={go}
+                  day={detail}
+                  detail={(day) => {
+                    showDay(day)
+                    window.scrollTo(0, 0)
                   }}
                 />
               ) : tab === 2 ? (
@@ -492,7 +385,7 @@ function App() {
                   </small>
                   <div className="row between">
                     <h1>{tabs[0]}</h1>
-                    <Streak dates={dates} t={t} />
+                    <Streak dates={dates} t={t} open={() => go('calendar')} />
                   </div>
                   {run ? (
                     <section className="stack">

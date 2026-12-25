@@ -1,0 +1,217 @@
+import { initial, done, type Profile, type Run } from './engine'
+import type { Result } from './Player'
+import type { Program } from './circuit'
+import type { Reminder } from './native'
+import { dateKey, offset, type Day } from './schedule'
+import { gear, zones, type Exercise } from './catalog'
+
+export type Entry = Result & {
+  date: string
+  time: string
+  name: string
+  elapsed: number
+  free: boolean
+  early: boolean
+  sets: { name: string[] }[]
+}
+export type Data = {
+  version: 3
+  profile: Profile
+  ready: boolean
+  l: number
+  theme: number
+  past: Record<string, Day>
+  since: string
+  run?: Run
+  history: Entry[]
+  reminder: Reminder
+  programs: Program[]
+}
+export const key = 'hyvolt.v3'
+function fresh(): Data {
+  return {
+    version: 3,
+    profile: initial,
+    ready: false,
+    l: 0,
+    theme: 1,
+    past: {},
+    since: dateKey(),
+    history: [],
+    programs: [],
+    reminder: { enabled: false, time: '08:00', delays: [15] },
+  }
+}
+function number(n: number, min: number, max: number) {
+  return Number.isInteger(n) && n >= min && n <= max
+}
+function validDate(s: string) {
+  return (
+    /^\d{4}-\d\d-\d\d$/.test(s) && dateKey(offset(s)) === s && s >= '2000-01-01'
+  )
+}
+const pair = (x: string[]) =>
+  Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'string')
+const ids = (xs: number[], length: number) =>
+  Array.isArray(xs) && xs.every((n) => number(n, 0, length - 1))
+const exercise = (e: Exercise) =>
+  pair(e.name) &&
+  pair(e.tip) &&
+  (!e.description || pair(e.description)) &&
+  typeof e.timed === 'boolean' &&
+  ids(e.gear, gear.length) &&
+  number(e.zone, 0, zones.length - 1) &&
+  (e.seconds === undefined || number(e.seconds, 1, 600))
+const time = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
+
+function validate(d: Data) {
+  const p = d.profile,
+    s = p.schedule,
+    r = d.reminder
+  const place = (v: number) => number(v, 0, p.places.length - 1)
+  return (
+    d.version === 3 &&
+    number(d.l, 0, 1) &&
+    number(d.theme, 0, 2) &&
+    typeof d.ready === 'boolean' &&
+    validDate(d.since) &&
+    d.past &&
+    typeof d.past === 'object' &&
+    number(p.goal, 0, 3) &&
+    number(p.progress, -3, 3) &&
+    number(p.frequency, 0, 7) &&
+    number(p.usual, 1, 180) &&
+    p.places.length > 0 &&
+    p.places.every(
+      (x) => typeof x.name === 'string' && ids(x.items, gear.length),
+    ) &&
+    number(p.sex, -1, 1) &&
+    typeof p.warm === 'boolean' &&
+    typeof p.stretch === 'boolean' &&
+    p.custom.every(exercise) &&
+    ids(p.avoid, zones.length) &&
+    p.personal.length === 3 &&
+    p.personal.every(
+      (v, i) => v === '' || number(+v, [1, 50, 10][i], [120, 250, 350][i]),
+    ) &&
+    p.maxima.length === 4 &&
+    p.maxima.every((m, i) => m === null || number(m, 0, i === 3 ? 600 : 200)) &&
+    ['custom', 'fixed', 'regular'].includes(s.mode) &&
+    validDate(s.anchor) &&
+    place(s.place) &&
+    number(s.duration, 1, 180) &&
+    number(s.interval, 1, 90) &&
+    s.days.length === 7 &&
+    s.days.every((x) => place(x.place) && number(x.minutes, 0, 180)) &&
+    typeof r.enabled === 'boolean' &&
+    typeof r.time === 'string' &&
+    time(r.time) &&
+    r.delays.length > 0 &&
+    r.delays.every((n) => number(n, 0, 1440)) &&
+    d.history.every(
+      (e) =>
+        validDate(e.date) &&
+        number(e.elapsed, 0, 10800) &&
+        typeof e.name === 'string' &&
+        typeof e.time === 'string' &&
+        number(e.difficulty, 1, 5) &&
+        ids(e.pain, zones.length) &&
+        e.sets.every((x) => pair(x.name)),
+    ) &&
+    d.programs.every(
+      (x) =>
+        typeof x.name === 'string' &&
+        typeof x.warm === 'boolean' &&
+        typeof x.stretch === 'boolean' &&
+        number(x.zone, -1, 5) &&
+        number(x.minutes, 1, 180) &&
+        number(x.intensity, 0, 2) &&
+        number(x.cycles, 1, 1000) &&
+        number(x.rest, 0, 600) &&
+        number(x.between, 0, 600) &&
+        x.items.every(
+          (i) => typeof i.key === 'string' && number(i.amount, 1, 600),
+        ),
+    )
+  )
+}
+type Legacy = Omit<Data, 'version' | 'programs' | 'reminder'> & {
+  version: 2
+  reminder: { time: string; enabled: boolean; delay: number; count: number }
+}
+function migrate(d: Legacy): Data {
+  const { profile: p, reminder: r } = d
+  const { mode, days, interval, anchor, duration } = p.schedule
+  const name = (free: boolean) =>
+    free ? (d.l ? 'Free workout' : 'Séance libre') : 'HYVOLT'
+  if (d.run) d.run.options.name = name(d.run.options.free)
+  return {
+    ...d,
+    version: 3,
+    programs: [],
+    profile: {
+      ...p,
+      sex: p.sex === 2 ? 1 : p.sex === 0 ? 0 : -1,
+      custom: p.custom.map((e, i) => ({ ...e, id: 'legacy-' + i })),
+      personal: p.personal.map((v, i) =>
+        number(Math.round(+v), [1, 50, 10][i], [120, 250, 350][i])
+          ? String(Math.round(+v))
+          : '',
+      ),
+      schedule: { mode, days, interval, anchor, duration, place: 0 },
+    },
+    history: d.history.map((e) => ({
+      ...e,
+      time: '—',
+      name: name(e.free),
+      difficulty: e.difficulty + 2,
+    })),
+    reminder: {
+      enabled: r.enabled,
+      time: r.time,
+      delays: Array.from(
+        { length: number(r.count, 1, 3) ? r.count : 1 },
+        (_, i) => Math.round((r.delay * (r.count - i)) / r.count),
+      ),
+    },
+  }
+}
+export function read(): Data {
+  try {
+    const value = JSON.parse(
+      localStorage.getItem(key) ?? localStorage.getItem('hyvolt.v2') ?? 'null',
+    )
+    const d: Data = value?.version === 2 ? migrate(value) : value
+    if (!d || !validate(d)) return fresh()
+    const run = d.run
+    if (run) {
+      if (
+        run.date !== dateKey() ||
+        !run.options ||
+        !number(run.options.minutes, 1, 180) ||
+        !Array.isArray(run.steps) ||
+        !run.steps.length ||
+        !number(run.index, 0, run.steps.length) ||
+        (run.options.name !== undefined &&
+          typeof run.options.name !== 'string') ||
+        (run.time !== undefined && typeof run.time !== 'string') ||
+        !number(run.countdown, 0, 3) ||
+        !number(run.elapsed, 0, run.options.minutes * 60) ||
+        !number(run.inStep, 0, run.elapsed) ||
+        (run.completed !== undefined &&
+          !number(run.completed, 0, run.steps.length - 1)) ||
+        !Array.isArray(run.skipped) ||
+        !run.steps.every(
+          (s) =>
+            number(s.seconds, 1, 10800) &&
+            (s.kind === 'rest' || (s.ex && exercise(s.ex))),
+        )
+      )
+        delete d.run
+      else if (!done(run)) run.paused = true
+    }
+    return d
+  } catch {
+    return fresh()
+  }
+}

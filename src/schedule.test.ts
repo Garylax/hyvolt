@@ -7,11 +7,11 @@ const s: Schedule = {
   mode: 'regular',
   anchor: '2026-12-25',
   interval: 3,
-  overrides: { '2026-12-28': { minutes: 45, place: 1 } },
+  place: 1,
 }
-it('ancre les intervalles et isole les changements par date', () => {
+it('ancre les intervalles et garde une durée commune', () => {
   expect(planned(s, '2026-12-22').minutes).toBe(0)
-  expect(planned(s, '2026-12-28')).toEqual({ minutes: 45, place: 1 })
+  expect(planned(s, '2026-12-28')).toEqual({ minutes: 20, place: 1 })
   expect(planned(s, '2027-01-01').minutes).toBe(0)
   expect(planned(s, '2027-01-03').minutes).toBe(20)
 })
@@ -21,7 +21,7 @@ it('conserve la série jusqu’à la fin du jour en cours', () => {
   expect(streak(dates, '2027-01-03')).toBe(0)
 })
 it('répartit les rappels avant minuit si nécessaire', () => {
-  const r = { enabled: true, time: '00:05', days: [], count: 3, delay: 30 }
+  const r = { enabled: true, time: '00:05', delays: [10, 30, 20] }
   const now = new Date(2026, 11, 24, 18)
   const dates = reminderDates(r, s, now)
   expect(dates.slice(0, 3)).toEqual(

@@ -1,6 +1,18 @@
-import { useLayoutEffect, useRef } from 'react'
-import { Check, Minus, Plus } from 'lucide-react'
-import { zones, type Pair } from './catalog'
+import { useLayoutEffect, useRef, useState, useId, useMemo } from 'react'
+import {
+  Check,
+  ChevronDown,
+  Dumbbell,
+  Table2,
+  Minus,
+  Armchair,
+  Cable,
+  Weight,
+  Bike,
+  Infinity,
+  Triangle,
+} from 'lucide-react'
+import { gear, zones, type Pair } from './catalog'
 import type { Profile } from './engine'
 export const goals: Pair[] = [
   ['Polyvalence', 'All-round fitness'],
@@ -26,17 +38,89 @@ export function Select({
   set: (n: number) => void
   label: string
 }) {
+  const [open, show] = useState(false)
+  const id = useId()
   return (
-    <label>
-      {label}
-      <select value={value} onChange={(e) => set(+e.target.value)}>
-        {items.map((s, i) => (
-          <option key={i} value={i}>
-            {s}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div
+      className="dropdown"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') show(false)
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) show(false)
+      }}
+    >
+      <div className="row between">
+        <span>{label}</span>
+        <button
+          aria-expanded={open}
+          aria-controls={id}
+          aria-label={label + ' · ' + items[value]}
+          onClick={() => show(!open)}
+        >
+          {items[value]} <ChevronDown size={18} />
+        </button>
+      </div>
+      {open && (
+        <div className="options" id={id}>
+          {items.map((s, i) => (
+            <button
+              key={i}
+              aria-pressed={value === i}
+              onClick={() => {
+                set(i)
+                show(false)
+              }}
+            >
+              {s}
+              {i === value && <Check size={18} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const gearIcons = [
+  Dumbbell,
+  Table2,
+  Minus,
+  Armchair,
+  Cable,
+  Weight,
+  Bike,
+  Infinity,
+]
+export function Equipment({
+  l,
+  items,
+  set,
+}: {
+  l: number
+  items: number[]
+  set: (v: number[]) => void
+}) {
+  return (
+    <section className="equipment">
+      {gear
+        .map((g, i) => ({ i, name: g[l] }))
+        .sort((a, b) => a.name.localeCompare(b.name, l ? 'en' : 'fr'))
+        .map(({ name, i }) => {
+          const Icon = gearIcons[i]
+          return (
+            <label key={i}>
+              <input
+                type="checkbox"
+                checked={items.includes(i)}
+                onChange={() => set(toggle(items, i))}
+              />
+              <Icon size={20} />
+              {name}
+            </label>
+          )
+        })}
+    </section>
   )
 }
 export function Multi({
@@ -101,6 +185,10 @@ export function Avoid({
 }) {
   return <Multi items={zones.map((x) => x[l])} value={value} set={set} />
 }
+export const two = (n: number) => String(n).padStart(2, '0')
+export function clock(n: number) {
+  return two(Math.floor(n / 60)) + ':' + two(Math.floor(n % 60))
+}
 type WheelProps = {
   value: number
   set: (n: number) => void
@@ -108,6 +196,8 @@ type WheelProps = {
   max?: number
   label?: string
   disabled?: boolean
+  horizontal?: boolean
+  format?: (n: number) => string
 }
 export function Wheel({
   value,
@@ -116,71 +206,104 @@ export function Wheel({
   max = 100,
   label = 'min',
   disabled = false,
+  horizontal = false,
+  format = String,
 }: WheelProps) {
   const ref = useRef<HTMLDivElement>(null)
+  const axis = horizontal ? 'scrollLeft' : 'scrollTop'
+  const size = horizontal && format === clock ? 80 : 48
+  // Keep the scroll track stable during touch scrolling, even for large ranges.
+  const ticks = useMemo(
+    () =>
+      Array.from({ length: max - min + 1 }, (_, i) => (
+        <span key={i} aria-hidden data-value={min + i}>
+          {min + i === -1 ? '—' : format(min + i)}
+        </span>
+      )),
+    [min, max, format],
+  )
   useLayoutEffect(() => {
     const el = ref.current!
-    if (Math.round(el.scrollTop / 48) !== value - min)
-      el.scrollTop = (value - min) * 48
-  }, [value, min])
-  const choose = (n: number) => set(Math.max(min, Math.min(max, n)))
+    const current = el.children.item(value - min)
+    current?.classList.add('picked')
+    if (Math.round(el[axis] / size) !== value - min)
+      el[axis] = (value - min) * size
+    return () => current?.classList.remove('picked')
+  }, [value, min, axis, size, ticks])
+  const choose = (n: number) => {
+    if (!disabled) set(Math.max(min, Math.min(max, n)))
+  }
+  const display = (n: number) => (n === -1 ? '—' : format(n))
   return (
-    <div className="counter">
+    <div className={horizontal ? 'scale' : 'counter'}>
+      {horizontal && <Triangle size={14} aria-hidden />}
       <div
+        className={'wheel' + (size === 80 ? ' wide' : '')}
         ref={ref}
-        className="wheel"
         role="spinbutton"
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
         aria-label={label}
         aria-valuenow={value}
+        aria-valuetext={display(value)}
         aria-valuemin={min}
         aria-valuemax={max}
         onKeyDown={(e) => {
-          if (!disabled && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+          const keys: Record<string, number> = {
+            ArrowRight: 1,
+            ArrowUp: 1,
+            ArrowLeft: -1,
+            ArrowDown: -1,
+            PageUp: 10,
+            PageDown: -10,
+            Home: min - value,
+            End: max - value,
+          }
+          if (Object.hasOwn(keys, e.key)) {
             e.preventDefault()
-            choose(value + (e.key === 'ArrowUp' ? 1 : -1))
+            choose(value + keys[e.key])
           }
         }}
+        onClick={(e) => {
+          const n = (e.target as HTMLElement).dataset.value
+          if (n !== undefined) choose(+n)
+        }}
         onScroll={(e) => {
-          const n = min + Math.round(e.currentTarget.scrollTop / 48)
-          if (!disabled && n !== value) choose(n)
+          const n = min + Math.round(e.currentTarget[axis] / size)
+          if (n !== value) choose(n)
         }}
       >
-        {Array.from({ length: max - min + 1 }, (_, i) => (
-          <button
-            key={i}
-            disabled={disabled}
-            tabIndex={-1}
-            aria-pressed={value === min + i}
-            onClick={() => choose(min + i)}
-          >
-            {min + i === -1 ? '—' : min + i}
-          </button>
-        ))}
+        {ticks}
       </div>
-      <span>{label}</span>
+      {!horizontal && <span>{label}</span>}
     </div>
   )
 }
-export function Duration({ value, set }: WheelProps) {
+
+export function Duration({
+  value,
+  set,
+  min = 1,
+  max = 180,
+  label = 'min',
+}: WheelProps) {
+  const button = (delta: number) => (
+    <button
+      aria-label={(delta > 0 ? '+' : '−') + Math.abs(delta) + ' ' + label}
+      disabled={delta < 0 ? value <= min : value >= max}
+      onClick={() => set(Math.min(max, Math.max(min, value + delta)))}
+    >
+      {delta > 0 ? '+' : '−'}
+      {Math.abs(delta)}
+    </button>
+  )
   return (
     <div className="duration">
-      <button
-        aria-label="−5 min"
-        disabled={value === 1}
-        onClick={() => set(Math.max(1, value - 5))}
-      >
-        <Minus />
-      </button>
-      <Wheel min={1} max={180} value={value} set={set} />
-      <button
-        aria-label="+5 min"
-        disabled={value === 180}
-        onClick={() => set(Math.min(180, value + 5))}
-      >
-        <Plus />
-      </button>
+      {button(-5)}
+      {button(-1)}
+      <Wheel {...{ value, set, min, max, label }} />
+      {button(1)}
+      {button(5)}
     </div>
   )
 }

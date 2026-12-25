@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Flame, Check, X } from 'lucide-react'
-import { type Context, Duration, Multi, Select, Switch, weekdays } from './ui'
+import {
+  type Context,
+  Duration,
+  Multi,
+  Select,
+  Wheel,
+  weekdays,
+  two,
+} from './ui'
 import {
   type Day,
   type Schedule,
@@ -36,12 +44,66 @@ function Location({
     />
   ) : null
 }
+function StartDate({
+  value,
+  set,
+  t,
+}: Pick<Context, 't'> & { value: string; set: (key: string) => void }) {
+  const [open, show] = useState(false)
+  const [year, month, day] = value.split('-').map(Number)
+  const last = (y: number, m: number) => new Date(y, m, 0).getDate()
+  function choose(y: number, m: number, d: number) {
+    set(dateKey(new Date(y, m - 1, Math.min(d, last(y, m)), 12)))
+  }
+  return (
+    <div>
+      <button
+        className="between"
+        aria-expanded={open}
+        onClick={() => show(!open)}
+      >
+        {t('Date de départ', 'Start date')}{' '}
+        <span>
+          {two(day)}/{two(month)}/{year}
+        </span>
+      </button>
+      {open && (
+        <div className="date-wheels">
+          <Wheel
+            min={1}
+            max={last(year, month)}
+            label={t('Jour', 'Day')}
+            format={two}
+            value={day}
+            set={(d) => choose(year, month, d)}
+          />
+          <Wheel
+            min={1}
+            max={12}
+            label={t('Mois', 'Month')}
+            format={two}
+            value={month}
+            set={(m) => choose(year, m, day)}
+          />
+          <Wheel
+            min={2000}
+            max={Math.max(year, new Date().getFullYear() + 10)}
+            label={t('Année', 'Year')}
+            value={year}
+            set={(y) => choose(y, month, day)}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
 export function Rhythm(ctx: Context) {
   const { p, patch, l, t } = ctx,
     s = p.schedule
   const edit = (v: Partial<Schedule>) => patch({ schedule: { ...s, ...v } })
   const names = weekdays[l].split(' ')
   const selected = s.days.flatMap((d, i) => (d.minutes ? [i] : []))
+  const [active, show] = useState<number>()
   return (
     <>
       <p>
@@ -49,32 +111,28 @@ export function Rhythm(ctx: Context) {
       </p>
       {s.mode === 'regular' ? (
         <>
-          <Select
-            label={t('Intervalle', 'Interval')}
-            value={s.interval - 1}
-            items={Array.from({ length: 14 }, (_, i) =>
-              i
-                ? t(
-                    'Tous les ' + (i + 1) + ' jours',
-                    'Every ' + (i + 1) + ' days',
-                  )
-                : t('Tous les jours', 'Daily'),
-            )}
-            set={(i) => edit({ interval: i + 1, overrides: {} })}
-          />
-          <label>
-            {t('Date de départ', 'Start date')}
-            <input
-              type="date"
-              value={s.anchor}
-              onChange={(e) => {
-                if (e.target.value)
-                  edit({ anchor: e.target.value, overrides: {} })
-              }}
+          <div className="interval">
+            {s.interval === 1 ? t('Chaque', 'Every') : t('Tous les', 'Every')}{' '}
+            <Wheel
+              label={s.interval === 1 ? t('jour', 'day') : t('jours', 'days')}
+              min={1}
+              max={90}
+              value={s.interval}
+              set={(interval) => edit({ interval })}
             />
-          </label>
+          </div>
+          <StartDate
+            t={t}
+            value={s.anchor}
+            set={(anchor) => edit({ anchor })}
+          />
+          <Location
+            ctx={ctx}
+            value={s.place}
+            set={(place) => edit({ place })}
+          />
+          <strong>{t('Durée commune', 'Workout duration')}</strong>
           <Duration value={s.duration} set={(duration) => edit({ duration })} />
-          <WeekView {...ctx} editing />
         </>
       ) : (
         <>
@@ -98,42 +156,86 @@ export function Rhythm(ctx: Context) {
               />
             </>
           )}
-          {s.days.map((d, i) => {
-            const update = (v: Partial<Day>) =>
-              edit({
-                days: s.days.map((a, j) => (i === j ? { ...d, ...v } : a)),
-              })
-            if (s.mode === 'fixed' && (!d.minutes || p.places.length === 1))
-              return null
-            return (
-              <section key={i}>
-                {s.mode === 'custom' ? (
-                  <Switch
-                    label={names[i]}
-                    on={!!d.minutes}
-                    set={(on) => update({ minutes: on ? p.usual : 0 })}
-                  />
-                ) : (
-                  <strong>{names[i]}</strong>
-                )}
-                {!!d.minutes && (
-                  <>
-                    {s.mode === 'custom' && (
-                      <Duration
-                        value={d.minutes}
-                        set={(minutes) => update({ minutes })}
-                      />
-                    )}
+          <div className="days">
+            {s.days.map((d, i) => {
+              if (s.mode === 'fixed' && (!d.minutes || p.places.length === 1))
+                return null
+              function update(v: Partial<Day>) {
+                edit({
+                  days: s.days.map((day, j) =>
+                    j === i ? { ...day, ...v } : day,
+                  ),
+                })
+              }
+              if (s.mode === 'fixed')
+                return (
+                  <div key={i}>
+                    <strong>{names[i]}</strong>
                     <Location
                       ctx={ctx}
                       value={d.place}
                       set={(place) => update({ place })}
                     />
-                  </>
-                )}
+                  </div>
+                )
+              return (
+                <div className="day" key={i}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!d.minutes}
+                      onChange={(e) => {
+                        update({ minutes: e.target.checked ? s.duration : 0 })
+                        if (active === i) show(undefined)
+                      }}
+                    />
+                    {names[i]}
+                  </label>
+                  {!!d.minutes && (
+                    <button
+                      className="ghost"
+                      aria-expanded={active === i}
+                      onClick={() => show(active === i ? undefined : i)}
+                    >
+                      {p.places.length > 1 && (
+                        <span>{p.places[d.place].name}</span>
+                      )}
+                      {d.minutes} min <ChevronRight size={16} />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {s.mode === 'custom' &&
+            active != null &&
+            !!s.days[active].minutes && (
+              <section className="stack">
+                <strong>{names[active]}</strong>
+                <Duration
+                  key={active}
+                  value={s.days[active].minutes}
+                  set={(minutes) =>
+                    edit({
+                      days: s.days.map((d, j) =>
+                        j === active ? { ...d, minutes } : d,
+                      ),
+                    })
+                  }
+                />
+                <Location
+                  ctx={ctx}
+                  value={s.days[active].place}
+                  set={(place) =>
+                    edit({
+                      days: s.days.map((d, j) =>
+                        j === active ? { ...d, place } : d,
+                      ),
+                    })
+                  }
+                />
               </section>
-            )
-          })}
+            )}
         </>
       )}
     </>
@@ -141,25 +243,21 @@ export function Rhythm(ctx: Context) {
 }
 export function WeekView(
   ctx: Context & {
-    editing?: boolean
     completed?: Set<string>
     past?: Record<string, Day>
   },
 ) {
-  const { p, l, t, patch, editing, completed, past } = ctx,
+  const { p, l, t, completed, past } = ctx,
     s = p.schedule
   const today = dateKey()
   const [week, move] = useState(0)
-  const [current, expand] = useState('')
-  const start = editing && s.anchor > today ? s.anchor : today
-  const monday = offset(start, 7 * week - weekday(offset(start)))
+  const monday = offset(today, 7 * week - weekday(offset(today)))
   const locale = l ? 'en-GB' : 'fr-FR'
   return (
     <>
       <div className="pager">
         <button
           aria-label={t('Semaine précédente', 'Previous week')}
-          disabled={editing && week === 0}
           onClick={() => move(week - 1)}
         >
           <ChevronLeft />
@@ -178,27 +276,11 @@ export function WeekView(
           <ChevronRight />
         </button>
       </div>
-      {editing && (
-        <p>
-          {t(
-            'Ouvre une séance pour modifier uniquement cette date.',
-            'Open a workout to edit just that date.',
-          )}
-        </p>
-      )}
       <section>
         {weekdays[l].split(' ').map((name, i) => {
           const day = offset(dateKey(monday), i),
             key = dateKey(day)
-          if (editing && key < today) return null
           const d = key < today && past ? past[key] : planned(s, key)
-          const update = (v: Partial<Day>) =>
-            patch({
-              schedule: {
-                ...s,
-                overrides: { ...s.overrides, [key]: { ...d, ...v } },
-              },
-            })
           const label = name + ' ' + day.getDate()
           const info = completed?.has(key)
             ? t('Terminée', 'Done')
@@ -207,34 +289,7 @@ export function WeekView(
                 ? t('Manquée', 'Missed')
                 : (p.places[d.place]?.name ?? '') + ' · ' + d.minutes + ' min'
               : t('Repos', 'Rest')
-          return s.mode === 'regular' &&
-            key >= today &&
-            d?.minutes &&
-            !completed?.has(key) ? (
-            <details key={key} open={current === key}>
-              <summary
-                onClick={(e) => {
-                  e.preventDefault()
-                  expand(current === key ? '' : key)
-                }}
-              >
-                {label} · {info}
-              </summary>
-              {current === key && (
-                <>
-                  <Duration
-                    value={d.minutes}
-                    set={(minutes) => update({ minutes })}
-                  />
-                  <Location
-                    ctx={ctx}
-                    value={d.place}
-                    set={(place) => update({ place })}
-                  />
-                </>
-              )}
-            </details>
-          ) : (
+          return (
             <div
               key={key}
               className={'line ' + (key === today ? 'current' : '')}
@@ -249,13 +304,17 @@ export function WeekView(
   )
 }
 type Dates = { dates: Set<string>; t: Context['t'] }
-export function Streak({ dates, t }: Dates) {
+export function Streak({ dates, t, open }: Dates & { open: () => void }) {
   const n = streak(dates, dateKey())
   return (
-    <strong className="streak">
+    <button
+      className="streak"
+      onClick={open}
+      aria-label={t('Calendrier', 'Calendar')}
+    >
       <Flame />
       {n} {n === 1 ? t('jour', 'day') : t('jours', 'days')}
-    </strong>
+    </button>
   )
 }
 export function Calendar({
@@ -263,11 +322,11 @@ export function Calendar({
   t,
   past,
   l,
-  children,
+  open,
 }: {
   past: Record<string, Day>
   l: number
-  children: (month: string) => React.ReactNode
+  open: (day: string) => void
 } & Dates) {
   const [month, move] = useState(0)
   const now = new Date(),
@@ -277,7 +336,6 @@ export function Calendar({
     complete = t('Terminée', 'Done')
   return (
     <>
-      <Streak dates={dates} t={t} />
       <div className="pager">
         <button
           aria-label={t('Mois précédent', 'Previous month')}
@@ -308,8 +366,11 @@ export function Calendar({
           const ok = dates.has(key),
             miss = !ok && !!past[key]?.minutes
           return (
-            <span
+            <button
               key={key}
+              disabled={key > dateKey()}
+              onClick={() => open(key)}
+              aria-label={key + (ok ? ' ' + complete : miss ? ' ' + miss : '')}
               style={i ? {} : { gridColumnStart: weekday(first) + 1 }}
               className={
                 ok
@@ -327,7 +388,7 @@ export function Calendar({
               ) : miss ? (
                 <X aria-label={missed} />
               ) : null}
-            </span>
+            </button>
           )
         })}
       </div>
@@ -336,7 +397,6 @@ export function Calendar({
         {complete} <X />
         {missed}
       </p>
-      {children(dateKey(first).slice(0, 7))}
     </>
   )
 }

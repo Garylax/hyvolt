@@ -1,7 +1,64 @@
 import { useState } from 'react'
-import { type Context, Segments, Switch, Multi, weekdays, Select } from './ui'
+import {
+  Bell,
+  UserRound,
+  SlidersHorizontal,
+  CalendarDays,
+  Download,
+  RefreshCw,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import { type Context, Segments, Switch, Select, Wheel, two } from './ui'
 import { type Reminder, native } from './native'
-import { ChevronDown } from 'lucide-react'
+import { version, checkUpdates, type Update } from './releases'
+
+function Updates({ t }: Pick<Context, 't'>) {
+  const [state, set] = useState<'idle' | 'busy' | 'error' | null | Update>(
+    'idle',
+  )
+  return (
+    <>
+      <button
+        disabled={state === 'busy'}
+        onClick={async () => {
+          set('busy')
+          try {
+            set(await checkUpdates())
+          } catch {
+            set('error')
+          }
+        }}
+      >
+        <RefreshCw size={20} />
+        {state === 'busy'
+          ? t('Vérification…', 'Checking…')
+          : t('Vérifier les mises à jour', 'Check for updates')}
+      </button>
+      <div role="status" className="version">
+        {state === null ? (
+          <p>{t('Hyvolt est à jour.', 'Hyvolt is up to date.')}</p>
+        ) : state === 'error' ? (
+          <p>
+            {t(
+              'Vérification impossible. Vérifie ta connexion et réessaie plus tard.',
+              'Couldn’t check for updates. Check your connection and try again later.',
+            )}
+          </p>
+        ) : (
+          typeof state === 'object' && (
+            <a href={state.url} target="_blank" rel="noreferrer">
+              <Download size={18} />
+              {t('Télécharger Hyvolt ', 'Download Hyvolt ')}
+              {state.version}
+            </a>
+          )
+        )}
+        <small>HYVOLT · {version}</small>
+      </div>
+    </>
+  )
+}
 export function SettingsMenu({
   l,
   t,
@@ -19,33 +76,29 @@ export function SettingsMenu({
   reminder: Reminder
   save: (r: Reminder) => void
 }) {
-  const [show, toggle] = useState(false)
   return (
     <>
       <h1>{t('Réglages', 'Settings')}</h1>
       <section className="stack">
-        <h2>{t('Mes préférences', 'My preferences')}</h2>
-        <button
-          className="between"
-          aria-expanded={show}
-          onClick={() => toggle(!show)}
-        >
-          {t('Langue', 'Language')} · {l ? 'English' : 'Français'}
-          <ChevronDown />
+        <h2>
+          <UserRound />
+          {t('Mon profil', 'My profile')}
+        </h2>
+        <button onClick={() => open('profile')}>
+          {t('Modifier mon profil', 'Edit my profile')}
         </button>
-        {show &&
-          ['Français', 'English'].map((x, i) => (
-            <button
-              key={i}
-              aria-pressed={i === l}
-              onClick={() => {
-                language(i)
-                toggle(false)
-              }}
-            >
-              {x}
-            </button>
-          ))}
+      </section>
+      <section className="stack">
+        <h2>
+          <SlidersHorizontal />
+          {t('Mes préférences', 'My preferences')}
+        </h2>
+        <Select
+          label={t('Langue', 'Language')}
+          items={['Français', 'English']}
+          value={l}
+          set={language}
+        />
         <small>{t('Thème', 'Theme')}</small>
         <Segments
           items={[
@@ -58,22 +111,25 @@ export function SettingsMenu({
         />
       </section>
       <section className="stack">
-        <h2>{t('Mon programme', 'My plan')}</h2>
-        {['profile', 'locations', 'week', 'calibration'].map((x, i) => (
-          <button key={x} onClick={() => open(x)}>
-            {
-              [
-                t('Modifier mon profil', 'Edit my profile'),
-                t('Mes lieux et mon matériel', 'Locations and equipment'),
-                t('Mon rythme', 'My schedule'),
-                t('Calibration de mon niveau', 'My fitness calibration'),
-              ][i]
-            }
-          </button>
-        ))}
+        <h2>
+          <CalendarDays />
+          {t('Mon programme', 'My plan')}
+        </h2>
+        <button onClick={() => open('locations')}>
+          {t('Mes lieux et mon matériel', 'Locations and equipment')}
+        </button>
+        <button onClick={() => open('week')}>
+          {t('Mon rythme', 'My schedule')}
+        </button>
+        <button onClick={() => open('calibration')}>
+          {t('Calibration de mon niveau', 'My fitness calibration')}
+        </button>
       </section>
       <section className="stack">
-        <h2>Notifications</h2>
+        <h2>
+          <Bell />
+          {t('Mes notifications', 'My notifications')}
+        </h2>
         <Switch
           label={t('Me rappeler mes séances', 'Remind me about workouts')}
           on={reminder.enabled}
@@ -82,74 +138,148 @@ export function SettingsMenu({
         <button onClick={() => open('reminders')}>
           {t('Modifier mes rappels', 'Edit reminders')}
         </button>
-        {!native && (
-          <p>
-            {t(
-              'Notifications disponibles sur Android uniquement.',
-              'Notifications are only available on Android.',
-            )}
-          </p>
-        )}
+        <Availability t={t} />
       </section>
-      <small>HYVOLT · ALPHA 0.2</small>
+      <Updates t={t} />
+    </>
+  )
+}
+
+function Availability({ t }: Pick<Context, 't'>) {
+  return native ? null : (
+    <p>
+      {t(
+        'Notifications disponibles sur Android uniquement.',
+        'Notifications are only available on Android.',
+      )}
+    </p>
+  )
+}
+
+type Fields = { value: Reminder; set: (r: Reminder) => void; t: Context['t'] }
+export function ReminderFields({ value: r, set, t }: Fields) {
+  const [hour, minute] = r.time.split(':').map(Number)
+  const change = (v: Partial<Reminder>) => set({ ...r, ...v })
+  const [active, show] = useState(0)
+  const duplicate = new Set(r.delays).size !== r.delays.length
+  return (
+    <>
+      <Switch
+        label={t('Me rappeler mes séances', 'Remind me about workouts')}
+        on={r.enabled}
+        set={(enabled) => change({ enabled })}
+      />
+      <Availability t={t} />
+      {r.enabled && (
+        <>
+          <section className="stack">
+            <strong>{t('Heure de séance', 'Workout time')}</strong>
+            <p>
+              {t(
+                'La même heure pour tous les jours prévus.',
+                'Same time on every scheduled day.',
+              )}
+            </p>
+            <div className="clock">
+              <Wheel
+                label="h"
+                value={hour}
+                max={23}
+                format={two}
+                set={(h) => change({ time: two(h) + ':' + two(minute) })}
+              />
+              :
+              <Wheel
+                label="min"
+                value={minute}
+                max={59}
+                format={two}
+                set={(m) => change({ time: two(hour) + ':' + two(m) })}
+              />
+            </div>
+          </section>
+          <strong>
+            {t('Minutes avant la séance', 'Minutes before workout')}
+          </strong>
+          {r.delays.map((delay, i) => (
+            <div key={i}>
+              <div className="row">
+                <button
+                  aria-expanded={active === i}
+                  onClick={() => show(active === i ? -1 : i)}
+                >
+                  {delay + ' min'}
+                </button>
+                <button
+                  className="icon"
+                  disabled={r.delays.length === 1}
+                  aria-label={
+                    t('Supprimer le rappel', 'Remove reminder') + ' ' + (i + 1)
+                  }
+                  onClick={() => {
+                    change({ delays: r.delays.filter((_, j) => j !== i) })
+                    show(-1)
+                  }}
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+              {active === i && (
+                <Wheel
+                  value={delay}
+                  max={1440}
+                  label="min"
+                  set={(n) =>
+                    change({
+                      delays: r.delays.map((v, j) => (i === j ? n : v)),
+                    })
+                  }
+                />
+              )}
+            </div>
+          ))}
+          {duplicate && (
+            <p role="alert">
+              {t('Choisis des délais différents.', 'Choose different times.')}
+            </p>
+          )}
+          <button
+            className="dashed"
+            disabled={r.delays.length >= 1441}
+            onClick={() => {
+              let n = 5
+              while (r.delays.includes(n)) n = (n + 1) % 1441
+              show(r.delays.length)
+              change({ delays: [...r.delays, n] })
+            }}
+          >
+            <Plus />
+            {t('Ajouter un rappel', 'Add reminder')}
+          </button>
+        </>
+      )}
     </>
   )
 }
 export function Reminders({
   value,
   save,
-  l,
   t,
 }: Context & { value: Reminder; save: (r: Reminder) => void }) {
   const [r, set] = useState(value)
-  const delays = [15, 30, 60, 120]
   return (
     <>
       <h1>{t('Modifier mes rappels', 'Edit reminders')}</h1>
-      <label>
-        {t('Heure de séance', 'Workout time')}
-        <input
-          type="time"
-          value={r.time}
-          onChange={(e) => set({ ...r, time: e.target.value })}
-        />
-      </label>
-      <p>
-        {t(
-          'Tous les jours prévus, sauf si tu limites les rappels aux jours suivants.',
-          'All planned workouts unless you restrict reminders to these days.',
-        )}
-      </p>
-      <Multi
-        items={weekdays[l].split(' ').map((d) => d.slice(0, 3))}
-        value={r.days}
-        set={(days) => set({ ...r, days })}
-      />
-      <Select
-        label={t(
-          'Premier rappel avant la séance',
-          'First reminder before workout',
-        )}
-        items={['15 min', '30 min', '1 h', '2 h']}
-        value={delays.indexOf(r.delay)}
-        set={(i) => set({ ...r, delay: delays[i] })}
-      />
-      <h3>{t('Nombre de rappels', 'Reminder count')}</h3>
-      <Segments
-        items={['1', '2', '3']}
-        value={r.count - 1}
-        set={(n) => set({ ...r, count: n + 1 })}
-      />
-      <p>
-        {Array.from(
-          { length: r.count },
-          (_, i) =>
-            '−' + Math.round((r.delay * (r.count - i)) / r.count) + ' min',
-        ).join(' · ')}
-      </p>
-      <button disabled={!r.time} className="primary" onClick={() => save(r)}>
-        {t('Enregistrer', 'Save')}
-      </button>
+      <ReminderFields value={r} set={set} t={t} />
+      <footer>
+        <button
+          disabled={r.enabled && new Set(r.delays).size !== r.delays.length}
+          className="primary"
+          onClick={() => save(r)}
+        >
+          {t('Sauvegarder', 'Save')}
+        </button>
+      </footer>
     </>
   )
 }

@@ -14,10 +14,10 @@ export const initial = {
       minutes: [0, 2, 4].includes(i) ? 20 : 0,
       place: 0,
     })),
-    overrides: {},
+    place: 0,
   } as Schedule,
   places: [{ name: '', items: [] as number[] }],
-  sex: 1,
+  sex: -1,
   avoid: [] as number[],
   personal: ['', '', ''],
   warm: true,
@@ -34,6 +34,7 @@ export type Options = {
   day: number
   avoid: number[]
   free: boolean
+  name?: string
 }
 export type Step = {
   cycle?: number
@@ -65,7 +66,7 @@ export function pool(p: Profile, o: Options) {
   )
 }
 
-function target(p: Profile, o: Options, ex: Exercise): Step {
+export function target(p: Profile, o: Options, ex: Exercise): Step {
   const max = p.maxima[ex.zone]
   const base =
     4 +
@@ -85,7 +86,7 @@ function target(p: Profile, o: Options, ex: Exercise): Step {
   return {
     kind: 'work',
     ex,
-    seconds: ex.timed ? goal : goal * 3,
+    seconds: ex.timed ? (ex.seconds ?? goal) : goal * 3,
     reps: ex.timed ? 0 : goal,
   }
 }
@@ -164,6 +165,7 @@ export function generate(
 }
 export type Run = {
   options: Options
+  time?: string
   steps: Step[]
   index: number
   elapsed: number
