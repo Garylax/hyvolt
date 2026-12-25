@@ -47,6 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="alpha-$(date +%Y%m%d-%H%M)"
+          TAG="v$(node -p "require('./package.json').version")"
           cp android/app/build/outputs/apk/debug/app-debug.apk hyvolt-alpha.apk
           gh release create "$TAG" hyvolt-alpha.apk --repo "$GITHUB_REPOSITORY" --target main --title "HYVOLT $TAG" --notes "Alpha HYVOLT à tester : onboarding, programme, séance. Installation : autoriser les sources inconnues si Android le demande."
