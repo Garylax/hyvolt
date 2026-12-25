@@ -1,0 +1,32 @@
+{
+  "name": "hyvolt",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "sync": "npm run build && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8",
+    "@capacitor/core": "^8",
+    "@capacitor/local-notifications": "^8",
+    "@fontsource-variable/inter": "^5",
+    "@fontsource/barlow-condensed": "^5",
+    "lucide-react": "^0.560",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "jsdom": "^26.1.0",
+    "prettier": "^3",
+    "typescript": "^5.9",
+    "vite": "^7",
+    "vitest": "^4"
+  }
+}
