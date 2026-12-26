@@ -1,13 +1,70 @@
-import { registerPlugin } from '@capacitor/core'
-import { useEffect, useState } from 'react'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { useEffect, useRef, useState } from 'react'
 import { Download, RefreshCw } from 'lucide-react'
 import { checkUpdates, type Update, version } from './releases'
 import { native } from './native'
 import type { Context } from './ui'
 
-const updater = registerPlugin<{ install(options: Update): Promise<void> }>(
-  'ApkUpdater',
-)
+type Progress = {
+  phase: 'downloading' | 'verifying' | 'permission' | 'installing'
+  written: number
+  size: number
+}
+const updater = registerPlugin<{
+  install(options: Update): Promise<void>
+  addListener(
+    event: 'progress',
+    listener: (progress: Progress) => void,
+  ): Promise<PluginListenerHandle>
+}>('ApkUpdater')
+
+function UpdateProgress({
+  progress,
+  t,
+}: {
+  progress: Progress | null
+  t: Context['t']
+}) {
+  const percent =
+    progress?.phase === 'downloading' && progress.size > 0
+      ? Math.floor((100 * progress.written) / progress.size)
+      : undefined
+  const label =
+    progress?.phase === 'permission'
+      ? t(
+          'Autorise HYVOLT à installer des applis dans les réglages Android.',
+          'Allow HYVOLT to install apps in Android settings.',
+        )
+      : progress?.phase === 'installing'
+        ? t(
+            'Confirme l’installation dans Android.',
+            'Confirm installation in Android.',
+          )
+        : progress?.phase === 'verifying'
+          ? t('Vérification de l’APK…', 'Verifying APK…')
+          : t('Téléchargement…', 'Downloading…')
+  return (
+    <>
+      <small>
+        {label}
+        {percent !== undefined
+          ? ' ' + percent + ' %'
+          : progress?.phase === 'downloading' && progress.written > 0
+            ? ' ' + (progress.written / 1048576).toFixed(1) + t(' Mo', ' MB')
+            : ''}
+      </small>
+      <div
+        className="update-progress"
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={percent}
+      >
+        {percent !== undefined && <span style={{ width: percent + '%' }} />}
+      </div>
+    </>
+  )
+}
+
 const requiredKey = 'hyvolt.updateRequired'
 
 // Remember a confirmed update if the app is reopened offline before installation.
@@ -30,7 +87,10 @@ export function useAndroidUpdate(t: Context['t']) {
   const [checking, check] = useState(native)
   const [required, requireUpdate] = useState<Update | null>(null)
   const [error, fail] = useState('')
+  const [progress, setProgress] = useState<Progress | null>(null)
+  const listener = useRef<Promise<PluginListenerHandle> | null>(null)
   async function install(update: Update) {
+    setProgress(null)
     requireUpdate(update)
     fail('')
     try {
@@ -42,6 +102,9 @@ export function useAndroidUpdate(t: Context['t']) {
       /* The current session is still locked. */
     }
     try {
+      listener.current ??= updater.addListener('progress', setProgress)
+      await listener.current
+      if (!listener.current) return
       await updater.install(update)
     } catch (e) {
       fail((e as { code?: string })?.code || 'ERROR')
@@ -66,6 +129,8 @@ export function useAndroidUpdate(t: Context['t']) {
       })
     return () => {
       active = false
+      void listener.current?.then((handle) => handle.remove()).catch(() => {})
+      listener.current = null
     }
   }, [])
   const screen =
@@ -113,6 +178,8 @@ export function useAndroidUpdate(t: Context['t']) {
               {t('Réessayer', 'Retry')}
             </button>
           </>
+        ) : required ? (
+          <UpdateProgress t={t} progress={progress} />
         ) : (
           <div className="update-progress" />
         )}

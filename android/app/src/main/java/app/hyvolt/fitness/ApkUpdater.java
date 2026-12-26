@@ -9,6 +9,7 @@ import android.os.Build;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -31,7 +32,15 @@ public class ApkUpdater extends Plugin {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private File apk() {
-        return new File(getContext().getCacheDir(), "hyvolt-update.apk");
+        return new File(getContext().getCacheDir(), "updates/hyvolt-update.apk");
+    }
+
+    private void progress(String phase, long written, long size) {
+        JSObject event = new JSObject();
+        event.put("phase", phase);
+        event.put("written", written);
+        event.put("size", size);
+        notifyListeners("progress", event);
     }
 
     @PluginMethod
@@ -44,19 +53,29 @@ public class ApkUpdater extends Plugin {
         }
         worker.execute(() -> {
             try {
-                String version = call.getString("version", "").replaceFirst("^v", "");
+                String version = call.getString("version", "").replaceFirst("^[vV]", "");
+                File target = apk();
                 // A refused permission or a cancelled installation can be retried offline.
-                if (!matches(apk(), version)) {
-                    download(new URL(url), apk());
-                    if (!matches(apk(), version)) {
-                        apk().delete();
-                        call.reject("Incompatible APK", "INVALID");
-                        return;
+                if (!matches(target, version)) {
+                    File directory = target.getParentFile();
+                    if (!directory.isDirectory() && !directory.mkdirs()) {
+                        throw new IOException("Cannot create update cache");
+                    }
+                    File partial = new File(getContext().getCacheDir(), "hyvolt-download.apk");
+                    try {
+                        download(new URL(url), partial);
+                        progress("verifying", 0, 0);
+                        if (!matches(partial, version)) {
+                            call.reject("Incompatible APK", "INVALID");
+                            return;
+                        }
+                        if (!partial.renameTo(target)) throw new IOException("Cannot save APK");
+                    } finally {
+                        partial.delete();
                     }
                 }
                 getActivity().runOnUiThread(() -> launch(call, true));
             } catch (Exception e) {
-                apk().delete();
                 call.reject("APK download or verification failed", e);
             }
         });
@@ -72,6 +91,7 @@ public class ApkUpdater extends Plugin {
             }
             HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
             connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("Accept-Encoding", "identity");
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
             try {
@@ -81,16 +101,27 @@ public class ApkUpdater extends Plugin {
                     continue;
                 }
                 if (status != 200) throw new IOException("HTTP " + status);
+                long size = connection.getContentLengthLong();
+                if (size > MAX_BYTES) throw new IOException("APK too large");
+                long reportInterval = size > 0 ? Math.max(1, size / 100) : 128 * 1024;
+                progress("downloading", 0, size);
                 try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(file)) {
                     byte[] buffer = new byte[32768];
                     int total = 0;
+                    int reported = 0;
                     for (int n; (n = in.read(buffer)) != -1;) {
                         total += n;
                         if (total > MAX_BYTES || Thread.currentThread().isInterrupted()) {
                             throw new IOException("Download interrupted or too large");
                         }
                         out.write(buffer, 0, n);
+                        if (total - reported >= reportInterval && total != size) {
+                            progress("downloading", total, size);
+                            reported = total;
+                        }
                     }
+                    if (total == 0 || (size >= 0 && total != size)) throw new IOException("Incomplete APK");
+                    progress("downloading", total, total);
                 }
                 return;
             } finally {
@@ -122,10 +153,12 @@ public class ApkUpdater extends Plugin {
                     call.reject("Install permission denied", "PERMISSION");
                     return;
                 }
+                progress("permission", 0, 0);
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + id));
                 startActivityForResult(call, settings, "permissionReturned");
                 return;
             }
+            progress("installing", 0, 0);
             Uri uri = FileProvider.getUriForFile(getContext(), id + ".fileprovider", apk());
             Intent install = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")

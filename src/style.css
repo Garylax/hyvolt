@@ -1497,13 +1497,16 @@ dd {
   overflow: hidden;
   height: 5px;
 }
-.update-progress::before {
+.update-progress > span,
+.update-progress:empty::before {
   content: '';
   display: block;
   height: 100%;
   width: 40%;
   border-radius: inherit;
   background: var(--accent);
+}
+.update-progress:empty::before {
   animation: updating 1.1s ease-in-out infinite alternate;
 }
 @keyframes updating {

@@ -10,10 +10,27 @@ import { checkUpdates } from './releases'
 import { useAndroidUpdate } from './Update'
 import { Account } from './Account'
 
-const install = vi.hoisted(() => vi.fn())
+const { install, addListener, remove } = vi.hoisted(() => {
+  const remove = vi.fn()
+  return {
+    install: vi.fn(),
+    addListener: vi.fn(
+      async (
+        _event: string,
+        _listener: (data: {
+          phase: string
+          written: number
+          size: number
+        }) => void,
+      ) => ({ remove }),
+    ),
+    remove,
+  }
+})
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: () => 'android' },
-  registerPlugin: (name: string) => (name === 'ApkUpdater' ? { install } : {}),
+  registerPlugin: (name: string) =>
+    name === 'ApkUpdater' ? { install, addListener } : {},
 }))
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
@@ -77,6 +94,35 @@ function Root() {
   const { screen } = useAndroidUpdate((fr) => fr)
   return screen ?? createElement('div', null, 'Accueil')
 }
+it('affiche la progression native puis les étapes Android sans ouvrir de lien', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(release(tag, url))))
+  install.mockImplementationOnce(() => new Promise(() => {}))
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(Root)))
+  expect(addListener).toHaveBeenCalledWith('progress', expect.any(Function))
+  const progress = addListener.mock.calls[0][1]
+  act(() => progress({ phase: 'downloading', written: 256, size: 1024 }))
+  expect(
+    container
+      .querySelector('[role=progressbar]')
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('25')
+  expect(container.textContent).toContain('25 %')
+  act(() => progress({ phase: 'downloading', written: 1048576, size: -1 }))
+  expect(container.textContent).toContain('1.0 Mo')
+  act(() => progress({ phase: 'verifying', written: 0, size: 0 }))
+  expect(container.textContent).toContain('Vérification de l’APK')
+  act(() => progress({ phase: 'permission', written: 0, size: 0 }))
+  expect(container.textContent).toContain('Autorise HYVOLT')
+  act(() => progress({ phase: 'installing', written: 0, size: 0 }))
+  expect(container.textContent).toContain('Confirme l’installation')
+  expect(container.querySelector('button, a')).toBeNull()
+  await act(async () => root.unmount())
+  expect(remove).toHaveBeenCalledTimes(1)
+})
+
 it('verrouille Android dès l’ouverture, lance l’APK sans clic et reste bloqué après un refus et un redémarrage hors ligne', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   const fetch = vi
