@@ -3,6 +3,7 @@ import type { Entry } from './storage'
 import { useBack } from './navigation'
 import { useState, Fragment } from 'react'
 import {
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Flame,
@@ -32,6 +33,7 @@ import {
   offset,
   weekday,
   streak,
+  upcoming,
 } from './schedule'
 export function rhythmNames(t: Context['t']) {
   return [
@@ -251,6 +253,113 @@ export function Rhythm(ctx: Context) {
     </>
   )
 }
+type PreviewProps = Pick<Context, 'p' | 'l' | 't'>
+export function WorkoutPreview({
+  p,
+  t,
+  l,
+  day,
+  date,
+}: PreviewProps & { day: Day; date: string }) {
+  if (!day.minutes)
+    return <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
+  const steps =
+    date >= dateKey()
+      ? generate(p, {
+          ...day,
+          date,
+          day: weekday(offset(date)),
+          zone: -1,
+          intensity: intensity(p),
+          avoid: [],
+          free: false,
+        })
+      : []
+  const work = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
+  const cycles = steps.filter((s) => s.kind === 'work' && s.slot === 0).length
+  return (
+    <>
+      <strong>
+        {t('Séance prévue', 'Planned workout')} · {day.minutes} min
+      </strong>
+      {p.places.length > 1 && p.places[day.place] && (
+        <p>{p.places[day.place].name}</p>
+      )}
+      {!!work.length && (
+        <div>
+          <small>
+            {goals[p.goal][l]} · {cycles} {cycles === 1 ? 'cycle' : 'cycles'}
+          </small>
+          {work.map((s) => (
+            <div className="line" key={s.slot}>
+              <span>{s.ex!.name[l]}</span>
+              <span>{s.reps ? '×' + s.reps : clock(s.seconds)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {!work.length && date >= dateKey() && (
+        <p>
+          {t(
+            'Aucune séance compatible avec tes réglages.',
+            'No compatible workout with these settings.',
+          )}
+        </p>
+      )}
+    </>
+  )
+}
+
+export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
+  const dates = upcoming(p.schedule, dateKey(offset(today, 1)), 7)
+  const end = dateKey(offset(today, 7))
+  const week = dates.filter((date) => date <= end)
+  const minutes = week.reduce(
+    (total, date) => total + planned(p.schedule, date).minutes,
+    0,
+  )
+  const next = dates[0]
+  return (
+    <>
+      <section className="hero rest-day">
+        <h2>{t('Jour de repos', 'Rest day')}</h2>
+        <small>{t('7 prochains jours', 'Next 7 days')}</small>
+        <strong>
+          {week.length}{' '}
+          {week.length === 1
+            ? t('séance prévue', 'planned workout')
+            : t('séances prévues', 'planned workouts')}{' '}
+          · {minutes} min
+        </strong>
+      </section>
+      {next && (
+        <section className="stack day-workout next-workout">
+          <h2>
+            <CalendarClock />
+            {t('Prochaine séance', 'Next workout')}
+          </h2>
+          <small>
+            {offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year:
+                next.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined,
+            })}
+          </small>
+          <WorkoutPreview
+            p={p}
+            t={t}
+            l={l}
+            date={next}
+            day={planned(p.schedule, next)}
+          />
+        </section>
+      )}
+    </>
+  )
+}
+
 function DayWorkout({
   ctx,
   day,
@@ -269,19 +378,6 @@ function DayWorkout({
   const [deleting, ask] = useState(false)
   useBack(() => edit(undefined), 2, !!draft)
   const entries = history.filter((e) => e.date === date)
-  const steps =
-    day.minutes && date >= dateKey()
-      ? generate(p, {
-          ...day,
-          date,
-          day: weekday(offset(date)),
-          zone: -1,
-          intensity: intensity(p),
-          avoid: [],
-          free: false,
-        })
-      : []
-  const work = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
   return (
     <section
       className="stack day-workout"
@@ -335,44 +431,7 @@ function DayWorkout({
         </>
       ) : (
         <>
-          {day.minutes ? (
-            <>
-              <strong>
-                {t('Séance prévue', 'Planned workout')} · {day.minutes} min
-              </strong>
-              {p.places.length > 1 && p.places[day.place] && (
-                <p>{p.places[day.place].name}</p>
-              )}
-              {!!work.length && (
-                <div>
-                  <small>
-                    {goals[p.goal][l]} ·{' '}
-                    {
-                      steps.filter((s) => s.kind === 'work' && s.slot === 0)
-                        .length
-                    }{' '}
-                    cycles
-                  </small>
-                  {work.map((s) => (
-                    <div className="line" key={s.slot}>
-                      <span>{s.ex!.name[l]}</span>
-                      <span>{s.reps ? '×' + s.reps : clock(s.seconds)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {!work.length && date >= dateKey() && (
-                <p>
-                  {t(
-                    'Aucune séance compatible avec tes réglages.',
-                    'No compatible workout with these settings.',
-                  )}
-                </p>
-              )}
-            </>
-          ) : (
-            <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
-          )}
+          <WorkoutPreview p={p} t={t} l={l} day={day} date={date} />
           <button
             onClick={() =>
               edit({
@@ -524,18 +583,21 @@ export function Streak({ dates, t, open }: Dates & { open: () => void }) {
       aria-label={t('Calendrier', 'Calendar')}
     >
       <Flame />
-      {n} {n === 1 ? t('jour', 'day') : t('jours', 'days')}
+      {t('Série', 'Streak')} · {n}{' '}
+      {n === 1 ? t('jour', 'day') : t('jours', 'days')}
     </button>
   )
 }
 export function Calendar({
   dates,
+  schedule,
   t,
   past,
   l,
   open,
 }: {
   past: Record<string, Day>
+  schedule?: Schedule
   l: number
   open: (day: string) => void
 } & Dates) {
@@ -543,6 +605,8 @@ export function Calendar({
   const now = new Date(),
     first = new Date(now.getFullYear(), now.getMonth() + month, 1)
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const future = t('À venir', 'Upcoming')
+  const today = dateKey(now)
   const missed = t('Manquée', 'Missed'),
     complete = t('Terminée', 'Done')
   return (
@@ -561,7 +625,7 @@ export function Calendar({
           })}
         </strong>
         <button
-          disabled={!month}
+          disabled={!schedule && !month}
           aria-label={t('Mois suivant', 'Next month')}
           onClick={() => move(month + 1)}
         >
@@ -575,22 +639,36 @@ export function Calendar({
         {Array.from({ length: count }, (_, i) => {
           const key = dateKey(offset(dateKey(first), i))
           const ok = dates.has(key),
-            miss = !ok && !!past[key]?.minutes
+            miss = !ok && !!past[key]?.minutes,
+            due =
+              schedule &&
+              !ok &&
+              key >= today &&
+              !!planned(schedule, key).minutes
           return (
             <button
               key={key}
-              disabled={key > dateKey()}
+              disabled={key > today && !due}
               onClick={() => open(key)}
-              aria-label={key + (ok ? ' ' + complete : miss ? ' ' + miss : '')}
+              aria-label={
+                key +
+                (ok
+                  ? ' ' + complete
+                  : miss
+                    ? ' ' + missed
+                    : due
+                      ? ' ' + future
+                      : '')
+              }
               style={i ? {} : { gridColumnStart: weekday(first) + 1 }}
               className={
                 ok
                   ? 'complete'
                   : miss
                     ? 'missed'
-                    : key === dateKey()
-                      ? 'current'
-                      : ''
+                    : [key === today ? 'current' : '', due ? 'planned' : '']
+                        .join(' ')
+                        .trim()
               }
             >
               {i + 1}
@@ -598,6 +676,8 @@ export function Calendar({
                 <Check aria-label={complete} />
               ) : miss ? (
                 <X aria-label={missed} />
+              ) : due ? (
+                <CalendarClock aria-label={future} />
               ) : null}
             </button>
           )
@@ -607,6 +687,12 @@ export function Calendar({
         <Check />
         {complete} <X />
         {missed}
+        {schedule && (
+          <>
+            <CalendarClock />
+            {future}
+          </>
+        )}
       </p>
     </>
   )

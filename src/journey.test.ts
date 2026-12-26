@@ -7,11 +7,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   vi.setSystemTime(new Date(2026, 11, 25, 9))
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
-  const startup = vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => [{ tag_name: 'v0.4.0-alpha.5' }],
-  })
-  vi.stubGlobal('fetch', startup)
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
   localStorage.setItem('hyvolt.v2', '{invalid')
   document.body.innerHTML = '<div id="root"></div>'
   await act(async () => {
@@ -53,12 +49,6 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       window.dispatchEvent(new Event('hyvolt-back'))
     })
   }
-  expect(startup).toHaveBeenCalledTimes(1)
-  expect(document.querySelector('dialog a')?.textContent).toContain(
-    'v0.4.0-alpha.5',
-  )
-  back()
-  expect(document.querySelector('dialog')).toBeNull()
   tap('Commencer')
   back()
   tap('Commencer')
@@ -74,7 +64,19 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Continuer')
   type('input', 'Maison')
   click('.compact input')
-  for (let i = 0; i < 5; i++) tap('Continuer')
+  for (let i = 0; i < 4; i++) tap('Continuer')
+  expect(document.querySelectorAll('.personal .wheel')).toHaveLength(3)
+  expect(document.querySelector('.personal')?.textContent).not.toMatch(
+    /Effacer|Choisir/,
+  )
+  expect(
+    [...document.querySelectorAll('.personal .picked')].map(
+      (x) => x.textContent,
+    ),
+  ).toEqual(['—', '—', '—'])
+  click('.personal .wheel [data-value="38"]')
+  click('.personal .wheel [data-value="0"]')
+  tap('Continuer')
   expect(document.body.textContent).toContain('Tractions')
   expect(document.querySelector('h1')?.textContent).toBe('Tes maximums')
   tap('+30 s')
@@ -93,7 +95,21 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   ).toBe('10')
   tap('Je débute · passer la calibration')
   expect(document.body.textContent).toContain('Me rappeler mes séances')
+  tap('Me rappeler mes séances')
+  expect(document.querySelectorAll('.vertical .wheel')).toHaveLength(2)
+  const minute = document.querySelector<HTMLElement>(
+    '.time-wheels > :last-child .vertical .wheel',
+  )!
+  act(() => {
+    minute.scrollTop = 59 * 44
+    minute.dispatchEvent(new Event('scroll'))
+  })
+  expect(minute.getAttribute('aria-valuetext')).toBe('59')
+  click('.time-wheels > :first-child .vertical [data-value="23"]')
+  tap('Me rappeler mes séances')
   tap('Créer mon programme')
+  expect(state().reminder.time).toBe('23:59')
+  expect(state().profile.personal).toEqual(['', '', ''])
   expect(state().calibrationDue).toBe('2027-01-25')
   expect(document.body.textContent).not.toContain('Maison')
   expect(state().profile.maxima).toEqual([null, null, null, null])
@@ -180,7 +196,17 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => [{ tag_name: 'v0.4.0' }],
+        json: async () => [
+          {
+            tag_name: 'v0.6.0',
+            assets: [
+              {
+                browser_download_url:
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.6.0/hyvolt.apk',
+              },
+            ],
+          },
+        ],
       }),
   )
   async function check() {
@@ -195,7 +221,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/tag/v0.4.0',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.6.0/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
@@ -211,7 +237,8 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Modifier mes rappels')
   tap('Ajouter un rappel')
   click('.row + .duration .wheel [data-value="7"]')
-  tap('+5 min')
+  click('.time-wheels > :first-child .vertical [data-value="8"]')
+  click('.time-wheels > :last-child .vertical [data-value="5"]')
   tap('Sauvegarder')
   expect(state().reminder).toMatchObject({
     enabled: true,
@@ -252,11 +279,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   click('.interval .wheel [data-value="2"]')
   tap('Sauvegarder')
   tap('Retour')
-  tap('Mon programme')
+  tap('Programme')
   expect(document.querySelector('summary')).toBeNull()
   tap('Semaine suivante')
   expect(document.body.textContent).toContain('20 min')
-  tap('Mes exercices')
+  tap('Exercices')
   expect(document.querySelector('select')).toBeNull()
   tap('Filtres')
   expect(document.querySelectorAll('select')).toHaveLength(0)
@@ -321,6 +348,24 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     vi.setSystemTime(new Date(2026, 11, 28, 9))
     document.dispatchEvent(new Event('visibilitychange'))
   })
+  expect(document.querySelector('.rest-day')?.textContent).toContain(
+    '4 séances prévues · 80 min',
+  )
+  expect(document.querySelector('.next-workout')?.textContent).toContain(
+    'mardi 29 décembre',
+  )
+  expect(document.querySelector('.next-workout .line')).toBeTruthy()
+  tap('Séances')
+  expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
+    'mardi 29 décembre',
+  )
+  expect(
+    document.querySelector('.entry:not(.upcoming-workout)')?.textContent,
+  ).toContain('25/12/26')
+  click('.upcoming-workout')
+  expect(document.querySelector('.day-workout .line')).toBeTruthy()
+  back()
+  tap('Aujourd’hui')
   tap('Calendrier')
   expect(document.querySelector('.missed')?.textContent).toBe('27')
   expect(document.querySelector('.complete')?.textContent).toBe('25')

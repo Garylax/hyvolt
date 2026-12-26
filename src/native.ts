@@ -29,12 +29,31 @@ export function remind(r: Reminder, s: Schedule, l: number) {
   pending = scheduled.catch(() => {})
   return scheduled
 }
-export async function allowReminders() {
+async function exactAlarms() {
   try {
-    return (await LocalNotifications.requestPermissions()).display === 'granted'
+    return (
+      (await LocalNotifications.checkExactNotificationSetting()).exact_alarm ===
+      'granted'
+    )
   } catch {
     return false
   }
+}
+export async function allowReminders() {
+  try {
+    if ((await LocalNotifications.requestPermissions()).display !== 'granted')
+      return false
+  } catch {
+    return false
+  }
+  if (await exactAlarms()) return 'exact'
+  try {
+    const result = await LocalNotifications.changeExactNotificationSetting()
+    if (result.exact_alarm === 'granted') return 'exact'
+  } catch {
+    // Some devices do not expose the exact alarm settings screen.
+  }
+  return 'approximate'
 }
 async function reschedule(r: Reminder, s: Schedule, l: number) {
   if (!native) return
@@ -47,10 +66,13 @@ async function reschedule(r: Reminder, s: Schedule, l: number) {
   if (notifications.length) await LocalNotifications.cancel({ notifications })
   // Keep a rolling queue even for dense schedules with many alerts per day.
   const dates = reminderDates(r, s).slice(0, 400)
-  if (dates.length)
+  if (dates.length) {
+    // Capacitor opens system settings on schedule() unless explicitly opted out.
+    const isExactNotification = await exactAlarms()
     await LocalNotifications.schedule({
       notifications: dates.map((at, i) => ({
         id: i + 1,
+        isExactNotification,
         title: 'HYVOLT',
         body: l
           ? 'Your workout starts at ' + r.time
@@ -58,6 +80,7 @@ async function reschedule(r: Reminder, s: Schedule, l: number) {
         schedule: { at },
       })),
     })
+  }
 }
 const Screen = registerPlugin<{ keep(o: { on: boolean }): Promise<void> }>(
   'ScreenOn',

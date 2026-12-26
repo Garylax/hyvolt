@@ -1,5 +1,5 @@
 import { useBack } from './navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Bell,
   UserRound,
@@ -17,7 +17,8 @@ import {
   Switch,
   Select,
   Duration,
-  clock,
+  Wheel,
+  two,
   Modal,
 } from './ui'
 import { type Reminder, native, allowReminders } from './native'
@@ -33,31 +34,10 @@ function DownloadLink({ t, update }: Pick<Context, 't'> & { update: Update }) {
   )
 }
 
-export function UpdatePrompt({
+function Updates({
   t,
-  defer,
-}: Pick<Context, 't'> & { defer: boolean }) {
-  const [update, set] = useState<Update | null>(null)
-  useEffect(() => {
-    // A failed background check should never interrupt an offline workout.
-    checkUpdates()
-      .then(set)
-      .catch(() => {})
-  }, [])
-  if (!update || defer) return null
-  const close = () => set(null)
-  return (
-    <Modal
-      title={t('Mise à jour disponible', 'Update available')}
-      close={close}
-    >
-      <DownloadLink update={update} t={t} />
-      <button onClick={close}>{t('Plus tard', 'Later')}</button>
-    </Modal>
-  )
-}
-
-function Updates({ t }: Pick<Context, 't'>) {
+  install,
+}: Pick<Context, 't'> & { install: (update: Update) => void }) {
   const [state, set] = useState<'idle' | 'busy' | 'error' | null | Update>(
     'idle',
   )
@@ -68,7 +48,9 @@ function Updates({ t }: Pick<Context, 't'>) {
         onClick={async () => {
           set('busy')
           try {
-            set(await checkUpdates())
+            const update = await checkUpdates()
+            if (native && update) install(update)
+            else set(update)
           } catch {
             set('error')
           }
@@ -107,7 +89,9 @@ export function SettingsMenu({
   reminder,
   save,
   reset,
+  install,
 }: Context & {
+  install: (update: Update) => void
   reset: () => void
   theme: number
   language: (l: number) => void
@@ -179,7 +163,7 @@ export function SettingsMenu({
         </button>
         <Availability t={t} />
       </section>
-      <Updates t={t} />
+      <Updates t={t} install={install} />
       <button
         className="danger"
         onClick={() => {
@@ -242,6 +226,7 @@ function Availability({ t }: Pick<Context, 't'>) {
 type Fields = { value: Reminder; set: (r: Reminder) => void; t: Context['t'] }
 function ReminderSwitch({ value, set, t }: Fields) {
   const [denied, report] = useState(false)
+  const [approximate, warn] = useState(false)
   const [busy, wait] = useState(false)
   return (
     <>
@@ -251,10 +236,12 @@ function ReminderSwitch({ value, set, t }: Fields) {
         set={async (enabled) => {
           if (busy) return
           report(false)
+          warn(false)
           if (enabled && native) {
             wait(true)
             const granted = await allowReminders()
             wait(false)
+            warn(granted === 'approximate')
             if (!granted) {
               report(true)
               return
@@ -263,6 +250,14 @@ function ReminderSwitch({ value, set, t }: Fields) {
           set({ ...value, enabled })
         }}
       />
+      {approximate && (
+        <p role="status">
+          {t(
+            'Sans autorisation des alarmes exactes, les rappels peuvent être décalés.',
+            'Without exact alarms, reminders may be delayed.',
+          )}
+        </p>
+      )}
       {denied && (
         <p role="alert">
           {t(
@@ -294,21 +289,31 @@ export function ReminderFields({ value: r, set, t }: Fields) {
                 'Same time on every scheduled day.',
               )}
             </p>
-            <Duration
-              label={t('Heure de séance', 'Workout time')}
-              unit="min"
-              value={hour * 60 + minute}
-              min={0}
-              max={1439}
-              format={clock}
-              set={(n) => change({ time: clock(n) })}
-            />
+            <div className="time-wheels">
+              <Wheel
+                vertical
+                label={t('Heures', 'Hours')}
+                max={23}
+                format={two}
+                value={hour}
+                set={(n) => change({ time: two(n) + ':' + two(minute) })}
+              />
+              <b aria-hidden>:</b>
+              <Wheel
+                vertical
+                label="Minutes"
+                max={59}
+                format={two}
+                value={minute}
+                set={(n) => change({ time: two(hour) + ':' + two(n) })}
+              />
+            </div>
           </section>
           <strong>
             {t('Minutes avant la séance', 'Minutes before workout')}
           </strong>
           {r.delays.map((delay, i) => (
-            <div key={i}>
+            <div key={i} className="reminder-delay">
               <div className="row">
                 <button
                   aria-expanded={active === i}

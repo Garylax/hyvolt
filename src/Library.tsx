@@ -235,7 +235,7 @@ export function Library({ p, patch, l, t }: Context) {
       )}
       <div className="stack" hidden={!!page}>
         <div className="row between">
-          <h1>{t('Mes exercices', 'My exercises')}</h1>
+          <h1>{t('Exercices', 'Exercises')}</h1>
           <button className="new-exercise" onClick={() => go('new')}>
             <Plus size={18} />
             {t('Nouvel exercice', 'New exercise')}

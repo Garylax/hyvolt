@@ -1,9 +1,10 @@
 import { ChevronRight } from 'lucide-react'
-import { Calendar } from './Planning'
+import { useState } from 'react'
+import { Calendar, WorkoutPreview } from './Planning'
 import { ratings } from './Player'
 import { zones } from './catalog'
-import { Statistics } from './Statistics'
-import { Segments, clock, type Context } from './ui'
+import { dateKey, offset, upcoming, planned } from './schedule'
+import { Segments, clock, goals, type Context } from './ui'
 import type { Entry, Data } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
@@ -12,6 +13,7 @@ function short(date: string) {
 export function History({
   t,
   l,
+  p,
   history,
   past,
   dates,
@@ -20,7 +22,7 @@ export function History({
   view,
   detail,
   sessions,
-}: Pick<Context, 't' | 'l'> &
+}: Pick<Context, 't' | 'l' | 'p'> &
   Pick<Data, 'past' | 'history'> & {
     sessions: boolean
     dates: Set<string>
@@ -29,6 +31,13 @@ export function History({
     view: (s: string) => void
     detail: (s: string) => void
   }) {
+  const today = dateKey()
+  const [limit, show] = useState(3)
+  const start = dates.has(today) ? dateKey(offset(today, 1)) : today
+  const future =
+    sessions && !calendar ? upcoming(p.schedule, start, limit + 1) : []
+  const selected =
+    sessions && day >= start ? planned(p.schedule, day) : undefined
   const list = t('Mon historique', 'My history'),
     grid = t('Calendrier', 'Calendar')
   const feeling = (e: Entry) =>
@@ -37,45 +46,107 @@ export function History({
   return (
     <>
       <div hidden={!!day} className="stack">
-        <h1>{sessions ? t('Mes séances', 'My workouts') : list}</h1>
-        {sessions && <Statistics history={history} t={t} />}
-        {sessions && <h2>{list}</h2>}
+        <h1>{sessions ? t('Séances', 'Workouts') : list}</h1>
         <Segments
           items={[grid, t('Liste', 'List')]}
           value={calendar ? 0 : 1}
           set={(i) => view(i ? 'history' : 'calendar')}
         />
         {calendar ? (
-          <Calendar dates={dates} t={t} past={past} l={l} open={detail} />
-        ) : history.length ? (
-          history.map((e, i) => (
-            <button className="entry" key={i} onClick={() => detail(e.date)}>
-              <small>
-                {short(e.date)} · {e.time}
-              </small>
-              <strong>{e.name}</strong>
-              <span>
-                {t('Temps', 'Time')} · {clock(e.elapsed)}
-              </span>
-              <span>
-                {t('Ressenti', 'Effort')} · {feeling(e)}
-              </span>
-              <ChevronRight />
-            </button>
-          ))
+          <Calendar
+            schedule={sessions ? p.schedule : undefined}
+            dates={dates}
+            t={t}
+            past={past}
+            l={l}
+            open={detail}
+          />
         ) : (
-          <p>{t('Aucune séance pour le moment.', 'No workouts yet.')}</p>
+          <>
+            {sessions && (
+              <>
+                <h2>{t('À venir', 'Upcoming')}</h2>
+                {future.slice(0, limit).map((date) => {
+                  const day = planned(p.schedule, date)
+                  return (
+                    <button
+                      key={date}
+                      className="entry upcoming-workout"
+                      onClick={() => detail(date)}
+                    >
+                      <small>
+                        {offset(date).toLocaleDateString(
+                          l ? 'en-GB' : 'fr-FR',
+                          {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                            year: 'numeric',
+                          },
+                        )}
+                      </small>
+                      <strong>
+                        {goals[p.goal][l]} · {day.minutes} min
+                      </strong>
+                      {p.places.length > 1 && (
+                        <span>{p.places[day.place].name}</span>
+                      )}
+                      <ChevronRight />
+                    </button>
+                  )
+                })}
+                {!future.length && (
+                  <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
+                )}
+                {future.length > limit && (
+                  <button onClick={() => show(limit + 5)}>
+                    {t('Voir plus de séances', 'Show more workouts')}
+                  </button>
+                )}
+                <h2>{list}</h2>
+              </>
+            )}
+            {history.length ? (
+              history.map((e, i) => (
+                <button
+                  className="entry"
+                  key={i}
+                  onClick={() => detail(e.date)}
+                >
+                  <small>
+                    {short(e.date)} · {e.time}
+                  </small>
+                  <strong>{e.name}</strong>
+                  <span>
+                    {t('Temps', 'Time')} · {clock(e.elapsed)}
+                  </span>
+                  <span>
+                    {t('Ressenti', 'Effort')} · {feeling(e)}
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))
+            ) : (
+              <p>{t('Aucune séance pour le moment.', 'No workouts yet.')}</p>
+            )}
+          </>
         )}
       </div>
       {day && (
         <>
           <h1>{short(day)}</h1>
-          {!entries.length && (
-            <p>
-              {past[day]?.minutes
-                ? t('Séance manquée', 'Missed workout')
-                : t('Aucune séance ce jour.', 'No workout this day.')}
-            </p>
+          {selected?.minutes ? (
+            <section className="stack day-workout">
+              <WorkoutPreview p={p} t={t} l={l} day={selected} date={day} />
+            </section>
+          ) : (
+            !entries.length && (
+              <p>
+                {past[day]?.minutes
+                  ? t('Séance manquée', 'Missed workout')
+                  : t('Aucune séance ce jour.', 'No workout this day.')}
+              </p>
+            )
           )}
           {entries.map((e, i) => {
             const counts = new Map<string, number>()

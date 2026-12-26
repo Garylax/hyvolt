@@ -47,3 +47,28 @@ export function nextMonth(key: string) {
   last.setDate(Math.min(d.getDate(), last.getDate()))
   return dateKey(last)
 }
+
+// Include one-off workouts before a future start date, even for long intervals.
+export function upcoming(s: Schedule, from: string, count: number) {
+  const dates: string[] = []
+  let key = from
+  if (s.mode === 'regular' && key < s.anchor) {
+    dates.push(
+      ...Object.keys(s.overrides ?? {})
+        .filter((d) => d >= from && d < s.anchor && planned(s, d).minutes)
+        .sort()
+        .slice(0, count),
+    )
+    key = s.anchor
+  }
+  if (s.mode !== 'regular' && !s.days.some((day) => day.minutes))
+    return Object.keys(s.overrides ?? {})
+      .filter((d) => d >= from && planned(s, d).minutes)
+      .sort()
+      .slice(0, count)
+  while (dates.length < count && key.length === 10) {
+    if (planned(s, key).minutes) dates.push(key)
+    key = dateKey(offset(key, 1))
+  }
+  return dates
+}

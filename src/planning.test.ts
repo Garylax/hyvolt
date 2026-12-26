@@ -12,6 +12,12 @@ vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     getPending: vi.fn(async () => ({ notifications: [] })),
     requestPermissions: vi.fn(),
+    checkExactNotificationSetting: vi.fn(async () => ({
+      exact_alarm: 'denied',
+    })),
+    changeExactNotificationSetting: vi.fn(async () => ({
+      exact_alarm: 'denied',
+    })),
     checkPermissions: vi.fn(async () => ({ display: 'granted' })),
     schedule: vi.fn(),
   },
@@ -67,7 +73,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(read().profile.maxima[3]).toBe(30)
   expect(read().calibrationDue).toBe('2027-01-25')
   expect(document.body.textContent).not.toContain('Recalibrer mon niveau')
-  tap('Mon programme')
+  tap('Programme')
   click('.week .current')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()
   expect(document.body.textContent).not.toContain('Maison')
@@ -88,10 +94,20 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(today()?.minutes).toBe(21)
   back()
   expect(document.querySelector('.day-workout')).toBeNull()
-  tap('Mes séances')
-  expect(document.querySelectorAll('.totals b')).toHaveLength(3)
+  tap('Séances')
+  expect(document.querySelector('.totals')).toBeNull()
+  expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
+    '21 min',
+  )
   tap('Calendrier')
   click('.calendar .current')
+  expect(document.querySelector('.day-workout')?.textContent).toContain(
+    '21 min',
+  )
+  back()
+  tap('Mois suivant')
+  click('.calendar .planned')
+  expect(document.querySelector('.day-workout .line')).toBeTruthy()
   back()
   expect(document.querySelector('.calendar')).toBeTruthy()
   tap('Liste')
@@ -108,6 +124,19 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(read().run?.paused).toBe(true)
   tap('Mon profil')
   expect(document.querySelector('.totals')).toBeTruthy()
+  expect(document.querySelector('.maximum:last-child')?.textContent).toContain(
+    '00:30',
+  )
+  expect(document.querySelector('[type=file]')).toBeTruthy()
+  expect(document.body.textContent).not.toContain('Modifier mon profil')
+  tap('Recalibrer mon niveau')
+  tap('+30 s')
+  tap('Sauvegarder')
+  expect(document.querySelector('.maximum:last-child')?.textContent).toContain(
+    '01:00',
+  )
+  back()
+  tap('Réglages')
   tap('Modifier mon profil')
   tap('Ajouter une blessure')
   click('dialog .anchor > button')
@@ -117,7 +146,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   tap('Valider')
   tap('Sauvegarder')
   expect(read().profile.injuries).toEqual({ 0: '2027-01-06' })
-  expect(document.querySelector('.totals')).toBeTruthy()
+  expect(document.body.textContent).toContain('Modifier mon profil')
   back()
   tap('Voir la séance')
   expect(document.querySelector('.paused [role="alert"]')).toBeTruthy()
@@ -138,4 +167,17 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(LocalNotifications.requestPermissions).toHaveBeenCalledTimes(2)
   expect(LocalNotifications.checkPermissions).toHaveBeenCalledTimes(1)
   expect(LocalNotifications.schedule).toHaveBeenCalledTimes(1)
+  expect(
+    LocalNotifications.changeExactNotificationSetting,
+  ).toHaveBeenCalledTimes(1)
+  expect(
+    LocalNotifications.changeExactNotificationSetting,
+  ).toHaveBeenCalledBefore(vi.mocked(LocalNotifications.schedule))
+  expect(
+    vi
+      .mocked(LocalNotifications.schedule)
+      .mock.calls[0][0].notifications.every(
+        (n) => n.isExactNotification === false,
+      ),
+  ).toBe(true)
 })

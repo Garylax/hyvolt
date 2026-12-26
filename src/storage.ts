@@ -30,8 +30,18 @@ export type Data = {
   programs: Program[]
 }
 export const key = 'hyvolt.v4'
+// Keep the thumbnail out of the workout state saved on every timer tick.
+export const photoKey = 'hyvolt.photo'
+export function readPhoto() {
+  try {
+    const photo = localStorage.getItem(photoKey)
+    return photo?.startsWith('data:image/jpeg;base64,') ? photo : ''
+  } catch {
+    return ''
+  }
+}
 export function resetData() {
-  for (const k of ['hyvolt.v1', 'hyvolt.v2', 'hyvolt.v3', key])
+  for (const k of ['hyvolt.v1', 'hyvolt.v2', 'hyvolt.v3', photoKey, key])
     localStorage.removeItem(k)
   return fresh()
 }

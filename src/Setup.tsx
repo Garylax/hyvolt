@@ -19,6 +19,7 @@ import {
 import {
   type Context,
   goals,
+  maximumLabels,
   Equipment,
   clock,
   Duration,
@@ -177,34 +178,24 @@ function Personal({ p, patch, t }: Context) {
           t('Taille (cm)', 'Height (cm)'),
           t('Poids (kg)', 'Weight (kg)'),
         ].map((label, i) => {
-          const start = [30, 170, 70][i]
-          const value = p.personal[i]
-          function change(n: number | null) {
-            patch({
-              personal: p.personal.map((v, j) =>
-                i === j ? (n === null ? '' : String(n)) : v,
-              ),
-            })
-          }
+          const empty = [0, 49, 9][i]
           return (
-            <div key={i}>
-              <div className="row between">
-                <strong>{label}</strong>
-                <button
-                  className="ghost"
-                  aria-pressed={!!value}
-                  onClick={() => change(value ? null : start)}
-                >
-                  {value ? t('Effacer', 'Clear') : t('Choisir', 'Set')}
-                </button>
-              </div>
+            <div key={label}>
+              <strong>{label}</strong>
               <Wheel
-                min={[1, 50, 10][i]}
+                min={empty}
                 max={[120, 250, 350][i]}
                 jumps={[1, 5]}
                 label={label}
-                value={value ? Number(value) : start}
-                set={change}
+                emptyValue={empty}
+                value={p.personal[i] ? Number(p.personal[i]) : empty}
+                set={(n) =>
+                  patch({
+                    personal: p.personal.map((v, j) =>
+                      i === j ? (n === empty ? '' : String(n)) : v,
+                    ),
+                  })
+                }
               />
             </div>
           )
@@ -268,12 +259,7 @@ function Calibration({
         </p>
       ) : (
         <>
-          {[
-            t('Pompes', 'Push-ups'),
-            t('Tractions', 'Pull-ups'),
-            t('Squats', 'Squats'),
-            t('Gainage', 'Plank'),
-          ].map((label, i) => {
+          {maximumLabels(t).map((label, i) => {
             if (i === 1 && !p.places.some((x) => x.items.includes(2)))
               return null
             const unknown = disabled.includes(i)

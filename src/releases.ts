@@ -35,6 +35,7 @@ export async function checkUpdates(): Promise<Update | null> {
   async function get(path: string) {
     const response = await fetch(api + path, {
       signal: controller.signal,
+      cache: 'no-store',
       headers: {
         Accept:
           path === '/releases'
@@ -59,26 +60,29 @@ export async function checkUpdates(): Promise<Update | null> {
       // CI tags builds by timestamp. Read the actual version from the newest such tag.
       if (/^alpha-\d{8}-\d{4}$/.test(tag) && !checkedBuild) {
         checkedBuild = true
-        name = (
-          await get('/contents/package.json?ref=' + encodeURIComponent(tag))
-        ).version
+        try {
+          name = (
+            await get('/contents/package.json?ref=' + encodeURIComponent(tag))
+          ).version
+        } catch {
+          // An unavailable legacy manifest must not hide a newer tagged APK.
+          continue
+        }
       }
       const parts = parse(name)
       if (!parts) continue
       recognized = true
       if (compare(parts, best) <= 0) continue
-      best = parts
+      const prefix = repo + '/releases/download/' + tag + '/'
       const apk = r.assets?.find(
-        (a) =>
-          a.browser_download_url?.startsWith(repo + '/releases/download/') &&
-          /\.apk$/i.test(a.browser_download_url),
+        ({ browser_download_url: url }) =>
+          url?.startsWith(prefix) &&
+          /^[a-z0-9._+-]+\.apk$/i.test(url.slice(prefix.length)),
       )
-      update = {
-        version: name,
-        url:
-          apk?.browser_download_url ??
-          repo + '/releases/tag/' + encodeURIComponent(tag),
-      }
+      // A release may be visible before its APK has finished uploading.
+      if (!apk) continue
+      best = parts
+      update = { version: name, url: apk.browser_download_url }
     }
     if (!recognized && releases.some((r) => !r.draft)) throw Error()
     return update

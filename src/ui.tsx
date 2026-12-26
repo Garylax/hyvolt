@@ -211,6 +211,14 @@ export type Context = {
   l: number
   t: (fr: string, en: string) => string
 }
+export function maximumLabels(t: Context['t']) {
+  return [
+    t('Pompes', 'Push-ups'),
+    t('Tractions', 'Pull-ups'),
+    t('Squats', 'Squats'),
+    t('Gainage', 'Plank'),
+  ]
+}
 export function Avoid({
   l,
   value,
@@ -233,6 +241,8 @@ type WheelProps = {
   max?: number
   label?: string
   disabled?: boolean
+  emptyValue?: number
+  vertical?: boolean
   jumps?: number[]
   unit?: string
   format?: (n: number) => string
@@ -244,37 +254,40 @@ export function Wheel({
   max = 100,
   label = 'min',
   disabled = false,
+  emptyValue = -1,
+  vertical = false,
   jumps,
   unit = '',
   format = String,
 }: WheelProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const size = format === clock ? 80 : max >= 1000 ? 64 : 48
+  const axis = vertical ? 'scrollTop' : 'scrollLeft'
+  const size = vertical ? 44 : format === clock ? 80 : max >= 1000 ? 64 : 48
   // Keep the scroll track stable during touch scrolling, even for large ranges.
   const ticks = useMemo(
     () =>
       Array.from({ length: max - min + 1 }, (_, i) => (
         <span key={i} aria-hidden data-value={min + i}>
-          {min + i === -1 ? '—' : format(min + i)}
+          {min + i === emptyValue ? '—' : format(min + i)}
         </span>
       )),
-    [min, max, format],
+    [min, max, format, emptyValue],
   )
   useLayoutEffect(() => {
     const el = ref.current!
     const current = el.children.item(value - min)
     current?.classList.add('picked')
-    if (Math.round(el.scrollLeft / size) !== value - min)
-      el.scrollLeft = (value - min) * size
+    if (Math.round(el[axis] / size) !== value - min)
+      el[axis] = (value - min) * size
     return () => current?.classList.remove('picked')
-  }, [value, min, size, ticks])
+  }, [value, min, size, ticks, axis])
   const choose = (n: number) => {
     if (!disabled) set(Math.max(min, Math.min(max, n)))
   }
-  const display = (n: number) => (n === -1 ? '—' : format(n))
+  const display = (n: number) => (n === emptyValue ? '—' : format(n))
   return (
     <div className={jumps ? 'duration' : undefined}>
-      <div className="scale">
+      <div className={vertical ? 'scale vertical' : 'scale'}>
         <Triangle size={14} aria-hidden />
         <div
           className={size === 80 ? 'wheel wide' : 'wheel'}
@@ -309,7 +322,7 @@ export function Wheel({
             if (n !== undefined) choose(+n)
           }}
           onScroll={(e) => {
-            const n = min + Math.round(e.currentTarget.scrollLeft / size)
+            const n = min + Math.round(e.currentTarget[axis] / size)
             if (n !== value) choose(n)
           }}
         >

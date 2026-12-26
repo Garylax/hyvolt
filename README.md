@@ -1,6 +1,6 @@
 # HYVOLT · Alpha
 
-Application de fitness Android hors ligne. React, TypeScript et Vite sont embarqués via Capacitor 8. Les données restent dans le stockage local de l’application sous la clé `hyvolt.v1`. Aucun compte ni service distant. Les données ne sont pas chiffrées par l’application. Effacer le stockage ou désinstaller l’APK supprime l’historique.
+Application de fitness Android hors ligne. React, TypeScript et Vite sont embarqués via Capacitor 8. Le profil, les séances et les rappels restent sur l’appareil sous la clé `hyvolt.v4`. La photo est enregistrée séparément sous forme de miniature JPEG dans `hyvolt.photo`. Aucun compte requis. Seule la recherche et la récupération des mises à jour utilisent GitHub. Les données ne sont pas chiffrées par l’application. Effacer le stockage ou désinstaller l’APK supprime l’historique.
 
 ## Développement
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir l’adresse locale affichée par Vite et choisir une fenêtre mobile. Pour repartir de zéro sur le web, supprimer la clé `hyvolt.v1` dans le stockage local de cette origine puis recharger. Les données du navigateur et celles de l’APK sont indépendantes.
+Ouvrir l’adresse locale affichée par Vite et choisir une fenêtre mobile. Pour repartir de zéro sur le web, utiliser « Réinitialiser complètement » dans Réglages. Les données du navigateur et celles de l’APK sont indépendantes.
 
 ```sh
 npm test
@@ -33,13 +33,19 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 La dernière commande suppose un téléphone connecté avec débogage USB autorisé. On peut aussi transférer `android/app/build/outputs/apk/debug/app-debug.apk` sur le téléphone et l’installer. Sous Windows, utiliser `gradlew.bat`. Pour utiliser Android Studio, lancer `npx cap open android` depuis la racine après la synchronisation. Répéter `npm run sync` après toute modification web. Ce script reconstruit l’application puis exécute `cap sync android`.
 
+## Mises à jour Android
+
+Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si une version plus récente dispose d’un APK, « Mise à jour en cours » bloque l’accès, le téléchargement démarre et HYVOLT ouvre l’installateur. Android peut demander d’autoriser cette source puis de confirmer l’installation. Après une interruption, « Réessayer » reprend avec l’APK en cache s’il est valide. Sans réseau, HYVOLT reste utilisable si aucune mise à jour obligatoire n’a déjà été détectée.
+
+Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.5.0-alpha.5` correspond par exemple à `versionName "0.5.0-alpha.5"` et `versionCode 5`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
+
 ## Essai rapide
 
 1. Renseigner le profil, vérifier le matériel et activer le jour courant pour 3 minutes. Le test de pompes est facultatif.
 2. Depuis Programme, ouvrir Aujourd’hui et préparer la séance. Modifier la durée du jour ou exclure une zone. Dans Aperçu, les flèches remplacent un exercice quand une variante compatible existe.
 3. Toucher la zone centrale pour valider une série. Les intervalles chronométrés avancent seuls. Ajuster les répétitions avec la molette ou au bilan. Essayer la pause, quitter le lecteur puis reprendre le même jour.
 4. Donner le ressenti et valider ou refuser la proposition. Consulter l’historique. Tester aussi une séance libre ciblée depuis Aujourd’hui.
-5. Sur le téléphone, contrôler en mode avion les bips, la vibration, le maintien de l’écran et un rappel programmé dans les réglages. Autoriser les notifications. Android peut différer les rappels selon ses réglages d’économie d’énergie. Le web enregistre uniquement les préférences.
+5. Sur le téléphone, contrôler en mode avion les bips, la vibration, le maintien de l’écran et un rappel programmé dans les réglages. À l’activation du rappel, autoriser les notifications puis les alarmes exactes si Android le demande. Si les alarmes exactes sont refusées, HYVOLT programme des rappels approximatifs. Android peut différer les rappels selon ses réglages d’économie d’énergie. Le web enregistre uniquement les préférences.
 
 ## Règles de l’alpha
 

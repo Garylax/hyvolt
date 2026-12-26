@@ -5,8 +5,7 @@ import {
   CalendarDays,
   Dumbbell,
   Settings,
-  UserRound,
-  History as HistoryIcon,
+  CalendarClock,
   ArrowRight,
   Sun,
   Moon,
@@ -16,20 +15,29 @@ import { Setup, type Editor } from './Setup'
 import { Prepare } from './Extras'
 import { Library } from './Library'
 import { History } from './History'
-import { Statistics } from './Statistics'
+import { Avatar, Account } from './Account'
 import { useBack } from './navigation'
-import { read, resetData, key, type Data, type Entry } from './storage'
+import {
+  read,
+  readPhoto,
+  resetData,
+  key,
+  type Data,
+  type Entry,
+} from './storage'
 import { intensity, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
 import { Back, goals, clock, two } from './ui'
 import { dateKey, nextMonth, offset, planned } from './schedule'
-import { WeekView, Streak } from './Planning'
-import { SettingsMenu, Reminders, UpdatePrompt } from './Settings'
+import { WeekView, Streak, RestDay } from './Planning'
+import { useAndroidUpdate } from './Update'
+import { SettingsMenu, Reminders } from './Settings'
 import { enableSound, remind } from './native'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 function App() {
+  const [photo, setPhoto] = useState(readPhoto)
   const [data, set] = useState(read)
   const { profile: p, l, theme, ready, run, history } = data
   const [trail, navigate] = useState([0]),
@@ -62,6 +70,7 @@ function App() {
   }
   function reset() {
     const fresh = resetData()
+    setPhoto('')
     set(fresh)
     edit(fresh.profile)
     prepare(undefined)
@@ -85,7 +94,8 @@ function App() {
     else if (page) go(editor || page === 'reminders' ? parent : '')
     else if (trail.length > 1) select(trail.at(-2)!)
   }
-  useBack(back, 0, ready)
+  const { screen, install } = useAndroidUpdate(t)
+  useBack(back, 0, ready && !screen)
   function t(fr: string, en: string) {
     return l ? en : fr
   }
@@ -160,9 +170,9 @@ function App() {
   }, [today])
   const tabs = [
     t('Aujourd’hui', 'Today'),
-    t('Mon programme', 'My plan'),
-    t('Mes exercices', 'My exercises'),
-    t('Mes séances', 'My workouts'),
+    t('Programme', 'Plan'),
+    t('Exercices', 'Exercises'),
+    t('Séances', 'Workouts'),
   ]
 
   const setup = !ready || !!editor
@@ -235,9 +245,9 @@ function App() {
       HY<span>V</span>OLT
     </div>
   )
+  if (screen) return screen
   return (
     <main>
-      <UpdatePrompt t={t} defer={!!playing} />
       {error && (
         <p role="alert">
           {t(
@@ -306,7 +316,7 @@ function App() {
                   aria-label={profileTitle}
                   onClick={() => go('account')}
                 >
-                  <UserRound />
+                  <Avatar photo={photo} />
                 </button>
                 <button
                   className="ghost"
@@ -362,24 +372,18 @@ function App() {
                 </p>
               )}
               {page === 'account' ? (
-                <>
-                  <h1>{profileTitle}</h1>
-                  <section className="stack">
-                    <small>{t('Objectif', 'Goal')}</small>
-                    <h2>{goals[p.goal][l]}</h2>
-                    <button onClick={() => configure('profile')}>
-                      {t('Modifier mon profil', 'Edit my profile')}
-                    </button>
-                    <button onClick={() => configure('calibration')}>
-                      {t('Calibration de mon niveau', 'My fitness calibration')}
-                    </button>
-                  </section>
-                  <Statistics history={history} t={t} />
-                </>
+                <Account
+                  {...ctx}
+                  history={history}
+                  calibrate={() => configure('calibration')}
+                  photo={photo}
+                  setPhoto={setPhoto}
+                />
               ) : page === 'settings' ? (
                 <SettingsMenu
                   {...ctx}
                   reset={reset}
+                  install={install}
                   theme={theme}
                   language={(l) => change({ l })}
                   appearance={(theme) => change({ theme })}
@@ -417,7 +421,7 @@ function App() {
                 <Library {...ctx} />
               ) : tab === 1 ? (
                 <>
-                  <h1>{t('Ma semaine', 'My week')}</h1>
+                  <h1>{tabs[1]}</h1>
                   <WeekView
                     {...ctx}
                     completed={dates}
@@ -497,35 +501,39 @@ function App() {
                     </section>
                   ) : (
                     <>
-                      <section className="hero">
-                        {trained ? (
-                          <>
-                            <CheckCircle2 />
-                            <h2>{t('Séance terminée', 'Workout complete')}</h2>
-                          </>
-                        ) : d.minutes ? (
-                          <>
-                            {p.places.length > 1 && (
-                              <small>{p.places[d.place].name}</small>
-                            )}
-                            <h2>{goals[p.goal][l]}</h2>
-                            <b>{d.minutes} min</b>
-                          </>
-                        ) : (
-                          <h2>{t('Jour de repos', 'Rest day')}</h2>
-                        )}
-                        {scheduled && (
-                          <>
-                            <button
-                              className="primary"
-                              onClick={() => launch(false)}
-                            >
-                              {t('Préparer ma séance', 'Prepare workout')}
-                              <ArrowRight />
-                            </button>
-                          </>
-                        )}
-                      </section>
+                      {!trained && !scheduled ? (
+                        <RestDay {...ctx} today={today} />
+                      ) : (
+                        <section className="hero">
+                          {trained ? (
+                            <>
+                              <CheckCircle2 />
+                              <h2>
+                                {t('Séance terminée', 'Workout complete')}
+                              </h2>
+                            </>
+                          ) : (
+                            <>
+                              {p.places.length > 1 && (
+                                <small>{p.places[d.place].name}</small>
+                              )}
+                              <h2>{goals[p.goal][l]}</h2>
+                              <b>{d.minutes} min</b>
+                            </>
+                          )}
+                          {scheduled && (
+                            <>
+                              <button
+                                className="primary"
+                                onClick={() => launch(false)}
+                              >
+                                {t('Préparer ma séance', 'Prepare workout')}
+                                <ArrowRight />
+                              </button>
+                            </>
+                          )}
+                        </section>
+                      )}
                       <button
                         className={scheduled ? '' : 'primary'}
                         onClick={() => launch(true)}
@@ -544,7 +552,7 @@ function App() {
           {!setup && !page && !detail && (
             <nav>
               {tabs.map((name, i) => {
-                const Icon = [Zap, CalendarDays, Dumbbell, HistoryIcon][i]
+                const Icon = [Zap, CalendarDays, Dumbbell, CalendarClock][i]
                 return (
                   <button
                     key={i}
