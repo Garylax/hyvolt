@@ -30,6 +30,7 @@ type Release = {
 }
 export type Update = { version: string; url: string }
 export async function checkUpdates(): Promise<Update | null> {
+  if (!navigator.onLine) throw new Error('Offline')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)
   async function get(path: string) {

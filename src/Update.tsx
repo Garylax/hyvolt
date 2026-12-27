@@ -1,7 +1,7 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { Download, RefreshCw } from 'lucide-react'
-import { checkUpdates, type Update, version } from './releases'
+import { checkUpdates, type Update } from './releases'
 import { native } from './native'
 import type { Context } from './ui'
 
@@ -65,125 +65,93 @@ function UpdateProgress({
   )
 }
 
-const requiredKey = 'hyvolt.updateRequired'
-
-// Remember a confirmed update if the app is reopened offline before installation.
-function pending(): Update | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(requiredKey) ?? 'null')
-    if (
-      saved?.installed === version &&
-      typeof saved.update?.url === 'string' &&
-      typeof saved.update.version === 'string'
-    )
-      return saved.update
-  } catch {
-    /* Storage is optional. */
-  }
-  return null
-}
-
 export function useAndroidUpdate(t: Context['t']) {
-  const [checking, check] = useState(native)
-  const [required, requireUpdate] = useState<Update | null>(null)
-  const [error, fail] = useState('')
+  const [installing, setInstalling] = useState<Update | null>(null)
+  const [failure, setFailure] = useState<{
+    update: Update
+    code?: string
+  } | null>(null)
   const [progress, setProgress] = useState<Progress | null>(null)
   const listener = useRef<Promise<PluginListenerHandle> | null>(null)
+  const busy = useRef(false)
   async function install(update: Update) {
+    if (busy.current || !navigator.onLine) return
+    busy.current = true
     setProgress(null)
-    requireUpdate(update)
-    fail('')
-    try {
-      localStorage.setItem(
-        requiredKey,
-        JSON.stringify({ installed: version, update }),
-      )
-    } catch {
-      /* The current session is still locked. */
-    }
+    setInstalling(update)
+    setFailure(null)
     try {
       listener.current ??= updater.addListener('progress', setProgress)
       await listener.current
-      if (!listener.current) return
+      if (!listener.current || !navigator.onLine) return
       await updater.install(update)
     } catch (e) {
-      fail((e as { code?: string })?.code || 'ERROR')
+      setFailure({ update, code: (e as { code?: string })?.code })
+    } finally {
+      busy.current = false
+      setInstalling(null)
     }
   }
   useEffect(() => {
     if (!native) return
     let active = true
-    checkUpdates()
-      .catch(pending)
-      .then((update) => {
-        if (!active) return
-        check(false)
-        if (update) void install(update)
-        else {
-          try {
-            localStorage.removeItem(requiredKey)
-          } catch {
-            /* unavailable */
-          }
-        }
-      })
+    if (navigator.onLine) {
+      void checkUpdates()
+        .then((update) => {
+          if (active && update) void install(update)
+        })
+        .catch(() => {
+          // A failed background check must leave the app usable.
+        })
+    }
+    const offline = () => setInstalling(null)
+    window.addEventListener('offline', offline)
     return () => {
       active = false
+      window.removeEventListener('offline', offline)
       void listener.current?.then((handle) => handle.remove()).catch(() => {})
       listener.current = null
     }
   }, [])
-  const screen =
-    checking || required ? (
-      <main className="update-screen stack">
-        <div className="brand">
-          HY<span>V</span>OLT
-        </div>
-        <h1 role="status">
-          {checking
-            ? t('Vérification des mises à jour…', 'Checking for updates…')
-            : t('Mise à jour en cours', 'Update in progress')}
-        </h1>
-        {required && (
-          <small className="row">
-            <Download size={18} />
-            HYVOLT · {required.version}
-          </small>
-        )}
-        {error && required ? (
-          <>
-            <p role="alert">
-              {error === 'PERMISSION'
-                ? t(
-                    'Autorise HYVOLT à installer cette mise à jour dans les réglages Android.',
-                    'Allow HYVOLT to install this update in Android settings.',
-                  )
-                : error === 'INVALID'
-                  ? t(
-                      'Cet APK est incompatible avec la version installée. Vérifie sa version et sa signature.',
-                      'This APK is incompatible with the installed app. Check the version and signature.',
-                    )
-                  : error === 'CANCELLED'
-                    ? t(
-                        'Installation interrompue. Confirme la mise à jour dans Android pour continuer.',
-                        'Installation interrupted. Confirm the update in Android to continue.',
-                      )
-                    : t(
-                        'Mise à jour impossible. Vérifie ta connexion et l’espace disponible.',
-                        'Update failed. Check your connection and available storage.',
-                      )}
-            </p>
-            <button className="primary" onClick={() => install(required)}>
-              <RefreshCw size={18} />
-              {t('Réessayer', 'Retry')}
-            </button>
-          </>
-        ) : required ? (
-          <UpdateProgress t={t} progress={progress} />
-        ) : (
-          <div className="update-progress" />
-        )}
-      </main>
-    ) : null
-  return { screen, install }
+  const screen = installing && (
+    <main className="update-screen stack">
+      <div className="brand">
+        HY<span>V</span>OLT
+      </div>
+      <h1 role="status">{t('Mise à jour en cours', 'Update in progress')}</h1>
+      <small className="row">
+        <Download size={18} />
+        HYVOLT · {installing.version}
+      </small>
+      <UpdateProgress t={t} progress={progress} />
+    </main>
+  )
+  const notice = failure && (
+    <aside>
+      <p role="alert">
+        {failure.code === 'PERMISSION'
+          ? t(
+              'Autorise HYVOLT à installer cette mise à jour dans les réglages Android.',
+              'Allow HYVOLT to install this update in Android settings.',
+            )
+          : failure.code === 'INVALID'
+            ? t(
+                'Cet APK est incompatible avec la version installée. Vérifie sa version et sa signature.',
+                'This APK is incompatible with the installed app. Check the version and signature.',
+              )
+            : failure.code === 'CANCELLED'
+              ? t('Installation interrompue.', 'Installation interrupted.')
+              : t(
+                  'Mise à jour impossible. Vérifie ta connexion et l’espace disponible.',
+                  'Update failed. Check your connection and available storage.',
+                )}
+      </p>
+      <button onClick={() => install(failure.update)}>
+        <RefreshCw size={18} />
+        {t('Réessayer', 'Retry')}
+      </button>
+      <button onClick={() => setFailure(null)}>{t('Fermer', 'Dismiss')}</button>
+    </aside>
+  )
+  return { screen, notice, install }
 }

@@ -49,8 +49,10 @@ function Updates({
           set('busy')
           try {
             const update = await checkUpdates()
-            if (native && update) install(update)
-            else set(update)
+            if (native && update) {
+              set('idle')
+              install(update)
+            } else set(update)
           } catch {
             set('error')
           }

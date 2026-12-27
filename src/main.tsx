@@ -92,7 +92,7 @@ function App() {
     else if (page) go(editor || page === 'reminders' ? parent : '')
     else if (trail.length > 1) select(trail.at(-2)!)
   }
-  const { screen, install } = useAndroidUpdate(t)
+  const { screen, notice, install } = useAndroidUpdate(t)
   useBack(back, 0, ready && !screen)
   function t(fr: string, en: string) {
     return l ? en : fr
@@ -246,6 +246,7 @@ function App() {
   if (screen) return screen
   return (
     <main>
+      {notice}
       {error && (
         <p role="alert">
           {t(

@@ -6,7 +6,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { read, photoKey, readPhoto, resetData } from './storage'
 import { upcoming } from './schedule'
 import { allowReminders, remind } from './native'
-import { checkUpdates } from './releases'
+import { checkUpdates, version } from './releases'
 import { useAndroidUpdate } from './Update'
 import { Account } from './Account'
 
@@ -47,6 +47,7 @@ vi.mock('@capacitor/local-notifications', () => ({
   },
 }))
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   vi.restoreAllMocks()
@@ -91,8 +92,8 @@ it('ignore les versions sans APK direct du dépôt et les URL de tags différent
 })
 
 function Root() {
-  const { screen } = useAndroidUpdate((fr) => fr)
-  return screen ?? createElement('div', null, 'Accueil')
+  const { screen, notice } = useAndroidUpdate((fr) => fr)
+  return screen ?? createElement('div', null, 'Accueil', notice)
 }
 it('affiche la progression native puis les étapes Android sans ouvrir de lien', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -101,6 +102,7 @@ it('affiche la progression native puis les étapes Android sans ouvrir de lien',
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(createElement(Root)))
+  expect(container.textContent).toContain('Mise à jour en cours')
   expect(addListener).toHaveBeenCalledWith('progress', expect.any(Function))
   const progress = addListener.mock.calls[0][1]
   act(() => progress({ phase: 'downloading', written: 256, size: 1024 }))
@@ -119,41 +121,83 @@ it('affiche la progression native puis les étapes Android sans ouvrir de lien',
   act(() => progress({ phase: 'installing', written: 0, size: 0 }))
   expect(container.textContent).toContain('Confirme l’installation')
   expect(container.querySelector('button, a')).toBeNull()
+  act(() => window.dispatchEvent(new Event('offline')))
+  expect(container.textContent).toBe('Accueil')
   await act(async () => root.unmount())
   expect(remove).toHaveBeenCalledTimes(1)
 })
 
-it('verrouille Android dès l’ouverture, lance l’APK sans clic et reste bloqué après un refus et un redémarrage hors ligne', async () => {
+it('ignore un ancien verrou au redémarrage hors ligne, sans requête', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(response(release(tag, url)))
-    .mockRejectedValue(new Error('offline'))
-  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  localStorage.setItem(
+    'hyvolt.updateRequired',
+    JSON.stringify({
+      installed: version,
+      update: { version: tag, url },
+    }),
+  )
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(Root)))
+  expect(container.textContent).toBe('Accueil')
+  await expect(checkUpdates()).rejects.toThrow()
+  expect(fetch).not.toHaveBeenCalled()
+  expect(install).not.toHaveBeenCalled()
+  act(() => root.unmount())
+})
+
+it('laisse l’accueil accessible pendant la vérification et après son expiration', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.useFakeTimers()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      (_url, { signal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason))
+        }),
+    ),
+  )
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(Root)))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(container.textContent).toBe('Accueil')
+  await act(async () => vi.advanceTimersByTimeAsync(10000).then(() => {}))
+  expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.aborted).toBe(true)
+  expect(container.textContent).toBe('Accueil')
+  expect(install).not.toHaveBeenCalled()
+  act(() => root.unmount())
+})
+
+it('permet de réessayer après un refus sans bloquer ni mémoriser la mise à jour', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(response(release(tag, url)))
+      .mockRejectedValue(new Error('offline')),
+  )
   install
     .mockRejectedValueOnce({ code: 'PERMISSION' })
     .mockRejectedValueOnce({ code: 'CANCELLED' })
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(createElement(Root)))
-  expect(fetch).toHaveBeenCalledTimes(1)
   expect(install).toHaveBeenCalledExactlyOnceWith({ url, version: tag })
-  expect(container.textContent).toContain('Mise à jour en cours')
+  expect(container.textContent).toContain('Accueil')
   expect(container.querySelector('[role=alert]')?.textContent).toContain(
     'Autorise',
   )
-  expect(container.querySelectorAll('button, a')).toHaveLength(1)
-  act(() => {
-    window.dispatchEvent(new Event('hyvolt-back'))
-  })
-  expect(container.textContent).not.toContain('Accueil')
   await act(async () => container.querySelector('button')!.click())
-  expect(install).toHaveBeenCalledTimes(2)
   expect(container.textContent).toContain('Installation interrompue')
+  expect(localStorage.getItem('hyvolt.updateRequired')).toBeNull()
   await act(async () => root.render(createElement(Root, { key: 'reload' })))
-  expect(install).toHaveBeenCalledTimes(3)
-  expect(container.querySelector('button, a')).toBeNull()
-  expect(container.textContent).not.toContain('Accueil')
+  expect(install).toHaveBeenCalledTimes(2)
+  expect(container.textContent).toBe('Accueil')
   act(() => root.unmount())
 })
 

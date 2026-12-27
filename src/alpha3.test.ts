@@ -1,10 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import gradle from '../android/app/build.gradle?raw'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { checkUpdates, version } from './releases'
 import { read, key } from './storage'
 import { initial } from './engine'
 import { circuitPlan, empty } from './circuit'
 import { reminderDates } from './native'
 
+beforeEach(() => {
+  vi.stubGlobal('navigator', { onLine: true })
+})
 afterEach(() => vi.unstubAllGlobals())
 
 const o = {
@@ -122,6 +126,10 @@ it('ordonne les délais libres, y compris la veille, sans doubler le même rappe
 function response(value: unknown) {
   return { ok: true, json: async () => value }
 }
+it('aligne la version de l’APK Android sur celle du manifeste de mise à jour', () => {
+  expect(gradle.match(/^\s*versionName\s+"([^"]+)"/m)?.[1]).toBe(version)
+})
+
 it('compare les versions numériques et privilégie un APK du dépôt', async () => {
   const url =
     'https://github.com/Garylax/hyvolt/releases/download/v0.9.0-alpha.10/hyvolt.apk'
