@@ -10,6 +10,12 @@ const slugs: Record<string, string> = {
   Plank: 'plank',
   'Jumping jacks': 'jumping-jacks',
   'Mountain climbers': 'mountain-climbers',
+  Crunch: 'crunch',
+  'Glute bridge': 'glute-bridge',
+  'High knees': 'high-knees',
+  'Close-grip push-ups': 'close-grip-push-ups',
+  'Dead bug': 'dead-bug',
+  'Calf raises': 'calf-raises',
 }
 
 export function videoFor(ex?: Exercise) {
