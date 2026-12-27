@@ -73,12 +73,16 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     [...document.querySelectorAll('.personal .picked')].map(
       (x) => x.textContent,
     ),
-  ).toEqual(['—', '—', '—'])
+  ).toEqual(['27', '175', '70'])
   click('.personal .wheel [data-value="38"]')
   click('.personal .wheel [data-value="0"]')
   tap('Continuer')
   expect(document.body.textContent).toContain('Tractions')
   expect(document.querySelector('h1')?.textContent).toBe('Tes maximums')
+  tap('+10 s')
+  expect(document.querySelector('.wide .picked')?.textContent).toBe('00:10')
+  tap('−10 s')
+  expect(document.querySelector('.wide .picked')?.textContent).toBe('00:00')
   tap('+30 s')
   expect(document.querySelector('.wide .picked')?.textContent).toBe('00:30')
   tap('Je ne sais pas')
@@ -109,10 +113,17 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Me rappeler mes séances')
   tap('Créer mon programme')
   expect(state().reminder.time).toBe('23:59')
-  expect(state().profile.personal).toEqual(['', '', ''])
+  expect(state().profile.personal).toEqual(['', '175', '70'])
   expect(state().calibrationDue).toBe('2027-01-25')
   expect(document.body.textContent).not.toContain('Maison')
   expect(state().profile.maxima).toEqual([null, null, null, null])
+  expect(
+    [...document.querySelectorAll('nav button')].map((b) => b.textContent),
+  ).toEqual(['Aujourd’hui', 'Programme', 'Séances', 'Exercices'])
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Arc boréal',
+  )
+  expect(document.body.textContent).not.toContain('Mon historique')
   tap('Préparer ma séance')
   tap('+5 min')
   tap('Revenir à 20 min')
@@ -139,6 +150,8 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     vi.advanceTimersByTime(3000)
   })
   expect(state().run.elapsed).toBe(0)
+  expect(document.querySelector('.upcoming')?.textContent).toContain('À suivre')
+  expect(document.querySelector('.elapsed b')?.textContent).toBe('00:00')
   back()
   tap('Arrêter et faire le bilan')
   tap('Reprendre la séance')
@@ -157,13 +170,26 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       })
     else tap('Valider cet exercice')
   }
+  tap('Très facile')
+  expect(document.querySelector('.adaptation')?.textContent).toContain(
+    '+2 rép. ou +6 s par série, −4 s de repos.',
+  )
   tap('Douleur ou blessure ?')
   expect(document.body.textContent).toContain('zones à exclure')
   tap('Jambes et fessiers')
   tap('+1 j')
+  expect(document.querySelector('.adaptation')?.textContent).toContain(
+    '−1 rép.',
+  )
   tap('Dur')
+  expect(document.querySelector('.adaptation')?.textContent).toContain(
+    '−1 rép. ou −3 s par série, +2 s de repos.',
+  )
   tap('Valider l’adaptation')
-  expect(document.body.textContent).toContain('Mon historique')
+  expect(document.querySelector('.calendar .complete')).toBeTruthy()
+  expect(document.querySelector('nav [aria-current]')?.textContent).toBe(
+    'Séances',
+  )
   expect(state().profile.progress).toBe(-1)
   expect(state().profile.injuries).toEqual({ 2: '2027-01-02' })
   expect(state().profile.avoid).toEqual([])
@@ -171,17 +197,33 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
     time: '09:00',
-    name: 'Polyvalence',
+    name: 'Arc boréal',
     difficulty: 4,
   })
-  click('.entry')
+  click('.calendar .complete')
   expect(document.querySelector('.content > h1')?.textContent).toContain(
     '25/12/26',
   )
-  expect(document.querySelector('dl')?.textContent).toContain('Polyvalence')
+  expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
+  tap('Supprimer de l’historique')
+  tap('Annuler')
+  expect(state().history).toHaveLength(1)
   tap('Retour')
-  tap('Retour')
+  back()
   expect(document.body.textContent).toContain('1 jour')
+  tap('Mon profil')
+  expect(document.body.textContent).toContain('Mes statistiques')
+  expect(document.querySelector('.totals div:last-child b')?.textContent).toBe(
+    '1',
+  )
+  tap('Graphe')
+  expect(document.querySelectorAll('.bars')).toHaveLength(2)
+  tap('Période · Semaine')
+  tap('Depuis toujours')
+  expect(document.querySelector('.bars')?.textContent).toContain('2026')
+  tap('Chiffres')
+  expect(document.querySelector('.bars')).toBeNull()
+  back()
   tap('Réglages')
   tap('Langue · Français')
   tap('English')
@@ -280,7 +322,16 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Sauvegarder')
   tap('Retour')
   tap('Programme')
+  expect(document.querySelector('.content')?.textContent).not.toMatch(
+    /Aujourd’hui|Mon historique/,
+  )
+  expect(document.querySelector('.track')?.textContent).toContain('Orbite vive')
   expect(document.querySelector('summary')).toBeNull()
+  tap('Détails du programme')
+  expect(document.querySelector('dialog')?.textContent).toContain(
+    'Méridien rouge',
+  )
+  back()
   tap('Semaine suivante')
   expect(document.body.textContent).toContain('20 min')
   tap('Exercices')
@@ -355,7 +406,12 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     'mardi 29 décembre',
   )
   expect(document.querySelector('.next-workout .line')).toBeTruthy()
+  expect(document.querySelector('.next-workout')?.textContent).toContain(
+    'Demain',
+  )
   tap('Séances')
+  expect(document.querySelector('.calendar')).toBeTruthy()
+  tap('Liste')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
     'mardi 29 décembre',
   )
@@ -367,10 +423,13 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   back()
   tap('Aujourd’hui')
   tap('Calendrier')
+  expect(document.querySelector('nav [aria-current]')?.textContent).toBe(
+    'Séances',
+  )
   expect(document.querySelector('.missed')?.textContent).toBe('27')
   expect(document.querySelector('.complete')?.textContent).toBe('25')
   click('.complete')
-  expect(document.querySelector('dl')?.textContent).toContain('Polyvalence')
+  expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
   back()
   back()
   tap('Réglages')
@@ -390,4 +449,4 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(localStorage.getItem('hyvolt.v2')).toBeNull()
   vi.useRealTimers()
   vi.unstubAllGlobals()
-})
+}, 15000)

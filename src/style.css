@@ -630,7 +630,7 @@ body:has(.player) {
   touch-action: manipulation;
 }
 .focus b {
-  font-size: clamp(64px, min(24vw, 13dvh), 96px);
+  font-size: clamp(64px, min(27vw, 14dvh), 108px);
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
@@ -1237,7 +1237,17 @@ dd {
 }
 .elapsed {
   flex: none;
-  font-size: 14px;
+  gap: 6px;
+}
+.elapsed b,
+.set-time {
+  font:
+    800 clamp(28px, 8.8vw, 40px)/1 'Barlow Condensed',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.elapsed svg {
+  color: var(--accent);
 }
 .focus .transition {
   color: var(--on-volt);
@@ -1252,10 +1262,35 @@ dd {
   letter-spacing: 0.02em;
 }
 .player .upcoming {
-  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 28px;
   background: var(--surface);
-  border-radius: 16px;
-  color: var(--text);
+  border: 1px solid var(--border);
+}
+.upcoming small {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  border-radius: 20px;
+  font-size: 11px;
+}
+.upcoming span {
+  flex: 1;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+}
+.upcoming strong {
+  flex: none;
+  font-size: 15px;
 }
 .celebrate {
   padding: 28px 0 0;
@@ -1304,7 +1339,6 @@ dd {
   }
   .elapsed {
     gap: 4px;
-    font-size: 12px;
   }
   .ratings button {
     font-size: 13px;
@@ -1315,6 +1349,9 @@ dd {
   .focus > small,
   .focus .tap {
     display: none;
+  }
+  .set-time {
+    font-size: 24px;
   }
   .focus .transition {
     grid-column: 1/-1;
@@ -1513,4 +1550,64 @@ dd {
   to {
     transform: translateX(150%);
   }
+}
+
+.scheduled h2,
+.scheduled b,
+.rest-day h2 {
+  color: var(--accent);
+}
+.totals {
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+}
+.bars {
+  margin: 0;
+  font-size: 14px;
+}
+.bars figcaption {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.bars > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4.5em 1fr minmax(5em, auto);
+  gap: 8px;
+  min-height: 28px;
+}
+.bars span:first-child {
+  color: var(--text-muted);
+}
+.bars span:last-child {
+  text-align: right;
+}
+.bars div div {
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+.bars i {
+  display: block;
+  border-radius: inherit;
+  height: 10px;
+  background: var(--accent);
+}
+.track h2 {
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.week em {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  font-style: normal;
+}
+.track p,
+.adaptation p {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.adaptation p + p {
+  color: var(--accent);
+  font-weight: 600;
 }

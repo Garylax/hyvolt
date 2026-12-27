@@ -1,4 +1,5 @@
 import { catalog, type Exercise } from './catalog'
+import { movements, workoutFor } from './programs'
 import { dateKey, type Schedule } from './schedule'
 export const initial = {
   goal: 0,
@@ -21,7 +22,7 @@ export const initial = {
   // Legacy exclusions stay in force until the user sets an end date.
   avoid: [] as number[],
   injuries: {} as Record<number, string>,
-  personal: ['', '', ''],
+  personal: ['27', '175', '70'],
   warm: true,
   stretch: true,
   progress: 0,
@@ -46,6 +47,15 @@ export type Step = {
   seconds: number
   reps: number
   kind: 'rest' | 'warm' | 'stretch' | 'work'
+}
+
+export function adaptation(
+  progress: number,
+  difficulty: number,
+  reduce: boolean,
+) {
+  const delta = reduce ? Math.min(-1, 3 - difficulty) : 3 - difficulty
+  return Math.min(3, Math.max(-3, progress + delta)) - progress
 }
 
 export function intensity(p: Profile) {
@@ -74,7 +84,7 @@ export function pool(p: Profile, o: Options) {
   )
 }
 
-export function target(p: Profile, o: Options, ex: Exercise): Step {
+export function target(p: Profile, o: Options, ex: Exercise, load = 1): Step {
   const max = p.maxima[ex.zone]
   const base =
     4 +
@@ -88,7 +98,7 @@ export function target(p: Profile, o: Options, ex: Exercise): Step {
     Math.min(
       ex.timed ? 60 : 20,
       measured ? Math.max(1, max) : Infinity,
-      amount + p.progress * (ex.timed ? 3 : 1),
+      Math.round(amount * load) + p.progress * (ex.timed ? 3 : 1),
     ),
   )
   return {
@@ -98,13 +108,7 @@ export function target(p: Profile, o: Options, ex: Exercise): Step {
     reps: ex.timed ? 0 : goal,
   }
 }
-export function generate(
-  p: Profile,
-  o: Options,
-  swaps: Record<number, Exercise> = {},
-): Step[] {
-  const allowed = pool(p, o)
-  const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
+function freeMovements(p: Profile, o: Options, allowed: Exercise[]) {
   const order =
     o.zone >= 0
       ? [o.zone]
@@ -118,8 +122,30 @@ export function generate(
     .map((z) => allowed.filter((e) => e.zone === z))
     .filter((g) => g.length)
   if (!groups.length && o.zone < 0 && allowed.length) groups.push(allowed)
+  if (!groups.length) return []
+  const count = Math.max(
+    groups.length,
+    Math.min(8, new Set(groups.flat()).size, Math.floor(o.minutes / 3)),
+  )
+  return Array.from({ length: count }, (_, slot) => {
+    const group = groups[(slot + o.day) % groups.length]
+    return group[(Math.floor(slot / groups.length) + o.day) % group.length]
+  })
+}
+
+export function generate(
+  p: Profile,
+  o: Options,
+  swaps: Record<number, Exercise> = {},
+): Step[] {
+  const allowed = pool(p, o)
+  const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
+  const workout = !o.free && o.zone < 0 ? workoutFor(p, o.date) : undefined
+  const exercises = workout
+    ? movements(workout.session, allowed)
+    : freeMovements(p, o, allowed)
   let left = Math.floor(o.minutes * 60)
-  if (!groups.length || !Number.isFinite(left) || left < 10) return []
+  if (!exercises.length || !Number.isFinite(left) || left < 10) return []
   const extra = mobility.length ? Math.min(60, Math.floor(left / 5)) : 0
   const steps: Step[] = []
   if (p.warm && extra) {
@@ -128,23 +154,27 @@ export function generate(
   }
   const end = p.stretch ? extra : 0
   left -= end
-  const rest = Math.max(
-    10,
-    30 - o.intensity * 6 + (p.goal === 1 ? 10 : 0) - 2 * p.progress,
-  )
+  const adjustment =
+    (workout?.phase.recovery ?? 0) - o.intensity * 4 - p.progress * 2
+  const rest = workout
+    ? Math.max(8, workout.session.rest + adjustment)
+    : Math.max(
+        10,
+        30 - o.intensity * 6 + (p.goal === 1 ? 10 : 0) - 2 * p.progress,
+      )
+  const between = workout
+    ? Math.max(20, workout.session.between + adjustment)
+    : rest
+  const load = workout ? workout.session.load * workout.phase.load : 1
   const circuit: Step[] = []
   let cost = 0
-  const count = Math.max(
-    groups.length,
-    Math.min(8, new Set(groups.flat()).size, Math.floor(o.minutes / 3)),
-  )
-  for (let slot = 0; slot < count; slot++) {
-    const group = groups[(slot + o.day) % groups.length]
-    const original =
-      group[(Math.floor(slot / groups.length) + o.day) % group.length]
+  for (const [slot, original] of exercises.entries()) {
     const replacement = swaps[slot]
-    const ex = group.includes(replacement) ? replacement : original
-    const step = target(p, o, ex)
+    const ex =
+      replacement?.zone === original.zone && allowed.includes(replacement)
+        ? replacement
+        : original
+    const step = target(p, o, ex, load)
     if (cost + step.seconds > left) {
       if (slot) break
       step.seconds = ex.timed ? left : Math.floor(left / 3) * 3
@@ -153,14 +183,15 @@ export function generate(
     circuit.push({ ...step, slot })
     cost += step.seconds + rest
   }
-  const cycles = Math.floor((left + rest) / cost)
+  // cost includes one trailing rest. Replace it with the longer round break.
+  const cycles = Math.floor((left + between) / (cost - rest + between))
   for (let cycle = 0; cycle < cycles; cycle++) {
     for (const step of circuit) {
       steps.push({ ...step, cycle })
       if (cycle < cycles - 1 || step !== circuit.at(-1))
         steps.push({
           kind: 'rest',
-          seconds: rest,
+          seconds: step === circuit.at(-1) ? between : rest,
           reps: 0,
           cycle,
           slot: step.slot,

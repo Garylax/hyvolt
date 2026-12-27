@@ -211,6 +211,13 @@ export type Context = {
   l: number
   t: (fr: string, en: string) => string
 }
+export function loadChange(t: Context['t'], change: number) {
+  const signed = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n)
+  return t(
+    `${signed(change)} rép. ou ${signed(3 * change)} s par série, ${signed(-2 * change)} s de repos.`,
+    `${signed(change)} reps or ${signed(3 * change)} s per set, ${signed(-2 * change)} s rest.`,
+  )
+}
 export function maximumLabels(t: Context['t']) {
   return [
     t('Pompes', 'Push-ups'),

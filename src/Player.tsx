@@ -2,6 +2,7 @@ import { useBack } from './navigation'
 import { RestDays } from './Injuries'
 import { useEffect, useState } from 'react'
 import {
+  ArrowRight,
   Pause,
   Pointer,
   CircleCheckBig,
@@ -9,8 +10,16 @@ import {
   Layers,
   Dumbbell,
 } from 'lucide-react'
-import { type Run, next, done, tick } from './engine'
-import { type Context, Back, Avoid, Switch, Segments, clock } from './ui'
+import { type Run, adaptation, next, done, tick } from './engine'
+import {
+  type Context,
+  Back,
+  Avoid,
+  Switch,
+  Segments,
+  clock,
+  loadChange,
+} from './ui'
 import { awake, signal, enableSound } from './native'
 export type Result = {
   difficulty: number
@@ -185,9 +194,10 @@ export function Player(props: Props) {
               ' / ' +
               size}
         </small>
-        <small className="elapsed">
-          <Timer size={16} /> {clock(r.elapsed)}
-        </small>
+        <div className="elapsed">
+          <Timer size={21} aria-label={t('Temps total', 'Elapsed time')} />
+          <b>{clock(r.elapsed)}</b>
+        </div>
         <button
           className="icon"
           aria-label="Pause"
@@ -225,7 +235,7 @@ export function Player(props: Props) {
                 ? '×' + s.reps
                 : clock(Math.min(remaining, s.seconds - r.inStep))}
             </b>
-            {manual && <small>{clock(r.inStep)}</small>}
+            {manual && <span className="set-time">{clock(r.inStep)}</span>}
             {s.kind === 'work' && (
               <span className="tap">
                 <Pointer />
@@ -233,11 +243,24 @@ export function Player(props: Props) {
               </span>
             )}
           </button>
-          <p className="upcoming">
-            {upcoming
-              ? t('Ensuite · ', 'Next · ') + phase(upcoming)
-              : t('Dernière étape', 'Last step')}
-          </p>
+          <div className="upcoming">
+            {upcoming ? (
+              <>
+                <small>
+                  <ArrowRight size={16} />
+                  {t('À suivre', 'Up next')}
+                </small>
+                <span>{phase(upcoming)}</span>
+                <strong>
+                  {upcoming.reps
+                    ? '×' + upcoming.reps
+                    : clock(upcoming.seconds)}
+                </strong>
+              </>
+            ) : (
+              <small>{t('Dernière étape', 'Last step')}</small>
+            )}
+          </div>
           {s.kind === 'rest' ? (
             <div className="row">
               <button onClick={() => update(next)}>
@@ -285,13 +308,44 @@ function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
   const failed =
     r.early ||
     r.steps.some((s, i) => s.kind === 'work' && r.skipped.includes(i))
-  const change =
-    failed || difficulty >= 4 || fatigue || pain.length
-      ? -1
-      : difficulty <= 2
-        ? 1
-        : 0
-  const adjust = Math.min(3, Math.max(-3, p.progress + change)) - p.progress
+  const reduce = failed || !!fatigue || !!pain.length
+  const adjust = adaptation(p.progress, difficulty, reduce)
+  function explanation() {
+    if (!adjust)
+      return reduce || difficulty !== 3
+        ? t(
+            'Limite atteinte. Charge inchangée.',
+            'Limit reached. Load unchanged.',
+          )
+        : t(
+            'Effort adapté. On garde la même charge.',
+            'Good effort. Keep the same load.',
+          )
+    if (pain.length)
+      return t(
+        'Douleur signalée. On allège la charge.',
+        'Pain reported. Reduce the load.',
+      )
+    if (fatigue)
+      return t(
+        'Fatigue forte. On allège la charge.',
+        'High fatigue. Reduce the load.',
+      )
+    if (failed)
+      return t(
+        'Séance incomplète. On allège la charge.',
+        'Incomplete workout. Reduce the load.',
+      )
+    return adjust > 0
+      ? t(
+          'La séance était facile. On augmente la charge.',
+          'The workout felt easy. Increase the load.',
+        )
+      : t(
+          'La séance était difficile. On réduit la charge.',
+          'The workout felt hard. Reduce the load.',
+        )
+  }
   const sets = r.steps
     .slice(0, r.completed)
     .filter((s, i) => s.kind === 'work' && !r.skipped.includes(i))
@@ -370,21 +424,12 @@ function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
           </button>
         ))}
       </div>
-      <section>
-        <strong>{t('Prochaine séance', 'Next workout')}</strong>
-        <p>
-          {adjust < 0
-            ? t(
-                'Objectifs réduits et 2 s de repos en plus par série.',
-                'Lower targets and 2 s more rest per standard set.',
-              )
-            : adjust > 0
-              ? t(
-                  'Objectifs relevés et 2 s de repos en moins par série.',
-                  'Higher targets and 2 s less rest per standard set.',
-                )
-              : t('Même intensité.', 'Same intensity.')}
-        </p>
+      <section className="adaptation" aria-live="polite">
+        <strong>
+          {t('Prochaine séance', 'Next workout')} · {difficulty}/5
+        </strong>
+        <p>{explanation()}</p>
+        {adjust !== 0 && <p>{loadChange(t, adjust)}</p>}
       </section>
       <h3>{t('Fatigue', 'Fatigue')}</h3>
       <Segments

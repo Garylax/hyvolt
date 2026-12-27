@@ -301,7 +301,7 @@ function Calibration({
                   min={-1}
                   max={i === 3 ? 600 : 200}
                   label={label + ' · ' + unit}
-                  jumps={i === 3 ? [30] : [1, 5]}
+                  jumps={i === 3 ? [10, 30] : [1, 5]}
                   unit={i === 3 ? 's' : ''}
                   disabled={unknown}
                   format={i === 3 ? clock : String}

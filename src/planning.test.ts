@@ -44,6 +44,7 @@ function back() {
   })
 }
 afterEach(() => {
+  localStorage.clear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -96,6 +97,8 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(document.querySelector('.day-workout')).toBeNull()
   tap('Séances')
   expect(document.querySelector('.totals')).toBeNull()
+  expect(document.querySelector('.calendar')).toBeTruthy()
+  tap('Liste')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
     '21 min',
   )
@@ -180,4 +183,63 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
         (n) => n.isExactNotification === false,
       ),
   ).toBe(true)
+})
+
+it('supprime uniquement la séance confirmée et recalcule la série et les statistiques', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 25, 9))
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  const data = read()
+  const entry = {
+    time: '07:30',
+    date: '2026-12-25',
+    name: 'Matin',
+    elapsed: 420,
+    free: true,
+    early: false,
+    adjust: 0,
+    difficulty: 3,
+    fatigue: 0,
+    pain: [],
+    sets: [{ name: ['Squats', 'Squats'] }],
+  }
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      ...data,
+      ready: true,
+      history: [entry, { ...entry, name: 'Soir', time: '18:00', elapsed: 600 }],
+    }),
+  )
+  vi.resetModules()
+  document.body.innerHTML = '<div id="root"></div>'
+  await act(async () => {
+    await import('./main')
+  })
+  tap('Séances')
+  click('.complete')
+  tap('Supprimer de l’historique')
+  expect(document.querySelector('dialog')?.textContent).toContain('Matin')
+  back()
+  expect(read().history).toHaveLength(2)
+  tap('Supprimer de l’historique')
+  tap('Supprimer')
+  expect(read().history.map((e) => e.name)).toEqual(['Soir'])
+  expect(document.querySelector('dl')?.textContent).toContain('Soir')
+  back()
+  tap('Mon profil')
+  expect(
+    [...document.querySelectorAll('.totals b')].map((e) => e.textContent),
+  ).toEqual(['10:00', '1'])
+  back()
+  tap('Liste')
+  click('.entry:not(.upcoming-workout)')
+  tap('Supprimer de l’historique')
+  tap('Supprimer')
+  expect(read().history).toHaveLength(0)
+  expect(document.querySelector('.entry:not(.upcoming-workout)')).toBeNull()
+  tap('Aujourd’hui')
+  expect(document.querySelector('.streak')?.textContent).toContain('0 jours')
 })

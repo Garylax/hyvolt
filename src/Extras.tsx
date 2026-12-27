@@ -27,8 +27,9 @@ import {
   Duration,
   Wheel,
   clock,
-  goals,
+  loadChange,
 } from './ui'
+import { workoutFor } from './programs'
 import { ExerciseList } from './Library'
 import { enableSound } from './native'
 
@@ -69,11 +70,12 @@ export function Prepare({
   const title = o.free
     ? t('Séance libre', 'Free workout')
     : t('Préparer ma séance', 'Prepare my workout')
+  const workout = workoutFor(p, o.date)
   const programName =
     o.name?.trim() ||
     (o.free
       ? title + ' · ' + (zones[o.zone]?.[l] ?? t('Corps entier', 'Full body'))
-      : goals[p.goal][l])
+      : workout.session.name)
   function edit(v: Partial<Options>) {
     set({ ...o, ...v })
     replace({})
@@ -166,7 +168,21 @@ export function Prepare({
   )
   const summary = (
     <section className="stack">
-      <h2>Cycle ×{cycles}</h2>
+      <small>
+        {workout.track.name} · {workout.phase.name[l]} · {workout.index + 1}/
+        {workout.length}
+      </small>
+      <p>{workout.session.cue[l]}</p>
+      {!!p.progress && (
+        <p>
+          {t('Selon tes bilans', 'Based on your reviews')} ·{' '}
+          {loadChange(t, p.progress)}
+        </p>
+      )}
+      <h2>
+        Cycle ×{cycles} ·{' '}
+        {clock(steps.reduce((total, step) => total + step.seconds, 0))}
+      </h2>
       <div>
         {first.map((s) => (
           <div className="line" key={s.slot}>
@@ -175,10 +191,20 @@ export function Prepare({
           </div>
         ))}
       </div>
-      {steps.some((s) => s.kind === 'rest') && (
+      {first.length > 1 && (
         <p>
           {t('Repos entre exercices', 'Rest between exercises')} ·{' '}
           {steps.find((s) => s.kind === 'rest')?.seconds} s
+        </p>
+      )}
+      {cycles > 1 && (
+        <p>
+          {t('Repos entre cycles', 'Rest between rounds')} ·{' '}
+          {
+            steps.find((s) => s.kind === 'rest' && s.slot === first.length - 1)
+              ?.seconds
+          }{' '}
+          s
         </p>
       )}
     </section>

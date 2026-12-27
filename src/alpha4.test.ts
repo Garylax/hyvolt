@@ -81,13 +81,15 @@ it('cumule le temps depuis lundi, le premier du mois et le premier janvier, mêm
     entry('2026-12-28', 90, { name: 'B' }),
     entry('2026-12-27', 10, { sets: [] }),
   ]
-  const { totals, best } = statistics(history, '2027-01-03')
-  expect(totals).toEqual([275, 160, 160])
+  const totals = (date: string) =>
+    [0, 1, 2, 3].map((i) => statistics(history, date, i).elapsed)
+  const { best } = statistics(history, '2027-01-03')
+  expect(totals('2027-01-03')).toEqual([275, 160, 160, 285])
   expect([...best]).toEqual([
     ['A', 60],
     ['B', 90],
   ])
-  expect(statistics(history, '2027-02-01').totals).toEqual([0, 0, 165])
+  expect(totals('2027-02-01')).toEqual([0, 0, 165, 290])
 })
 
 it('limite les changements de séance et de rappel à la date choisie', () => {

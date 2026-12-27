@@ -1,9 +1,11 @@
 import { generate, intensity } from './engine'
+import { workoutFor } from './programs'
 import type { Entry } from './storage'
 import { useBack } from './navigation'
 import { useState, Fragment } from 'react'
 import {
   CalendarClock,
+  Info,
   ChevronLeft,
   ChevronRight,
   Flame,
@@ -17,6 +19,7 @@ import {
   type Context,
   Duration,
   goals,
+  loadChange,
   clock,
   Modal,
   Multi,
@@ -263,6 +266,7 @@ export function WorkoutPreview({
 }: PreviewProps & { day: Day; date: string }) {
   if (!day.minutes)
     return <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
+  const { session, track, phase, index, length } = workoutFor(p, date)
   const steps =
     date >= dateKey()
       ? generate(p, {
@@ -287,8 +291,10 @@ export function WorkoutPreview({
       )}
       {!!work.length && (
         <div>
+          <h3>{session.name}</h3>
           <small>
-            {goals[p.goal][l]} · {cycles} {cycles === 1 ? 'cycle' : 'cycles'}
+            {track.name} · {phase.name[l]} {index + 1}/{length} · {cycles}{' '}
+            {cycles === 1 ? 'cycle' : 'cycles'}
           </small>
           {work.map((s) => (
             <div className="line" key={s.slot}>
@@ -339,6 +345,8 @@ export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
             {t('Prochaine séance', 'Next workout')}
           </h2>
           <small>
+            {next === dateKey(offset(today, 1)) &&
+              t('Demain · ', 'Tomorrow · ')}
             {offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
               weekday: 'long',
               day: 'numeric',
@@ -490,6 +498,8 @@ export function WeekView(
   const { p, l, t, completed, past } = ctx,
     s = p.schedule
   const today = dateKey()
+  const { track, length } = workoutFor(p, today)
+  const [about, explain] = useState(false)
   const [week, move] = useState(0)
   const [selected, show] = useState('')
   const monday = offset(today, 7 * week - weekday(offset(today)))
@@ -510,6 +520,48 @@ export function WeekView(
   }
   return (
     <>
+      <div className="track">
+        <div className="row between">
+          <div>
+            <h2>{track.name}</h2>
+            <small>
+              {goals[p.goal][l]} · {length} {t('séances', 'workouts')}
+            </small>
+          </div>
+          <button
+            className="icon"
+            aria-label={t('Détails du programme', 'Program details')}
+            onClick={() => explain(true)}
+          >
+            <Info />
+          </button>
+        </div>
+        {about && (
+          <Modal title={track.name} close={() => explain(false)}>
+            <p>
+              {t(
+                'Ces trois séances reviennent en quatre phases. Tu prends tes repères, puis les séries s’allongent. Ensuite les repos raccourcissent. La dernière phase est plus légère avant de recommencer.',
+                'These three workouts repeat over four phases. Find your pace, then build up to longer sets. Next, rests get shorter. The final phase is lighter before you start again.',
+              )}
+            </p>
+            {track.sessions.map((session) => (
+              <div key={session.name}>
+                <strong>{session.name}</strong>
+                <p>{session.cue[l]}</p>
+              </div>
+            ))}
+            <button onClick={() => explain(false)}>
+              {t('Fermer', 'Close')}
+            </button>
+          </Modal>
+        )}
+        {!!p.progress && (
+          <p>
+            {t('Selon tes bilans', 'Based on your reviews')} ·{' '}
+            {loadChange(t, p.progress)}
+          </p>
+        )}
+      </div>
       <div className="pager">
         <button
           aria-label={t('Semaine précédente', 'Previous week')}
@@ -554,7 +606,12 @@ export function WeekView(
               onClick={() => show(key === selected ? '' : key)}
               className={'line ' + (key === today ? 'current' : '')}
             >
-              <strong>{label}</strong>
+              <strong>
+                {label}
+                {key >= today && !!d.minutes && !completed.has(key) && (
+                  <em>{workoutFor(p, key).session.name}</em>
+                )}
+              </strong>
               <span>{info}</span>
             </button>
           )
@@ -597,7 +654,7 @@ export function Calendar({
   open,
 }: {
   past: Record<string, Day>
-  schedule?: Schedule
+  schedule: Schedule
   l: number
   open: (day: string) => void
 } & Dates) {
@@ -625,7 +682,6 @@ export function Calendar({
           })}
         </strong>
         <button
-          disabled={!schedule && !month}
           aria-label={t('Mois suivant', 'Next month')}
           onClick={() => move(month + 1)}
         >
@@ -640,11 +696,7 @@ export function Calendar({
           const key = dateKey(offset(dateKey(first), i))
           const ok = dates.has(key),
             miss = !ok && !!past[key]?.minutes,
-            due =
-              schedule &&
-              !ok &&
-              key >= today &&
-              !!planned(schedule, key).minutes
+            due = !ok && key >= today && !!planned(schedule, key).minutes
           return (
             <button
               key={key}
@@ -687,12 +739,8 @@ export function Calendar({
         <Check />
         {complete} <X />
         {missed}
-        {schedule && (
-          <>
-            <CalendarClock />
-            {future}
-          </>
-        )}
+        <CalendarClock />
+        {future}
       </p>
     </>
   )

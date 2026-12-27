@@ -147,7 +147,7 @@ export function Account({
           {t('Recalibrer mon niveau', 'Recalibrate')}
         </button>
       </section>
-      <Statistics history={history} t={t} />
+      <Statistics history={history} t={t} l={l} />
     </>
   )
 }

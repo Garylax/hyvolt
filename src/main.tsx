@@ -27,7 +27,8 @@ import {
 } from './storage'
 import { intensity, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
-import { Back, goals, clock, two } from './ui'
+import { Back, clock, two } from './ui'
+import { workoutFor } from './programs'
 import { dateKey, nextMonth, offset, planned } from './schedule'
 import { WeekView, Streak, RestDay } from './Planning'
 import { useAndroidUpdate } from './Update'
@@ -44,8 +45,6 @@ function App() {
     [page, open] = useState(''),
     [draft, edit] = useState(p)
   const tab = trail.at(-1)!
-  const sessions = !page && tab === 3
-  const [calendar, setCalendar] = useState(false)
   const [options, prepare] = useState<Options>()
   const [today, date] = useState(dateKey()),
     [error, fail] = useState(false)
@@ -76,7 +75,6 @@ function App() {
     prepare(undefined)
     report(false)
     setParent('')
-    setCalendar(false)
     select(0)
   }
   function go(s = '') {
@@ -171,8 +169,8 @@ function App() {
   const tabs = [
     t('Aujourd’hui', 'Today'),
     t('Programme', 'Plan'),
-    t('Exercices', 'Exercises'),
     t('Séances', 'Workouts'),
+    t('Exercices', 'Exercises'),
   ]
 
   const setup = !ready || !!editor
@@ -191,6 +189,7 @@ function App() {
   function launch(free: boolean) {
     prepare({
       day,
+      date: today,
       free,
       place: free ? 0 : d.place,
       minutes: free ? 15 : d.minutes,
@@ -235,9 +234,8 @@ function App() {
       },
       run: undefined,
     })
-    go('history')
+    select(2)
   }
-  const historyTitle = t('Mon historique', 'My history')
   const settings = t('Réglages', 'Settings')
   const profileTitle = t('Mon profil', 'My profile')
   const brand = (
@@ -400,16 +398,14 @@ function App() {
                     go('settings')
                   }}
                 />
-              ) : sessions || page === 'history' || page === 'calendar' ? (
+              ) : tab === 2 ? (
                 <History
                   {...ctx}
-                  sessions={sessions}
                   dates={dates}
                   past={data.past}
                   history={history}
-                  calendar={sessions ? calendar : page === 'calendar'}
-                  view={
-                    sessions ? (view) => setCalendar(view === 'calendar') : go
+                  remove={(entry) =>
+                    change({ history: history.filter((e) => e !== entry) })
                   }
                   day={detail}
                   detail={(day) => {
@@ -417,7 +413,7 @@ function App() {
                     window.scrollTo(0, 0)
                   }}
                 />
-              ) : tab === 2 ? (
+              ) : tab === 3 ? (
                 <Library {...ctx} />
               ) : tab === 1 ? (
                 <>
@@ -429,15 +425,8 @@ function App() {
                     history={history}
                     savePast={(past) => change({ past })}
                   />
-                  <button className="primary" onClick={() => select(0)}>
-                    {tabs[0]}
-                    <ArrowRight />
-                  </button>
                   <button onClick={() => configure('week')}>
                     {t('Modifier mon rythme', 'Edit schedule')}
-                  </button>
-                  <button className="ghost" onClick={() => go('history')}>
-                    {historyTitle}
                   </button>
                 </>
               ) : (
@@ -451,7 +440,7 @@ function App() {
                   </small>
                   <div className="row between">
                     <h1>{tabs[0]}</h1>
-                    <Streak dates={dates} t={t} open={() => go('calendar')} />
+                    <Streak dates={dates} t={t} open={() => select(2)} />
                   </div>
                   {today >= data.calibrationDue && (
                     <section className="stack">
@@ -504,7 +493,9 @@ function App() {
                       {!trained && !scheduled ? (
                         <RestDay {...ctx} today={today} />
                       ) : (
-                        <section className="hero">
+                        <section
+                          className={scheduled ? 'hero scheduled' : 'hero'}
+                        >
                           {trained ? (
                             <>
                               <CheckCircle2 />
@@ -517,7 +508,7 @@ function App() {
                               {p.places.length > 1 && (
                                 <small>{p.places[d.place].name}</small>
                               )}
-                              <h2>{goals[p.goal][l]}</h2>
+                              <h2>{workoutFor(p, today).session.name}</h2>
                               <b>{d.minutes} min</b>
                             </>
                           )}
@@ -542,9 +533,6 @@ function App() {
                       </button>
                     </>
                   )}
-                  <button className="ghost" onClick={() => go('history')}>
-                    {historyTitle}
-                  </button>
                 </>
               )}
             </div>
@@ -552,7 +540,7 @@ function App() {
           {!setup && !page && !detail && (
             <nav>
               {tabs.map((name, i) => {
-                const Icon = [Zap, CalendarDays, Dumbbell, CalendarClock][i]
+                const Icon = [Zap, CalendarDays, CalendarClock, Dumbbell][i]
                 return (
                   <button
                     key={i}

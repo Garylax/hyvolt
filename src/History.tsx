@@ -1,10 +1,11 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Calendar, WorkoutPreview } from './Planning'
 import { ratings } from './Player'
 import { zones } from './catalog'
 import { dateKey, offset, upcoming, planned } from './schedule'
-import { Segments, clock, goals, type Context } from './ui'
+import { Segments, clock, Modal, loadChange, type Context } from './ui'
+import { workoutFor } from './programs'
 import type { Entry, Data } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
@@ -17,27 +18,23 @@ export function History({
   history,
   past,
   dates,
-  calendar,
   day,
-  view,
   detail,
-  sessions,
+  remove,
 }: Pick<Context, 't' | 'l' | 'p'> &
   Pick<Data, 'past' | 'history'> & {
-    sessions: boolean
     dates: Set<string>
-    calendar: boolean
+    remove: (entry: Entry) => void
     day: string
-    view: (s: string) => void
     detail: (s: string) => void
   }) {
   const today = dateKey()
+  const [deleting, ask] = useState<Entry>()
+  const [calendar, view] = useState(true)
   const [limit, show] = useState(3)
   const start = dates.has(today) ? dateKey(offset(today, 1)) : today
-  const future =
-    sessions && !calendar ? upcoming(p.schedule, start, limit + 1) : []
-  const selected =
-    sessions && day >= start ? planned(p.schedule, day) : undefined
+  const future = !calendar ? upcoming(p.schedule, start, limit + 1) : []
+  const selected = day >= start ? planned(p.schedule, day) : undefined
   const list = t('Mon historique', 'My history'),
     grid = t('Calendrier', 'Calendar')
   const feeling = (e: Entry) =>
@@ -46,15 +43,15 @@ export function History({
   return (
     <>
       <div hidden={!!day} className="stack">
-        <h1>{sessions ? t('Séances', 'Workouts') : list}</h1>
+        <h1>{t('Séances', 'Workouts')}</h1>
         <Segments
           items={[grid, t('Liste', 'List')]}
           value={calendar ? 0 : 1}
-          set={(i) => view(i ? 'history' : 'calendar')}
+          set={(i) => view(i === 0)}
         />
         {calendar ? (
           <Calendar
-            schedule={sessions ? p.schedule : undefined}
+            schedule={p.schedule}
             dates={dates}
             t={t}
             past={past}
@@ -63,49 +60,44 @@ export function History({
           />
         ) : (
           <>
-            {sessions && (
-              <>
-                <h2>{t('À venir', 'Upcoming')}</h2>
-                {future.slice(0, limit).map((date) => {
-                  const day = planned(p.schedule, date)
-                  return (
-                    <button
-                      key={date}
-                      className="entry upcoming-workout"
-                      onClick={() => detail(date)}
-                    >
-                      <small>
-                        {offset(date).toLocaleDateString(
-                          l ? 'en-GB' : 'fr-FR',
-                          {
-                            weekday: 'long',
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          },
-                        )}
-                      </small>
-                      <strong>
-                        {goals[p.goal][l]} · {day.minutes} min
-                      </strong>
-                      {p.places.length > 1 && (
-                        <span>{p.places[day.place].name}</span>
-                      )}
-                      <ChevronRight />
-                    </button>
-                  )
-                })}
-                {!future.length && (
-                  <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
-                )}
-                {future.length > limit && (
-                  <button onClick={() => show(limit + 5)}>
-                    {t('Voir plus de séances', 'Show more workouts')}
-                  </button>
-                )}
-                <h2>{list}</h2>
-              </>
+            <h2>{t('À venir', 'Upcoming')}</h2>
+            {future.slice(0, limit).map((date) => {
+              const day = planned(p.schedule, date)
+              return (
+                <button
+                  key={date}
+                  className="entry upcoming-workout"
+                  onClick={() => detail(date)}
+                >
+                  <small>
+                    {date === dateKey(offset(today, 1)) &&
+                      t('Demain · ', 'Tomorrow · ')}
+                    {offset(date).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </small>
+                  <strong>
+                    {workoutFor(p, date).session.name} · {day.minutes} min
+                  </strong>
+                  {p.places.length > 1 && (
+                    <span>{p.places[day.place].name}</span>
+                  )}
+                  <ChevronRight />
+                </button>
+              )
+            })}
+            {!future.length && (
+              <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
             )}
+            {future.length > limit && (
+              <button onClick={() => show(limit + 5)}>
+                {t('Voir plus de séances', 'Show more workouts')}
+              </button>
+            )}
+            <h2>{list}</h2>
             {history.length ? (
               history.map((e, i) => (
                 <button
@@ -178,6 +170,12 @@ export function History({
                       t('Aucune', 'None')}
                   </dd>
                 </dl>
+                {!!e.adjust && (
+                  <p>
+                    {t('Adaptation appliquée', 'Adjustment applied')} ·{' '}
+                    {loadChange(t, e.adjust)}
+                  </p>
+                )}
                 <strong>
                   {t('Séries validées', 'Completed sets')} · {e.sets.length}
                 </strong>
@@ -186,9 +184,42 @@ export function History({
                     {name} · ×{n}
                   </p>
                 ))}
+                <button className="remove" onClick={() => ask(e)}>
+                  <Trash2 size={18} />
+                  {t('Supprimer de l’historique', 'Delete from history')}
+                </button>
               </section>
             )
           })}
+          {deleting && (
+            <Modal
+              title={t('Supprimer cette séance ?', 'Delete this workout?')}
+              close={() => ask(undefined)}
+            >
+              <strong>
+                {deleting.name} · {short(deleting.date)} · {deleting.time}
+              </strong>
+              <p>
+                {t(
+                  'Cette suppression est définitive. Ton planning reste inchangé.',
+                  'This cannot be undone. Your schedule will stay the same.',
+                )}
+              </p>
+              <button onClick={() => ask(undefined)}>
+                {t('Annuler', 'Cancel')}
+              </button>
+              <button
+                className="danger"
+                onClick={() => {
+                  remove(deleting)
+                  ask(undefined)
+                  if (entries.length === 1) detail('')
+                }}
+              >
+                {t('Supprimer', 'Delete')}
+              </button>
+            </Modal>
+          )}
         </>
       )}
     </>

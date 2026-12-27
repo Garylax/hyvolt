@@ -72,3 +72,27 @@ export function upcoming(s: Schedule, from: string, count: number) {
   }
   return dates
 }
+
+// Number of scheduled sessions from the start date up to (excluding) key.
+// Count full weeks at once so a distant preview costs at most six weekday checks.
+export function scheduledIndex(s: Schedule, key: string) {
+  if (key < s.anchor)
+    return Object.entries(s.overrides ?? {}).filter(
+      ([date, day]) => date < key && day.minutes,
+    ).length
+  const days = (Date.parse(key) - Date.parse(s.anchor)) / 86400000
+  const base = { ...s, overrides: undefined }
+  let count = 0
+  if (s.mode === 'regular') count = Math.ceil(days / s.interval)
+  else {
+    count = Math.floor(days / 7) * s.days.filter((d) => d.minutes).length
+    const first = weekday(offset(s.anchor))
+    for (let i = 0; i < days % 7; i++)
+      if (s.days[(first + i) % 7].minutes) count++
+  }
+  for (const [date, day] of Object.entries(s.overrides ?? {})) {
+    if (date >= key || date < s.anchor) continue
+    count += Number(!!day.minutes) - Number(!!planned(base, date).minutes)
+  }
+  return count
+}

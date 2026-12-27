@@ -241,6 +241,10 @@ export function read(): Data {
             }
           : value
     if (!d || !validate(d)) return fresh()
+    if (!d.ready)
+      d.profile.personal = d.profile.personal.map(
+        (v, i) => v || initial.personal[i],
+      )
     for (const [zone, end] of Object.entries(d.profile.injuries))
       if (end <= dateKey()) delete d.profile.injuries[+zone]
     const run = d.run
