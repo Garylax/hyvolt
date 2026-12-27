@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { catalog, gear, zones, type Exercise } from './catalog'
+import { ExerciseVideo, videoFor } from './videos'
 import {
   type Context,
   Back,
@@ -209,9 +210,13 @@ export function Library({ p, patch, l, t }: Context) {
           ) : (
             <>
               <h1>{page.name[l]}</h1>
-              <div className="placeholder media">
-                <Dumbbell size={64} />
-              </div>
+              {videoFor(page) ? (
+                <ExerciseVideo ex={page} />
+              ) : (
+                <div className="placeholder media">
+                  <Dumbbell size={64} />
+                </div>
+              )}
               <section className="stack">
                 <strong>{zones[page.zone][l]}</strong>
                 <p>

@@ -21,6 +21,7 @@ import {
   loadChange,
 } from './ui'
 import { awake, signal, enableSound } from './native'
+import { ExerciseVideo } from './videos'
 export type Result = {
   difficulty: number
   fatigue: number
@@ -206,6 +207,9 @@ export function Player(props: Props) {
           <Pause />
         </button>
       </div>
+      {s.kind === 'work' && !r.countdown && (
+        <ExerciseVideo ex={ex} className="player-video" />
+      )}
       {r.countdown ? (
         <div className="focus">
           <small>{t('Départ dans', 'Starting in')}</small>
