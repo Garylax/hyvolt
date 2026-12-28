@@ -1,3 +1,5 @@
+import type { Entry } from './storage'
+import { exerciseKey } from './circuit'
 import { useBack } from './navigation'
 import { RestDays } from './Injuries'
 import { useEffect, useState } from 'react'
@@ -27,9 +29,11 @@ export type Result = {
   fatigue: number
   restDays?: number
   pain: number[]
+  record?: { key: string; reps: number; seconds: number }
   adjust: number
 }
 type Props = Context & {
+  history: Entry[]
   run: Run
   blocked: boolean
   update: (fn: (r: Run) => Run) => void
@@ -162,7 +166,7 @@ export function Player(props: Props) {
         )}
       </div>
     )
-  const manual = s.kind === 'work' && !ex?.timed
+  const manual = s.reps > 0
   const nextCycle =
     s.kind === 'rest' && upcoming?.cycle != null && upcoming.cycle > cycle
   const entering =
@@ -232,7 +236,15 @@ export function Player(props: Props) {
                 Cycle {cycle + (nextCycle ? 2 : 1)}
               </strong>
             )}
-            {s.kind === 'work' && <small>{t('Exercice', 'Exercise')}</small>}
+            {s.kind === 'work' && (
+              <small>
+                {s.interval === 'test'
+                  ? t('Compte tes répétitions', 'Count your reps')
+                  : s.interval === 'emom'
+                    ? 'EMOM'
+                    : t('Exercice', 'Exercise')}
+              </small>
+            )}
             <h1>{phase(s)}</h1>
             <b>
               {manual
@@ -303,7 +315,8 @@ export function Player(props: Props) {
     </div>
   )
 }
-function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
+function Feedback({ run: r, update, save, t, l, p, blocked, history }: Props) {
+  const [score, enter] = useState('')
   const [difficulty, diff] = useState(3),
     [injury, report] = useState(false),
     [fatigue, fat] = useState(0),
@@ -359,12 +372,24 @@ function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
     if (s.cycle !== undefined)
       counts.set(s.cycle, (counts.get(s.cycle) ?? 0) + 1)
   const rounds = [...counts.values()].filter((n) => n === size).length
+  const test = sets.find((s) => s.interval === 'test')
+  const key = test?.ex ? exerciseKey(test.ex) : undefined
+  const best = history.reduce(
+    (n, e) =>
+      e.record && e.record.key === key && e.record.seconds === test?.seconds
+        ? Math.max(n, e.record.reps)
+        : n,
+    0,
+  )
   const finish = (v: number) =>
     save({
       difficulty,
       fatigue,
       pain,
       adjust: v,
+      ...(test && key && +score > 0
+        ? { record: { key, reps: +score, seconds: test.seconds } }
+        : {}),
       ...(pain.length ? { restDays: days } : {}),
     })
   return (
@@ -428,6 +453,29 @@ function Feedback({ run: r, update, save, t, l, p, blocked }: Props) {
           </button>
         ))}
       </div>
+      {test && (
+        <section className="stack">
+          <label>
+            {test.ex!.name[l]} · {test.seconds} s · {t('Répétitions', 'Reps')}
+            <input
+              type="text"
+              inputMode="numeric"
+              value={score}
+              onChange={(e) => {
+                if (/^\d{0,3}$/.test(e.target.value)) enter(e.target.value)
+              }}
+            />
+          </label>
+          {!!best && (
+            <p>
+              {t('Record précédent', 'Previous best')} · {best}
+            </p>
+          )}
+          {+score > best && (
+            <strong>{t('Nouveau record', 'New personal best')}</strong>
+          )}
+        </section>
+      )}
       <section className="adaptation" aria-live="polite">
         <strong>
           {t('Prochaine séance', 'Next workout')} · {difficulty}/5

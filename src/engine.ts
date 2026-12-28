@@ -1,6 +1,6 @@
 import { catalog, type Exercise } from './catalog'
-import { movements, workoutFor } from './programs'
-import { dateKey, type Schedule } from './schedule'
+import { defaultPlanet, movements, workoutFor } from './programs'
+import { dateKey, weekday, offset, type Slot, type Schedule } from './schedule'
 export const initial = {
   goal: 0,
   frequency: 2,
@@ -28,10 +28,9 @@ export const initial = {
   progress: 0,
   custom: [] as Exercise[],
 }
-export type Profile = typeof initial
-export type Options = {
-  minutes: number
-  place: number
+export type Profile = typeof initial & { planet?: string }
+export type Options = Slot & {
+  rotation?: number
   zone: number
   intensity: number
   date?: string
@@ -40,7 +39,28 @@ export type Options = {
   free: boolean
   name?: string
 }
+export function optionsFor(
+  p: Profile,
+  date: string,
+  slot: Slot,
+  free = false,
+): Options {
+  const { program } = slot
+  return {
+    ...slot,
+    date,
+    day: weekday(offset(date)),
+    free,
+    avoid: [],
+    zone: program?.zone ?? -1,
+    intensity: program?.intensity ?? intensity(p),
+    name: program?.name,
+    planet: slot.planet ?? (!free && !program ? defaultPlanet(p) : undefined),
+  }
+}
+
 export type Step = {
+  interval?: 'emom' | 'test'
   cycle?: number
   slot?: number
   ex?: Exercise
@@ -78,8 +98,9 @@ export function pool(p: Profile, o: Options) {
       !resting(p, e.zone, date) &&
       !o.avoid.includes(e.zone) &&
       (e.zone === 1 && e.gear.includes(2) && e.advanced
-        ? (p.maxima[1] ?? 0) > 0
+        ? (p.maxima[1] ?? 0) >= (e.gear.includes(9) ? 8 : 1)
         : !e.advanced || o.intensity === 2) &&
+      (!e.gear.includes(9) || o.intensity === 2) &&
       !(e === catalog[0] && (p.maxima[0] ?? (o.intensity ? 2 : 0)) < 2),
   )
 }
@@ -133,6 +154,59 @@ function freeMovements(p: Profile, o: Options, allowed: Exercise[]) {
   })
 }
 
+function programTarget(
+  p: Profile,
+  o: Options,
+  ex: Exercise,
+  workout: ReturnType<typeof workoutFor>,
+): Step {
+  const { track, session, phase } = workout
+  const load = session.load * phase.load
+  const seconds = (base: number) => Math.round(base * load) + p.progress * 3
+  const timed = (duration: number): Step => ({
+    kind: 'work',
+    ex,
+    seconds: duration,
+    reps: 0,
+  })
+  switch (track.id) {
+    case 'sun':
+      return { ...timed(phase.testSeconds), interval: 'test' }
+    case 'venus': {
+      const effort = seconds(25) + o.intensity * 3 + phase.density * 5
+      return { ...timed(Math.max(15, Math.min(50, effort))), interval: 'emom' }
+    }
+    case 'mercury':
+      return timed(Math.max(8, Math.min(30, seconds(18) + o.intensity * 2)))
+    case 'neptune':
+      return timed(seconds(180) + phase.density * 30)
+    case 'mars':
+      if (ex.zone === 4)
+        return timed(
+          seconds(ex.name[0] === 'Course à pied' ? 300 : 90) +
+            phase.density * 30,
+        )
+      break
+    case 'jupiter': {
+      const limit =
+        Math.round(4 * session.load) + phase.strengthReps + p.progress
+      const step = target(p, o, ex, load)
+      if (!step.reps) return step
+      const reps = Math.max(1, Math.min(step.reps, 6, limit))
+      return { ...step, reps, seconds: reps * 3 }
+    }
+  }
+  return target(p, o, ex, load)
+}
+
+export function compatibleVariant(planet: string | undefined, ex: Exercise) {
+  if (planet === 'sun') return !ex.timed
+  if (planet === 'venus') return !ex.gear.length
+  if (ex.zone === 4 && ['mercury', 'neptune', 'mars'].includes(planet ?? ''))
+    return ex.timed
+  return true
+}
+
 export function generate(
   p: Profile,
   o: Options,
@@ -140,7 +214,9 @@ export function generate(
 ): Step[] {
   const allowed = pool(p, o)
   const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
-  const workout = !o.free && o.zone < 0 ? workoutFor(p, o.date) : undefined
+  const workout =
+    (!o.free || o.planet) && o.zone < 0 ? workoutFor(p, o.date, o) : undefined
+  const planet = workout?.track.id
   const exercises = workout
     ? movements(workout.session, allowed)
     : freeMovements(p, o, allowed)
@@ -157,41 +233,57 @@ export function generate(
   const adjustment =
     (workout?.phase.recovery ?? 0) - o.intensity * 4 - p.progress * 2
   const rest = workout
-    ? Math.max(8, workout.session.rest + adjustment)
+    ? workout.session.rest && Math.max(8, workout.session.rest + adjustment)
     : Math.max(
         10,
         30 - o.intensity * 6 + (p.goal === 1 ? 10 : 0) - 2 * p.progress,
       )
   const between = workout
-    ? Math.max(20, workout.session.between + adjustment)
+    ? workout.session.between &&
+      Math.max(20, workout.session.between + adjustment)
     : rest
-  const load = workout ? workout.session.load * workout.phase.load : 1
   const circuit: Step[] = []
   let cost = 0
   for (const [slot, original] of exercises.entries()) {
     const replacement = swaps[slot]
     const ex =
-      replacement?.zone === original.zone && allowed.includes(replacement)
+      replacement?.zone === original.zone &&
+      allowed.includes(replacement) &&
+      compatibleVariant(planet, replacement)
         ? replacement
         : original
-    const step = target(p, o, ex, load)
+    const step = workout ? programTarget(p, o, ex, workout) : target(p, o, ex)
     if (cost + step.seconds > left) {
       if (slot) break
-      step.seconds = ex.timed ? left : Math.floor(left / 3) * 3
-      if (!ex.timed) step.reps = step.seconds / 3
+      if (step.reps) {
+        step.reps = Math.floor(left / 3)
+        step.seconds = step.reps * 3
+      } else step.seconds = left
     }
     circuit.push({ ...step, slot })
-    cost += step.seconds + rest
+    cost += planet === 'venus' ? 60 : step.seconds + rest
   }
-  // cost includes one trailing rest. Replace it with the longer round break.
-  const cycles = Math.floor((left + between) / (cost - rest + between))
+  // Trailing rest is omitted after the last round. EMOM uses the remaining
+  // part of each minute as rest, including at round boundaries.
+  const cycles =
+    planet === 'sun'
+      ? 1
+      : planet === 'venus'
+        ? Math.floor((left + 60 - circuit.at(-1)!.seconds) / cost)
+        : Math.floor((left + between) / (cost - rest + between))
   for (let cycle = 0; cycle < cycles; cycle++) {
     for (const step of circuit) {
       steps.push({ ...step, cycle })
-      if (cycle < cycles - 1 || step !== circuit.at(-1))
+      const pause =
+        step.interval === 'emom'
+          ? 60 - step.seconds
+          : step === circuit.at(-1)
+            ? between
+            : rest
+      if (pause && (cycle < cycles - 1 || step !== circuit.at(-1)))
         steps.push({
           kind: 'rest',
-          seconds: step === circuit.at(-1) ? between : rest,
+          seconds: pause,
           reps: 0,
           cycle,
           slot: step.slot,
@@ -218,6 +310,17 @@ export type Run = {
 }
 export const done = (r: Run) => r.index >= r.steps.length
 export function next(r: Run): Run {
+  const step = r.steps[r.index]
+  // Finishing an EMOM set early gives the remaining seconds back as rest.
+  if (step?.interval === 'emom' && r.steps[r.index + 1]?.kind === 'rest') {
+    const steps = r.steps.slice()
+    const pause = steps[r.index + 1]
+    steps[r.index + 1] = {
+      ...pause,
+      seconds: pause.seconds + step.seconds - r.inStep,
+    }
+    return { ...r, steps, index: r.index + 1, inStep: 0 }
+  }
   return { ...r, index: r.index + 1, inStep: 0 }
 }
 export function tick(run: Run, delta: number) {
@@ -232,7 +335,7 @@ export function tick(run: Run, delta: number) {
   r.inStep += delta
   while (!done(r)) {
     const s = r.steps[r.index]
-    if ((s.ex && !s.ex.timed) || r.inStep < s.seconds) break
+    if (s.reps || r.inStep < s.seconds) break
     r.inStep -= s.seconds
     r.index++
   }

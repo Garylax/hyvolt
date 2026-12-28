@@ -1,12 +1,12 @@
 import { ChevronRight, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Calendar, WorkoutPreview } from './Planning'
+import { Calendar, WorkoutPreview, WorkoutRow } from './Planning'
 import { ratings } from './Player'
 import { zones } from './catalog'
-import { dateKey, offset, upcoming, planned } from './schedule'
+import { dateKey, offset, upcoming, planned, slotId } from './schedule'
 import { Segments, clock, Modal, loadChange, type Context } from './ui'
-import { workoutFor } from './programs'
-import type { Entry, Data } from './storage'
+import { slotName } from './programs'
+import { pending, type Entry, type Data } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
   return [d, m, y.slice(2)].join('/')
@@ -32,9 +32,16 @@ export function History({
   const [deleting, ask] = useState<Entry>()
   const [calendar, view] = useState(true)
   const [limit, show] = useState(3)
-  const start = dates.has(today) ? dateKey(offset(today, 1)) : today
-  const future = !calendar ? upcoming(p.schedule, start, limit + 1) : []
-  const selected = day >= start ? planned(p.schedule, day) : undefined
+  const future = calendar
+    ? []
+    : upcoming(p.schedule, today, limit + 2).flatMap((date) =>
+        pending(planned(p.schedule, date), date, history).map((slot) => ({
+          date,
+          slot,
+        })),
+      )
+  const selected = day >= today ? planned(p.schedule, day) : past[day]
+  const todo = selected ? pending(selected, day, history) : []
   const list = t('Mon historique', 'My history'),
     grid = t('Calendrier', 'Calendar')
   const feeling = (e: Entry) =>
@@ -52,6 +59,7 @@ export function History({
         {calendar ? (
           <Calendar
             schedule={p.schedule}
+            history={history}
             dates={dates}
             t={t}
             past={past}
@@ -61,11 +69,10 @@ export function History({
         ) : (
           <>
             <h2>{t('À venir', 'Upcoming')}</h2>
-            {future.slice(0, limit).map((date) => {
-              const day = planned(p.schedule, date)
+            {future.slice(0, limit).map(({ date, slot: day }) => {
               return (
                 <button
-                  key={date}
+                  key={date + slotId(day)}
                   className="entry upcoming-workout"
                   onClick={() => detail(date)}
                 >
@@ -80,7 +87,7 @@ export function History({
                     })}
                   </small>
                   <strong>
-                    {workoutFor(p, date).session.name} · {day.minutes} min
+                    {slotName(p, date, day, l)} · {day.minutes} min
                   </strong>
                   {p.places.length > 1 && (
                     <span>{p.places[day.place].name}</span>
@@ -127,25 +134,36 @@ export function History({
       {day && (
         <>
           <h1>{short(day)}</h1>
-          {selected?.minutes ? (
+          {!!todo.length && (
             <section className="stack day-workout">
-              <WorkoutPreview p={p} t={t} l={l} day={selected} date={day} />
+              {todo.map((slot) => (
+                <WorkoutRow
+                  key={slotId(slot)}
+                  name={slotName(p, day, slot, l)}
+                  duration={slot.minutes + ' min'}
+                >
+                  {day < today ? (
+                    <p>{t('Séance manquée', 'Missed workout')}</p>
+                  ) : (
+                    <WorkoutPreview p={p} t={t} l={l} day={slot} date={day} />
+                  )}
+                </WorkoutRow>
+              ))}
             </section>
-          ) : (
-            !entries.length && (
-              <p>
-                {past[day]?.minutes
-                  ? t('Séance manquée', 'Missed workout')
-                  : t('Aucune séance ce jour.', 'No workout this day.')}
-              </p>
-            )
+          )}
+          {!todo.length && !entries.length && (
+            <p>{t('Aucune séance ce jour.', 'No workout this day.')}</p>
           )}
           {entries.map((e, i) => {
             const counts = new Map<string, number>()
             for (const { name } of e.sets)
               counts.set(name[l], (counts.get(name[l]) ?? 0) + 1)
             return (
-              <section key={i} className="stack">
+              <WorkoutRow
+                key={e.name + e.time + i}
+                name={e.name}
+                duration={clock(e.elapsed)}
+              >
                 <h2>
                   {e.early
                     ? t('Séance écourtée', 'Shortened workout')
@@ -170,6 +188,12 @@ export function History({
                       t('Aucune', 'None')}
                   </dd>
                 </dl>
+                {e.record && (
+                  <p>
+                    {t('Test', 'Test')} · {e.record.reps} {t('rép.', 'reps')} /{' '}
+                    {e.record.seconds} s
+                  </p>
+                )}
                 {!!e.adjust && (
                   <p>
                     {t('Adaptation appliquée', 'Adjustment applied')} ·{' '}
@@ -188,7 +212,7 @@ export function History({
                   <Trash2 size={18} />
                   {t('Supprimer de l’historique', 'Delete from history')}
                 </button>
-              </section>
+              </WorkoutRow>
             )
           })}
           {deleting && (

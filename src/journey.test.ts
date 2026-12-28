@@ -119,10 +119,8 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().profile.maxima).toEqual([null, null, null, null])
   expect(
     [...document.querySelectorAll('nav button')].map((b) => b.textContent),
-  ).toEqual(['Aujourd’hui', 'Programme', 'Séances', 'Exercices'])
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
-    'Arc boréal',
-  )
+  ).toEqual(['Aujourd’hui', 'Programme', 'Séances', 'Bibliothèque'])
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Terre')
   expect(document.body.textContent).not.toContain('Mon historique')
   tap('Préparer ma séance')
   tap('+5 min')
@@ -197,13 +195,14 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
     time: '09:00',
-    name: 'Arc boréal',
+    name: 'Terre · Arc boréal',
     difficulty: 4,
   })
   click('.calendar .complete')
   expect(document.querySelector('.content > h1')?.textContent).toContain(
     '25/12/26',
   )
+  click('.workout-row > button')
   expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
   tap('Supprimer de l’historique')
   tap('Annuler')
@@ -295,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   back()
   expect(document.querySelector('dialog')).toBeNull()
   tap('Sauvegarder')
-  expect(state().profile.places[0].items.length).toBe(8)
+  expect(state().profile.places[0].items.length).toBe(10)
   expect(state().profile.places[1]).toEqual({ name: 'Salle', items: [] })
   tap('Mon rythme')
   tap('Personnalisé')
@@ -325,7 +324,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.content')?.textContent).not.toMatch(
     /Aujourd’hui|Mon historique/,
   )
-  expect(document.querySelector('.track')?.textContent).toContain('Orbite vive')
+  expect(document.querySelector('.track')?.textContent).toContain('Terre')
   expect(document.querySelector('summary')).toBeNull()
   tap('Détails du programme')
   expect(document.querySelector('dialog')?.textContent).toContain(
@@ -334,7 +333,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   back()
   tap('Semaine suivante')
   expect(document.body.textContent).toContain('20 min')
-  tap('Exercices')
+  tap('Bibliothèque')
   expect(document.querySelector('select')).toBeNull()
   tap('Filtres')
   expect(document.querySelectorAll('select')).toHaveLength(0)
@@ -353,6 +352,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().profile.custom[0].seconds).toBe(31)
   tap('Aujourd’hui')
   tap('Séance libre')
+  tap('Créer ma séance')
   tap('Suivant')
   tap('Suivant')
   tap('Ajouter un exercice')
@@ -371,7 +371,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Retour')
   tap('Retour')
   tap('Retour')
+  tap('Retour')
   tap('Séance libre')
+  tap('Lancer un programme existant')
   tap('Circuit 1 · 15 min')
   tap('Suivant')
   tap('Suivant')
@@ -405,6 +407,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.next-workout')?.textContent).toContain(
     'mardi 29 décembre',
   )
+  click('.next-workout .workout-row > button')
   expect(document.querySelector('.next-workout .line')).toBeTruthy()
   expect(document.querySelector('.next-workout')?.textContent).toContain(
     'Demain',
@@ -419,6 +422,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     document.querySelector('.entry:not(.upcoming-workout)')?.textContent,
   ).toContain('25/12/26')
   click('.upcoming-workout')
+  click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()
   back()
   tap('Aujourd’hui')
@@ -429,6 +433,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.missed')?.textContent).toBe('27')
   expect(document.querySelector('.complete')?.textContent).toBe('25')
   click('.complete')
+  click('.workout-row > button')
   expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
   back()
   back()

@@ -16,6 +16,8 @@ export const gear: Pair[] = [
   ['Presse', 'Leg press'],
   ['Vélo', 'Bike'],
   ['Élastique', 'Band'],
+  ['Barres parallèles', 'Parallel bars'],
+  ['Gilet lesté', 'Weighted vest'],
 ]
 export type Exercise = {
   id?: string
@@ -500,4 +502,67 @@ export const catalog: Exercise[] = rows.map(
     timed: zone >= 4 || mode.includes('t'),
     advanced: mode.includes('+'),
   }),
+)
+
+catalog.push(
+  {
+    name: ['Course à pied', 'Running'],
+    zone: 4,
+    timed: true,
+    gear: [],
+    advanced: false,
+    description: [
+      'Cours sur terrain plat à une allure régulière.',
+      'Run on level ground at an even pace.',
+    ],
+    tip: [
+      'Garde les épaules relâchées et les foulées régulières.',
+      'Relax your shoulders and keep your stride steady.',
+    ],
+  },
+  {
+    name: ['Équilibre sur une jambe', 'Single-leg balance'],
+    zone: 3,
+    timed: true,
+    gear: [],
+    advanced: false,
+    description: [
+      'Debout, décolle un pied et stabilise le bassin. Change à mi-temps.',
+      'Stand on one foot and steady your hips. Switch halfway.',
+    ],
+    tip: [
+      'Fixe un point devant toi et garde un appui à portée de main.',
+      'Look straight ahead and keep a support within reach.',
+    ],
+  },
+  {
+    name: ['Tractions lestées', 'Weighted pull-ups'],
+    zone: 1,
+    timed: false,
+    gear: [2, 9],
+    advanced: true,
+    description: [
+      'Avec un gilet lesté, monte le menton au-dessus de la barre puis redescends sans élan.',
+      'Wear a weighted vest. Pull your chin above the bar and lower without swinging.',
+    ],
+    tip: [
+      'Choisis une charge que tu contrôles sur toute la descente.',
+      'Choose a load you can control all the way down.',
+    ],
+  },
+  {
+    name: ['Dips lestés', 'Weighted dips'],
+    zone: 0,
+    timed: false,
+    gear: [8, 9],
+    advanced: true,
+    description: [
+      'En appui sur les barres avec un gilet lesté, fléchis les coudes puis repousse.',
+      'Wearing a weighted vest, bend your elbows between the bars and press back up.',
+    ],
+    tip: [
+      'Garde les épaules stables et une amplitude confortable.',
+      'Keep your shoulders steady and stay within a comfortable range.',
+    ],
+  },
 )

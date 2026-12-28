@@ -293,6 +293,7 @@ nav {
   backdrop-filter: blur(16px);
 }
 nav button {
+  flex: 1;
   flex-direction: column;
   gap: 6px;
   color: var(--text-muted);
@@ -1553,7 +1554,6 @@ dd {
 }
 
 .scheduled h2,
-.scheduled b,
 .rest-day h2 {
   color: var(--accent);
 }
@@ -1623,4 +1623,74 @@ dd {
 .player-video {
   max-height: 34vh;
   margin: 8px 0;
+}
+
+.scheduled {
+  background: #141416;
+  --accent: var(--volt);
+  color: #fff;
+}
+.scheduled b,
+.scheduled .workout-row button > span:nth-child(2) {
+  color: #fff;
+}
+.scheduled small {
+  color: #c7c7cb;
+}
+.scheduled .workout-row > button {
+  background: #1e1e21;
+  color: var(--volt);
+  border-color: #38383b;
+}
+.scheduled .workout-body p {
+  color: #c7c7cb;
+}
+.workout-row > button,
+.planets button {
+  text-align: left;
+}
+.workout-row > button span:nth-child(2) {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.workout-row > button svg,
+.planets button svg {
+  flex-shrink: 0;
+}
+.workout-row [aria-expanded='true'] > svg,
+.planets [aria-expanded='true'] > svg,
+.content > button[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+.workout-body,
+.planet-details {
+  padding: 16px 0 4px;
+}
+.planets {
+  gap: 10px;
+  margin-top: 8px;
+}
+.planets section {
+  padding: 12px 16px;
+}
+.planets strong {
+  display: block;
+  font-size: 21px;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.planets .ghost {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+nav button:last-child {
+  flex: 1.18;
+}
+
+.calendar button svg:has(+ svg) {
+  transform: translateX(-8px);
+}
+.calendar button svg + svg {
+  transform: translateX(8px);
 }

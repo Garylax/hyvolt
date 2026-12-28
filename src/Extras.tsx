@@ -10,7 +10,13 @@ import {
   Save,
 } from 'lucide-react'
 import { zones, type Exercise } from './catalog'
-import { generate, pool, target, type Options, type Run } from './engine'
+import {
+  compatibleVariant,
+  generate,
+  target,
+  type Options,
+  type Run,
+} from './engine'
 import {
   circuitPlan,
   exerciseKey,
@@ -58,24 +64,36 @@ export function Prepare({
   const [slot, select] = useState<number>()
   const [stage, move] = useState(0),
     [pain, answer] = useState(0)
-  const [c, build] = useState<Circuit>(empty)
+  const custom = !!o.program || (o.free && !o.planet)
+  const [c, build] = useState<Circuit>(() => {
+    if (!options.program) return empty
+    const { items, rest, cycles, between } = options.program
+    return { items, rest, cycles, between }
+  })
+  const [settings, setSettings] = useState({
+    warm: options.program?.warm ?? p.warm,
+    stretch: options.program?.stretch ?? p.stretch,
+  })
+  const profile = { ...p, ...settings }
   const [screen, show] = useState<'circuit' | 'picker' | 'name'>('circuit')
   const [saved, confirm] = useState(false)
-  const plan = circuitPlan(p, o, c)
-  const steps = o.free ? plan.steps : generate(p, o, draft ?? swaps)
+  const plan = circuitPlan(profile, o, c)
+  const steps = custom ? plan.steps : generate(profile, o, draft ?? swaps)
   const cycles = steps.filter((s) => s.kind === 'work' && s.slot === 0).length
   const first = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
   const item = first.find((s) => s.slot === slot)?.ex
-  const available = pool(p, o)
+  const available = plan.available.filter((ex) =>
+    compatibleVariant(o.planet, ex),
+  )
   const title = o.free
     ? t('Séance libre', 'Free workout')
     : t('Préparer ma séance', 'Prepare my workout')
-  const workout = workoutFor(p, o.date)
+  const workout = workoutFor(p, o.date, o)
   const programName =
     o.name?.trim() ||
-    (o.free
+    (custom
       ? title + ' · ' + (zones[o.zone]?.[l] ?? t('Corps entier', 'Full body'))
-      : workout.session.name)
+      : workout.track.name[l] + ' · ' + workout.session.name[l])
   function edit(v: Partial<Options>) {
     set({ ...o, ...v })
     replace({})
@@ -101,25 +119,6 @@ export function Prepare({
     else leave()
   }
   useBack(back)
-  function load(program: Program) {
-    const {
-      items,
-      rest,
-      cycles,
-      between,
-      minutes,
-      intensity,
-      zone,
-      name,
-      warm,
-      stretch,
-    } = program
-    const index = p.places.findIndex((x) => x.name === program.location)
-    edit({ minutes, intensity, zone, name, place: index < 0 ? o.place : index })
-    build({ items, rest, cycles, between })
-    patch({ warm, stretch })
-    window.scrollTo(0, 0)
-  }
   function play() {
     if (!steps.length) return
     enableSound()
@@ -142,9 +141,10 @@ export function Prepare({
         <label key={key} className="check">
           <input
             type="checkbox"
-            checked={p[key]}
+            checked={settings[key]}
             onChange={(e) => {
-              patch({ [key]: e.target.checked })
+              setSettings({ ...settings, [key]: e.target.checked })
+              if (!o.program) patch({ [key]: e.target.checked })
               confirm(false)
             }}
           />
@@ -169,9 +169,10 @@ export function Prepare({
   const summary = (
     <section className="stack">
       <small>
-        {workout.track.name} · {workout.phase.name[l]} · {workout.index + 1}/
+        {workout.track.name[l]} · {workout.phase.name[l]} · {workout.index + 1}/
         {workout.length}
       </small>
+      <p>{workout.track.description[l]}</p>
       <p>{workout.session.cue[l]}</p>
       {!!p.progress && (
         <p>
@@ -187,17 +188,17 @@ export function Prepare({
         {first.map((s) => (
           <div className="line" key={s.slot}>
             <strong>{s.ex!.name[l]}</strong>
-            <span>{s.ex!.timed ? clock(s.seconds) : '×' + s.reps}</span>
+            <span>{!s.reps ? clock(s.seconds) : '×' + s.reps}</span>
           </div>
         ))}
       </div>
-      {first.length > 1 && (
+      {first.length > 1 && steps.some((x) => x.kind === 'rest') && (
         <p>
           {t('Repos entre exercices', 'Rest between exercises')} ·{' '}
           {steps.find((s) => s.kind === 'rest')?.seconds} s
         </p>
       )}
-      {cycles > 1 && (
+      {cycles > 1 && steps.some((x) => x.kind === 'rest') && (
         <p>
           {t('Repos entre cycles', 'Rest between rounds')} ·{' '}
           {
@@ -228,21 +229,7 @@ export function Prepare({
         {stage === 0 ? (
           <>
             <h1>{t('Durée de la séance', 'Workout duration')}</h1>
-            {o.free && !!programs.length && (
-              <section className="stack">
-                <h2>{t('Mes programmes', 'My programs')}</h2>
-                {programs.map((program) => (
-                  <button
-                    key={program.name}
-                    className="between"
-                    aria-pressed={program.name === o.name}
-                    onClick={() => load(program)}
-                  >
-                    {program.name} · {program.minutes} min <ChevronRight />
-                  </button>
-                ))}
-              </section>
-            )}
+            {(!custom || o.program) && <h2>{programName}</h2>}
             <section className="stack">
               <div className={o.minutes !== options.minutes ? 'changed' : ''}>
                 {duration}
@@ -265,7 +252,7 @@ export function Prepare({
                   set={(place) => edit({ place })}
                 />
               )}
-              {o.free && (
+              {custom && (
                 <>
                   <Select
                     items={[
@@ -373,8 +360,8 @@ export function Prepare({
                     minutes: o.minutes,
                     intensity: o.intensity,
                     zone: o.zone,
-                    warm: p.warm,
-                    stretch: p.stretch,
+                    warm: settings.warm,
+                    stretch: settings.stretch,
                   }
                   save([
                     program,
@@ -387,14 +374,14 @@ export function Prepare({
               )}
             </footer>
           </>
-        ) : o.free ? (
+        ) : custom ? (
           <>
             <h1>{o.name?.trim() || t('Mon circuit', 'My circuit')}</h1>
             {saved && (
               <p role="status">{t('Programme sauvegardé', 'Program saved')}</p>
             )}
             <CircuitEditor
-              p={p}
+              p={profile}
               o={o}
               c={c}
               t={t}

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   Zap,
   CalendarDays,
-  Dumbbell,
+  LibraryBig,
   Settings,
   CalendarClock,
   ArrowRight,
@@ -13,24 +13,38 @@ import {
 } from 'lucide-react'
 import { Setup, type Editor } from './Setup'
 import { Prepare } from './Extras'
-import { Library } from './Library'
+import { Library, FreeWorkout } from './Library'
 import { History } from './History'
 import { Avatar, Account } from './Account'
 import { useBack } from './navigation'
 import {
   read,
+  pending,
   readPhoto,
   resetData,
   key,
   type Data,
   type Entry,
 } from './storage'
-import { intensity, done, resting, type Profile, type Options } from './engine'
+import { optionsFor, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
 import { Back, clock, two } from './ui'
-import { workoutFor } from './programs'
-import { dateKey, nextMonth, offset, planned } from './schedule'
-import { WeekView, Streak, RestDay } from './Planning'
+import { slotName, workoutFor } from './programs'
+import {
+  dateKey,
+  nextMonth,
+  offset,
+  planned,
+  slotId,
+  type Slot,
+} from './schedule'
+import {
+  WorkoutRow,
+  WorkoutPreview,
+  WeekView,
+  Streak,
+  RestDay,
+} from './Planning'
 import { useAndroidUpdate } from './Update'
 import { SettingsMenu, Reminders } from './Settings'
 import { enableSound, remind } from './native'
@@ -48,8 +62,9 @@ function App() {
   const [options, prepare] = useState<Options>()
   const [today, date] = useState(dateKey()),
     [error, fail] = useState(false)
-  const day = (new Date().getDay() + 6) % 7,
-    d = planned(p.schedule, today)
+  const day = planned(p.schedule, today)
+  const todo = pending(day, today, history)
+  const d = todo[0]
   const [detail, showDay] = useState('')
   const [parent, setParent] = useState('')
   const [reminderError, report] = useState(false)
@@ -170,13 +185,15 @@ function App() {
     t('Aujourd’hui', 'Today'),
     t('Programme', 'Plan'),
     t('Séances', 'Workouts'),
-    t('Exercices', 'Exercises'),
+    t('Bibliothèque', 'Library'),
   ]
 
   const setup = !ready || !!editor
   const playing = page === 'play' && run
   const trained = dates.has(today)
-  const scheduled = d.minutes > 0 && !trained
+  const scheduled = !!d
+  const single =
+    todo.length === 1 && !d.program ? workoutFor(p, today, d) : undefined
   // An injury may have been added after this workout was paused.
   const blocked =
     !!run?.paused &&
@@ -186,18 +203,26 @@ function App() {
         step.ex &&
         resting(p, step.ex.zone, today),
     )
-  function launch(free: boolean) {
-    prepare({
-      day,
-      date: today,
-      free,
-      place: free ? 0 : d.place,
-      minutes: free ? 15 : d.minutes,
-      zone: -1,
-      intensity: intensity(p),
-      avoid: [],
-    })
+  function launch(slot: Slot, free = false, rotation?: number) {
+    if (run) return
+    prepare({ ...optionsFor(p, today, slot, free), rotation })
     go('prepare')
+  }
+  const programs = {
+    programs: data.programs,
+    history,
+    save: (programs: Data['programs']) => change({ programs }),
+    launch: run
+      ? undefined
+      : (slot: Slot, rotation?: number) => launch(slot, true, rotation),
+  }
+  function prepareButton(slot: Slot) {
+    return (
+      <button className="primary" onClick={() => launch(slot)}>
+        {t('Préparer ma séance', 'Prepare workout')}
+        <ArrowRight />
+      </button>
+    )
   }
   function save(result: Result) {
     if (!run) return
@@ -210,6 +235,8 @@ function App() {
       early: run.early,
       incomplete: run.skipped.some((i) => run.steps[i]?.kind === 'work'),
       free: run.options.free,
+      slot: run.options.free ? undefined : slotId(run.options),
+      planet: run.options.planet,
       sets: run.steps
         .slice(0, run.completed)
         .flatMap((s, i) =>
@@ -260,6 +287,7 @@ function App() {
           {...ctx}
           run={run}
           blocked={blocked}
+          history={history}
           update={(fn) =>
             set((old) => (old.run ? { ...old, run: fn(old.run) } : old))
           }
@@ -274,7 +302,7 @@ function App() {
         <Prepare
           {...ctx}
           options={options}
-          leave={() => go()}
+          leave={() => go(options.free && tab === 0 ? 'free' : '')}
           programs={data.programs}
           save={(programs) => change({ programs })}
           start={(r) => {
@@ -370,7 +398,9 @@ function App() {
                   )}
                 </p>
               )}
-              {page === 'account' ? (
+              {page === 'free' ? (
+                <FreeWorkout {...ctx} {...programs} />
+              ) : page === 'account' ? (
                 <Account
                   {...ctx}
                   history={history}
@@ -415,13 +445,15 @@ function App() {
                   }}
                 />
               ) : tab === 3 ? (
-                <Library {...ctx} />
+                <Library {...ctx} {...programs} />
               ) : tab === 1 ? (
                 <>
                   <h1>{tabs[1]}</h1>
                   <WeekView
                     {...ctx}
                     completed={dates}
+                    programs={data.programs}
+                    launch={run ? undefined : (slot) => launch(slot)}
                     past={data.past}
                     history={history}
                     savePast={(past) => change({ past })}
@@ -491,44 +523,44 @@ function App() {
                     </section>
                   ) : (
                     <>
-                      {!trained && !scheduled ? (
-                        <RestDay {...ctx} today={today} />
-                      ) : (
-                        <section
-                          className={scheduled ? 'hero scheduled' : 'hero'}
-                        >
-                          {trained ? (
-                            <>
-                              <CheckCircle2 />
-                              <h2>
-                                {t('Séance terminée', 'Workout complete')}
-                              </h2>
-                            </>
-                          ) : (
-                            <>
-                              {p.places.length > 1 && (
-                                <small>{p.places[d.place].name}</small>
-                              )}
-                              <h2>{workoutFor(p, today).session.name}</h2>
-                              <b>{d.minutes} min</b>
-                            </>
-                          )}
-                          {scheduled && (
-                            <>
-                              <button
-                                className="primary"
-                                onClick={() => launch(false)}
-                              >
-                                {t('Préparer ma séance', 'Prepare workout')}
-                                <ArrowRight />
-                              </button>
-                            </>
-                          )}
+                      {todo.length > 1 ? (
+                        <section className="stack day-workout scheduled">
+                          {todo.map((slot) => (
+                            <WorkoutRow
+                              key={today + slotId(slot)}
+                              name={slotName(p, today, slot, l)}
+                              duration={slot.minutes + ' min'}
+                            >
+                              <WorkoutPreview
+                                {...ctx}
+                                date={today}
+                                day={slot}
+                              />
+                              {prepareButton(slot)}
+                            </WorkoutRow>
+                          ))}
                         </section>
+                      ) : scheduled ? (
+                        <section className="hero scheduled">
+                          {p.places.length > 1 && (
+                            <small>{p.places[d.place].name}</small>
+                          )}
+                          <h2>{d.program?.name ?? single?.track.name[l]}</h2>
+                          {single && <span>{single.session.name[l]}</span>}
+                          <b>{d.minutes} min</b>
+                          {prepareButton(d)}
+                        </section>
+                      ) : trained ? (
+                        <section className="hero">
+                          <CheckCircle2 />
+                          <h2>{t('Séance terminée', 'Workout complete')}</h2>
+                        </section>
+                      ) : (
+                        <RestDay {...ctx} today={today} />
                       )}
                       <button
                         className={scheduled ? '' : 'primary'}
-                        onClick={() => launch(true)}
+                        onClick={() => go('free')}
                       >
                         {t('Séance libre', 'Free workout')}
                       </button>
@@ -541,7 +573,7 @@ function App() {
           {!setup && !page && !detail && (
             <nav>
               {tabs.map((name, i) => {
-                const Icon = [Zap, CalendarDays, CalendarClock, Dumbbell][i]
+                const Icon = [Zap, CalendarDays, CalendarClock, LibraryBig][i]
                 return (
                   <button
                     key={i}

@@ -38,15 +38,15 @@ it('suit les séances planifiées, y compris ajouts et suppressions, au changeme
   }
 })
 
-it('propose douze séances distinctes, jouables sans matériel et progressives sur quatre phases', () => {
+it('propose trente séances distinctes, jouables sans matériel et progressives sur quatre phases', () => {
   const names = new Set<string>()
   const sequences = new Set<string>()
   const dates = upcoming(schedule, schedule.anchor, 12)
-  for (const [goal, track] of tracks.entries()) {
-    const p = { ...initial, goal, schedule }
-    names.add(track.name)
+  for (const track of tracks) {
+    const p = { ...initial, planet: track.id, schedule }
+    names.add(track.name[0])
     for (const session of track.sessions) {
-      names.add(session.name)
+      names.add(session.name[0])
       for (const variants of session.moves) {
         const exercises = variants.map((name) =>
           catalog.find((e) => e.name[0] === name),
@@ -55,45 +55,55 @@ it('propose douze séances distinctes, jouables sans matériel et progressives s
         expect(new Set(exercises.map((ex) => ex!.zone)).size).toBe(1)
       }
     }
-    const weeks = dates.map((date) => generate(p, { ...options, date }))
+    const weeks = dates.map((date) =>
+      generate(p, { ...options, date, minutes: track.minutes }),
+    )
     const effort = weeks.map((steps) =>
       steps.filter((s) => s.kind === 'work' && s.cycle === 0),
     )
     for (let i = 0; i < 3; i++) {
-      expect(effort[i].length).toBeGreaterThanOrEqual(4)
+      expect(effort[i].length).toBe(track.sessions[i].moves.length)
       sequences.add(effort[i].map((s) => s.ex!.name[0]).join(','))
       const seconds = effort.map((steps) =>
         steps.reduce((n, s) => n + s.seconds, 0),
       )
-      expect(seconds[i + 3]).toBeGreaterThan(seconds[i])
-      expect(seconds[i + 9]).toBeLessThan(seconds[i])
+      expect(seconds[i + 3], track.id).toBeGreaterThan(seconds[i])
+      expect(seconds[i + 9], track.id).toBeLessThan(seconds[i])
       const rests = weeks[i]
         .filter((s) => s.kind === 'rest')
         .map((s) => s.seconds)
-      expect(new Set(rests).size).toBe(2)
+      if (['sun', 'neptune'].includes(track.id)) {
+        expect(rests).toHaveLength(0)
+        continue
+      }
+      expect(new Set(rests).size).toBe(track.id === 'venus' ? 1 : 2)
       expect(weeks[i + 6].find((s) => s.kind === 'rest')!.seconds).toBeLessThan(
         rests[0],
       )
     }
   }
-  expect(names.size).toBe(16)
-  expect(sequences.size).toBe(12)
+  expect(names.size).toBe(40)
+  expect(sequences.size).toBe(30)
 })
 
 it('respecte le budget, les exclusions et le matériel sur les quatre phases de chaque programme', () => {
-  for (const goal of tracks.keys()) {
+  for (const track of tracks) {
     for (const date of upcoming(schedule, schedule.anchor, 12)) {
       for (const minutes of [1, 3, 7, 10, 20, 45]) {
         const p = {
           ...initial,
           schedule,
-          goal,
+          planet: track.id,
           injuries: { 2: '2027-12-01' },
           places: [{ name: 'Maison', items: [0] }],
         }
         const o = { ...options, date, minutes, avoid: [1] }
         const steps = generate(p, o)
-        expect(steps.some((s) => s.kind === 'work')).toBe(true)
+        const test = workoutFor(p, date).index % 3
+        const excludedTest =
+          (track.id === 'sun' && test !== 0) ||
+          (track.id === 'venus' && test === 1)
+        expect(steps.some((s) => s.kind === 'work')).toBe(!excludedTest)
         expect(
           steps.every(
             (s) =>

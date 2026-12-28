@@ -1,4 +1,25 @@
-export type Day = { minutes: number; place: number }
+import type { Program } from './circuit'
+
+export type Slot = {
+  minutes: number
+  place: number
+  id?: string
+  planet?: string
+  program?: Program
+}
+// The first slot retains the v4 representation for existing weekly plans.
+export type Day = Slot & { extra?: Slot[] }
+export function sessions(day: Day): Slot[] {
+  const { extra = [], ...first } = day
+  return first.minutes ? [first, ...extra] : []
+}
+export function asDay(slots: Slot[]): Day {
+  const [first, ...extra] = slots
+  if (!first) return { minutes: 0, place: 0 }
+  return extra.length ? { ...first, extra } : first
+}
+export const slotId = (slot: Pick<Slot, 'id'>) => slot.id ?? 'base'
+
 export type Schedule = {
   mode: 'fixed' | 'regular' | 'custom'
   anchor: string
@@ -75,24 +96,27 @@ export function upcoming(s: Schedule, from: string, count: number) {
 
 // Number of scheduled sessions from the start date up to (excluding) key.
 // Count full weeks at once so a distant preview costs at most six weekday checks.
-export function scheduledIndex(s: Schedule, key: string) {
-  if (key < s.anchor)
-    return Object.entries(s.overrides ?? {}).filter(
-      ([date, day]) => date < key && day.minutes,
-    ).length
-  const days = (Date.parse(key) - Date.parse(s.anchor)) / 86400000
+export function scheduledIndex(
+  s: Schedule,
+  key: string,
+  matches: (slot: Slot) => boolean = () => true,
+) {
+  const days = Math.max(0, (Date.parse(key) - Date.parse(s.anchor)) / 86400000)
   const base = { ...s, overrides: undefined }
+  const countDay = (day: Day) => sessions(day).filter(matches).length
   let count = 0
-  if (s.mode === 'regular') count = Math.ceil(days / s.interval)
-  else {
-    count = Math.floor(days / 7) * s.days.filter((d) => d.minutes).length
+  if (s.mode === 'regular') {
+    count = Math.ceil(days / s.interval) * countDay(planned(base, s.anchor))
+  } else {
+    count = Math.floor(days / 7) * s.days.reduce((n, d) => n + countDay(d), 0)
     const first = weekday(offset(s.anchor))
     for (let i = 0; i < days % 7; i++)
-      if (s.days[(first + i) % 7].minutes) count++
+      count += countDay(s.days[(first + i) % 7])
   }
   for (const [date, day] of Object.entries(s.overrides ?? {})) {
-    if (date >= key || date < s.anchor) continue
-    count += Number(!!day.minutes) - Number(!!planned(base, date).minutes)
+    if (date >= key || (date < s.anchor && key >= s.anchor)) continue
+    count +=
+      countDay(day) - (date < s.anchor ? 0 : countDay(planned(base, date)))
   }
   return count
 }

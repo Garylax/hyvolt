@@ -1,11 +1,22 @@
 import { initial, done, type Profile, type Run } from './engine'
+import { tracks } from './programs'
 import type { Result } from './Player'
 import type { Program } from './circuit'
 import type { Reminder } from './native'
-import { dateKey, nextMonth, offset, type Day } from './schedule'
+import {
+  dateKey,
+  nextMonth,
+  offset,
+  sessions,
+  slotId,
+  type Slot,
+  type Day,
+} from './schedule'
 import { gear, zones, type Exercise } from './catalog'
 
 export type Entry = Result & {
+  slot?: string
+  planet?: string
   date: string
   time: string
   name: string
@@ -15,6 +26,15 @@ export type Entry = Result & {
   incomplete?: boolean
   sets: { name: string[] }[]
 }
+export function pending(day: Day, date: string, history: Entry[]) {
+  const complete = new Set(
+    history
+      .filter((e) => e.date === date && !e.free && e.sets.length)
+      .map((e) => e.slot ?? 'base'),
+  )
+  return sessions(day).filter((s) => !complete.has(slotId(s)))
+}
+
 export type Data = {
   version: 4
   calibrationDue: string
@@ -86,6 +106,36 @@ const exercise = (e: Exercise) =>
   (e.seconds === undefined || number(e.seconds, 1, 600))
 const time = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
 
+const validProgram = (x: Program) =>
+  typeof x.name === 'string' &&
+  typeof x.warm === 'boolean' &&
+  typeof x.stretch === 'boolean' &&
+  number(x.zone, -1, 5) &&
+  number(x.minutes, 1, 180) &&
+  number(x.intensity, 0, 2) &&
+  number(x.cycles, 1, 1000) &&
+  number(x.rest, 0, 600) &&
+  number(x.between, 0, 600) &&
+  x.items.every((i) => typeof i.key === 'string' && number(i.amount, 1, 600))
+const planet = (id?: string) =>
+  id === undefined || tracks.some((x) => x.id === id)
+function validDay(day: Day, maxPlace: number) {
+  const validSlot = (s: Slot) =>
+    number(s.place, 0, maxPlace) &&
+    planet(s.planet) &&
+    (s.id === undefined || (typeof s.id === 'string' && s.id.length > 0)) &&
+    (s.program === undefined ||
+      (s.planet === undefined && validProgram(s.program)))
+  if (!validSlot(day) || !number(day.minutes, 0, 180)) return false
+  if (day.extra === undefined) return true
+  return (
+    day.minutes > 0 &&
+    Array.isArray(day.extra) &&
+    day.extra.every((s) => validSlot(s) && number(s.minutes, 1, 180)) &&
+    new Set(sessions(day).map(slotId)).size === 1 + day.extra.length
+  )
+}
+
 function validate(d: Data) {
   const p = d.profile,
     s = p.schedule,
@@ -105,8 +155,7 @@ function validate(d: Data) {
         typeof s.overrides === 'object' &&
         !Array.isArray(s.overrides) &&
         Object.entries(s.overrides).every(
-          ([day, x]) =>
-            validDate(day) && place(x.place) && number(x.minutes, 0, 180),
+          ([day, x]) => validDate(day) && validDay(x, p.places.length - 1),
         ))) &&
     number(d.l, 0, 1) &&
     number(d.theme, 0, 2) &&
@@ -115,12 +164,10 @@ function validate(d: Data) {
     d.past &&
     typeof d.past === 'object' &&
     Object.entries(d.past).every(
-      ([day, x]) =>
-        validDate(day) &&
-        number(x.minutes, 0, 180) &&
-        number(x.place, 0, Number.MAX_SAFE_INTEGER),
+      ([day, x]) => validDate(day) && validDay(x, Number.MAX_SAFE_INTEGER),
     ) &&
     number(p.goal, 0, 3) &&
+    planet(p.planet) &&
     number(p.progress, -3, 3) &&
     number(p.frequency, 0, 7) &&
     number(p.usual, 1, 180) &&
@@ -145,7 +192,7 @@ function validate(d: Data) {
     number(s.duration, 1, 180) &&
     number(s.interval, 1, 90) &&
     s.days.length === 7 &&
-    s.days.every((x) => place(x.place) && number(x.minutes, 0, 180)) &&
+    s.days.every((x) => validDay(x, p.places.length - 1)) &&
     typeof r.enabled === 'boolean' &&
     typeof r.time === 'string' &&
     time(r.time) &&
@@ -154,6 +201,10 @@ function validate(d: Data) {
     d.history.every(
       (e) =>
         validDate(e.date) &&
+        (e.record === undefined ||
+          (number(e.record.reps, 1, 999) &&
+            number(e.record.seconds, 1, 60) &&
+            typeof e.record.key === 'string')) &&
         number(e.elapsed, 0, 10800) &&
         typeof e.name === 'string' &&
         typeof e.time === 'string' &&
@@ -161,21 +212,7 @@ function validate(d: Data) {
         ids(e.pain, zones.length) &&
         e.sets.every((x) => pair(x.name)),
     ) &&
-    d.programs.every(
-      (x) =>
-        typeof x.name === 'string' &&
-        typeof x.warm === 'boolean' &&
-        typeof x.stretch === 'boolean' &&
-        number(x.zone, -1, 5) &&
-        number(x.minutes, 1, 180) &&
-        number(x.intensity, 0, 2) &&
-        number(x.cycles, 1, 1000) &&
-        number(x.rest, 0, 600) &&
-        number(x.between, 0, 600) &&
-        x.items.every(
-          (i) => typeof i.key === 'string' && number(i.amount, 1, 600),
-        ),
-    )
+    d.programs.every(validProgram)
   )
 }
 type Legacy = Omit<Data, 'version' | 'programs' | 'reminder'> & {

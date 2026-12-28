@@ -1,6 +1,11 @@
+import type { Program } from './circuit'
+import type { Slot } from './schedule'
+import type { Entry } from './storage'
+import { groups, tracks, workoutFor } from './programs'
 import { useBack } from './navigation'
 import { useState } from 'react'
 import {
+  Trash2,
   Plus,
   SlidersHorizontal,
   LayoutGrid,
@@ -14,6 +19,8 @@ import { ExerciseVideo, videoFor } from './videos'
 import {
   type Context,
   Back,
+  Modal,
+  Segments,
   Select,
   Switch,
   Equipment,
@@ -164,7 +171,205 @@ function NewExercise({ save, l, t }: Text & { save: (ex: Exercise) => void }) {
     </>
   )
 }
-export function Library({ p, patch, l, t }: Context) {
+type ProgramProps = Context & {
+  programs: Program[]
+  history: Entry[]
+  save: (programs: Program[]) => void
+  launch?: (slot: Slot, rotation?: number) => void
+}
+
+export function FreeWorkout(props: ProgramProps) {
+  const { t, launch } = props
+  const [browse, show] = useState(false)
+  useBack(() => show(false), 1, browse)
+  return (
+    <>
+      <h1>{t('Séance libre', 'Free workout')}</h1>
+      <button
+        className="primary"
+        onClick={() => launch?.({ place: 0, minutes: 15 })}
+      >
+        <Plus size={18} />
+        {t('Créer ma séance', 'Create my workout')}
+      </button>
+      <button
+        className="between"
+        aria-expanded={browse}
+        onClick={() => show(!browse)}
+      >
+        {t('Lancer un programme existant', 'Start an existing program')}
+        <ChevronRight />
+      </button>
+      {browse && <ProgramList {...props} />}
+    </>
+  )
+}
+
+function ProgramList({
+  p,
+  l,
+  t,
+  programs,
+  history,
+  save,
+  launch,
+}: ProgramProps) {
+  const [deleting, ask] = useState<Program>()
+  const [open, expand] = useState('')
+  const [variant, choose] = useState<number>()
+  useBack(() => expand(''), 2, !!open)
+  return (
+    <>
+      {!launch && (
+        <p>
+          {t(
+            'Termine ou abandonne la séance en pause avant d’en lancer une autre.',
+            'Finish or discard the paused workout before starting another.',
+          )}
+        </p>
+      )}
+      {!!programs.length && (
+        <div className="stack">
+          <h2>{t('Mes programmes', 'My programs')}</h2>
+          {programs.map((program) => (
+            <div className="row" key={program.name}>
+              <button
+                className="between"
+                disabled={!launch}
+                onClick={() =>
+                  launch?.({
+                    program,
+                    minutes: program.minutes,
+                    place: Math.max(
+                      0,
+                      p.places.findIndex((x) => x.name === program.location),
+                    ),
+                  })
+                }
+              >
+                {program.name} · {program.minutes} min{' '}
+                <ChevronRight size={18} />
+              </button>
+              <button
+                className="icon remove"
+                aria-label={t('Supprimer ', 'Delete ') + program.name}
+                onClick={() => ask(program)}
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {deleting && (
+        <Modal
+          close={() => ask(undefined)}
+          title={t('Supprimer ce programme ?', 'Delete program?')}
+        >
+          <strong>{deleting.name}</strong>
+          <p>
+            {t(
+              'Les séances déjà planifiées et ton historique seront conservés.',
+              'Scheduled workouts and your history will be kept.',
+            )}
+          </p>
+          <button onClick={() => ask(undefined)}>
+            {t('Annuler', 'Cancel')}
+          </button>
+          <button
+            className="danger"
+            onClick={() => {
+              save(programs.filter((x) => x !== deleting))
+              ask(undefined)
+            }}
+          >
+            {t('Supprimer', 'Delete')}
+          </button>
+        </Modal>
+      )}
+      {groups.map((group, i) => (
+        <div className="stack planets" key={i}>
+          <div>
+            <h2>{group.name[l]}</h2>
+            <p>{group.description[l]}</p>
+          </div>
+          {tracks
+            .filter((x) => x.group === i)
+            .map((track) => {
+              const active = open === track.id
+              const completed = history.filter(
+                (e) => e.free && e.planet === track.id && e.sets.length,
+              ).length
+              const size = track.sessions.length
+              const rotation =
+                active && variant != null
+                  ? completed - (completed % size) + variant
+                  : completed
+              const { session, phase, index, length } = workoutFor(
+                p,
+                undefined,
+                { planet: track.id, rotation },
+              )
+              return (
+                <section key={track.id}>
+                  <button
+                    className="ghost between"
+                    aria-expanded={active}
+                    aria-label={track.name[l]}
+                    onClick={() => {
+                      choose(undefined)
+                      expand(active ? '' : track.id)
+                    }}
+                  >
+                    <span>
+                      <strong>{track.name[l]}</strong>
+                      {track.theme[l]}
+                    </span>
+                    <ChevronRight size={20} />
+                  </button>
+                  {active && (
+                    <div className="stack planet-details">
+                      <p>{track.description[l]}</p>
+                      <small>
+                        {phase.name[l]} · {index + 1}/{length}
+                      </small>
+                      <Select
+                        label={t('Séance', 'Workout')}
+                        items={track.sessions.map((x) => x.name[l])}
+                        value={index % size}
+                        set={choose}
+                      />
+                      <p>{session.cue[l]}</p>
+                      <button
+                        className="primary"
+                        disabled={!launch}
+                        onClick={() =>
+                          launch?.(
+                            {
+                              planet: track.id,
+                              place: 0,
+                              minutes: track.minutes,
+                            },
+                            rotation,
+                          )
+                        }
+                      >
+                        {t('Préparer', 'Prepare')} · {track.minutes} min
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )
+            })}
+        </div>
+      ))}
+    </>
+  )
+}
+
+export function Library(props: ProgramProps) {
+  const { p, patch, l, t } = props
+  const [view, switchView] = useState(0)
   const [place, choose] = useState(0),
     [zone, filter] = useState(0),
     [equipmentId, material] = useState(0)
@@ -172,7 +377,7 @@ export function Library({ p, patch, l, t }: Context) {
     [grid, layout] = useState(false)
   const [page, open] = useState<Exercise | 'new'>()
   useBack(() => go(), 1, !!page)
-  useBack(() => show(false), 1, visible && !page)
+  useBack(() => show(false), 1, !view && visible && !page)
   const all = t('Tous', 'All')
   const list = [...p.custom, ...catalog].filter(
     (e) =>
@@ -239,67 +444,79 @@ export function Library({ p, patch, l, t }: Context) {
         </div>
       )}
       <div className="stack" hidden={!!page}>
-        <div className="row between">
-          <h1>{t('Exercices', 'Exercises')}</h1>
-          <button className="new-exercise" onClick={() => go('new')}>
-            <Plus size={18} />
-            {t('Nouvel exercice', 'New exercise')}
-          </button>
-        </div>
-        <ExerciseList
-          key={revision}
-          l={l}
-          t={t}
-          list={list}
-          grid={grid}
-          choose={go}
-          filters={
-            visible && (
-              <section className="filters">
-                <Select
-                  label={t('Matériel', 'Equipment')}
-                  items={[
-                    all,
-                    t('Sans matériel', 'Bodyweight'),
-                    ...gear.map((g) => g[l]),
-                  ]}
-                  value={equipmentId}
-                  set={material}
-                />
-                <Select
-                  label={t('Lieu', 'Location')}
-                  items={[all, ...p.places.map((x) => x.name)]}
-                  value={place}
-                  set={choose}
-                />
-                <Select
-                  label="Zone"
-                  items={[all, ...zones.map((x) => x[l])]}
-                  value={zone}
-                  set={filter}
-                />
-              </section>
-            )
-          }
-          controls={
-            <>
-              <button
-                aria-label={t('Filtres', 'Filters')}
-                aria-expanded={visible}
-                aria-pressed={!!(place || zone || equipmentId)}
-                onClick={() => show(!visible)}
-              >
-                <SlidersHorizontal />
-              </button>
-              <button
-                aria-label={grid ? t('Liste', 'List') : t('Grille', 'Grid')}
-                onClick={() => layout(!grid)}
-              >
-                {grid ? <List /> : <LayoutGrid />}
-              </button>
-            </>
-          }
+        <h1>{t('Bibliothèque', 'Library')}</h1>
+        <Segments
+          items={[t('Exercices', 'Exercises'), t('Programmes', 'Programs')]}
+          value={view}
+          set={switchView}
         />
+        {view === 1 ? (
+          <ProgramList {...props} />
+        ) : (
+          <>
+            <div className="row between">
+              <h2>{t('Exercices', 'Exercises')}</h2>
+              <button className="new-exercise" onClick={() => go('new')}>
+                <Plus size={18} />
+                {t('Nouvel exercice', 'New exercise')}
+              </button>
+            </div>
+            <ExerciseList
+              key={revision}
+              l={l}
+              t={t}
+              list={list}
+              grid={grid}
+              choose={go}
+              filters={
+                visible && (
+                  <section className="filters">
+                    <Select
+                      label={t('Matériel', 'Equipment')}
+                      items={[
+                        all,
+                        t('Sans matériel', 'Bodyweight'),
+                        ...gear.map((g) => g[l]),
+                      ]}
+                      value={equipmentId}
+                      set={material}
+                    />
+                    <Select
+                      label={t('Lieu', 'Location')}
+                      items={[all, ...p.places.map((x) => x.name)]}
+                      value={place}
+                      set={choose}
+                    />
+                    <Select
+                      label="Zone"
+                      items={[all, ...zones.map((x) => x[l])]}
+                      value={zone}
+                      set={filter}
+                    />
+                  </section>
+                )
+              }
+              controls={
+                <>
+                  <button
+                    aria-label={t('Filtres', 'Filters')}
+                    aria-expanded={visible}
+                    aria-pressed={!!(place || zone || equipmentId)}
+                    onClick={() => show(!visible)}
+                  >
+                    <SlidersHorizontal />
+                  </button>
+                  <button
+                    aria-label={grid ? t('Liste', 'List') : t('Grille', 'Grid')}
+                    onClick={() => layout(!grid)}
+                  >
+                    {grid ? <List /> : <LayoutGrid />}
+                  </button>
+                </>
+              }
+            />
+          </>
+        )}
       </div>
     </>
   )

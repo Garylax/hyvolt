@@ -128,6 +128,8 @@ const gearIcons = [
   Weight,
   Bike,
   Infinity,
+  Minus,
+  Weight,
 ]
 export function Equipment({
   l,

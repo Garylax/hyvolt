@@ -33,7 +33,7 @@ import { ReminderFields } from './Settings'
 import { type Reminder } from './native'
 import { gear } from './catalog'
 import { modes, rhythmNames, Rhythm } from './Planning'
-import { dateKey } from './schedule'
+import { dateKey, type Day } from './schedule'
 
 function Locations({ p, patch, t, l }: Context) {
   const [index, choose] = useState(0)
@@ -52,19 +52,21 @@ function Locations({ p, patch, t, l }: Context) {
     const place = (n: number) =>
       single || n === index ? 0 : n > index ? n - 1 : n
     const s = p.schedule
+    const remap = (d: Day) => ({
+      ...d,
+      place: place(d.place),
+      extra: d.extra?.map((x) => ({ ...x, place: place(x.place) })),
+    })
     patch({
       places: single
         ? p.places.slice(0, 1)
         : p.places.filter((_, i) => i !== index),
       schedule: {
         ...s,
-        days: s.days.map((d) => ({ ...d, place: place(d.place) })),
+        days: s.days.map(remap),
         place: place(s.place),
         overrides: Object.fromEntries(
-          Object.entries(s.overrides ?? {}).map(([day, d]) => [
-            day,
-            { ...d, place: place(d.place) },
-          ]),
+          Object.entries(s.overrides ?? {}).map(([day, d]) => [day, remap(d)]),
         ),
       },
     })
@@ -432,7 +434,7 @@ export function Setup(
                 label={t('Objectif', 'Goal')}
                 items={goals.map((g) => g[l])}
                 value={p.goal}
-                set={(goal) => patch({ goal })}
+                set={(goal) => patch({ goal, planet: undefined })}
               />
             ) : (
               goals.map((x, j) => {
