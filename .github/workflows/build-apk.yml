@@ -28,6 +28,8 @@ jobs:
           gradle-version: '8.14.3'
       - run: npm ci
       - run: npm test
+      - name: Restore debug keystore
+        run: base64 -d android/debug.keystore.b64 > android/debug.keystore
       - run: npm run build
       - run: npx cap sync android
       - name: Build debug APK
