@@ -123,6 +123,7 @@ coût quota significatif, ou direction produit ambiguë qui changerait le résul
   release alpha-20261225-2243 publiée par GitHub Actions.
 - Chaîne de livraison : push snapshot Muse (sans .github/workflows, que Gary
   maintient) → workflow tarball (dépôt sha256, checkout impossible) →
-  release APK signée avec la clé debug du secret DEBUG_KEYSTORE_BASE64.
+  release APK signée à l’époque via un secret GitHub Actions. Depuis la version
+  0.6.3-alpha.6, Gradle utilise directement `android/debug.keystore`.
 - Bouton « Vérifier les mises à jour » ajouté en 0.3 (releases GitHub).
 - En attente : retour de Gary sur l'alpha 0.3.
