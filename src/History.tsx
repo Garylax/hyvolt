@@ -12,7 +12,8 @@ import {
   type Slot,
 } from './schedule'
 import { Segments, clock, Modal, loadChange, type Context } from './ui'
-import { slotName } from './programs'
+import { useBack } from './navigation'
+import { savedName, slotName } from './programs'
 import { pending, type Entry, type Data } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
@@ -40,6 +41,8 @@ export function History({
   const today = dateKey()
   const [deleting, ask] = useState<Entry>()
   const [calendar, view] = useState(true)
+  const [expanded, expand] = useState(false)
+  useBack(() => expand(false), 1, expanded && !day)
   const [limit, show] = useState(3)
   const future = calendar
     ? []
@@ -63,7 +66,10 @@ export function History({
         <Segments
           items={[grid, t('Liste', 'List')]}
           value={calendar ? 0 : 1}
-          set={(i) => view(i === 0)}
+          set={(i) => {
+            view(i === 0)
+            expand(false)
+          }}
         />
         {calendar ? (
           <Calendar
@@ -113,6 +119,18 @@ export function History({
                 {t('Voir plus de séances', 'Show more workouts')}
               </button>
             )}
+          </>
+        )}
+        <button
+          className="history-toggle between"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {t('Historique', 'History')}
+          <ChevronRight size={18} />
+        </button>
+        {expanded && (
+          <>
             <h2>{list}</h2>
             {history.length ? (
               history.map((e, i) => (
@@ -124,7 +142,7 @@ export function History({
                   <small>
                     {short(e.date)} · {e.time}
                   </small>
-                  <strong>{e.name}</strong>
+                  <strong>{savedName(e, l)}</strong>
                   <span>
                     {t('Temps', 'Time')} · {clock(e.elapsed)}
                   </span>
@@ -176,7 +194,7 @@ export function History({
             return (
               <WorkoutRow
                 key={e.name + e.time + i}
-                name={e.name}
+                name={savedName(e, l)}
                 duration={clock(e.elapsed)}
               >
                 <h2>
@@ -186,7 +204,7 @@ export function History({
                 </h2>
                 <dl>
                   <dt>{t('Programme', 'Program')}</dt>
-                  <dd>{e.name}</dd>
+                  <dd>{savedName(e, l)}</dd>
                   <dt>{t('Heure', 'Start')}</dt>
                   <dd>{e.time}</dd>
                   <dt>{t('Temps', 'Time')}</dt>
@@ -236,7 +254,8 @@ export function History({
               close={() => ask(undefined)}
             >
               <strong>
-                {deleting.name} · {short(deleting.date)} · {deleting.time}
+                {savedName(deleting, l)} · {short(deleting.date)} ·{' '}
+                {deleting.time}
               </strong>
               <p>
                 {t(

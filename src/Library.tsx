@@ -1,7 +1,8 @@
+import { ProgramSessions } from './ProgramSessions'
 import type { Program } from './circuit'
 import type { Slot } from './schedule'
 import type { Entry } from './storage'
-import { goals, tracksByGoal, workoutFor } from './programs'
+import { goals, tracksByGoal, workoutFor, type Track } from './programs'
 import { useBack } from './navigation'
 import { useState } from 'react'
 import {
@@ -14,10 +15,11 @@ import {
   Search,
   ChevronRight,
 } from 'lucide-react'
-import { catalog, gear, zones, type Exercise } from './catalog'
+import { catalog, gear, gearIds, zones, type Exercise } from './catalog'
 import { ExerciseVideo, videoFor } from './videos'
 import {
   type Context,
+  toggle,
   Back,
   Modal,
   Segments,
@@ -40,24 +42,108 @@ function equipment(e: Exercise, { l, t }: Text) {
     t('Sans matériel', 'No equipment')
   )
 }
+type Category = {
+  id: number
+  title: string
+  description?: string
+  content: React.ReactNode
+}
+
+function Categories({
+  groups,
+  t,
+  onCollapse,
+}: Pick<Text, 't'> & {
+  groups: Category[]
+  onCollapse?: (id?: number) => void
+}) {
+  const [closed, setClosed] = useState<number[]>([])
+  if (!groups.length) return null
+  const allClosed = groups.every(({ id }) => closed.includes(id))
+  return (
+    <>
+      <button
+        className="collapse-all"
+        onClick={() => {
+          setClosed(allClosed ? [] : groups.map(({ id }) => id))
+          if (!allClosed) onCollapse?.()
+        }}
+      >
+        {allClosed
+          ? t('Tout déplier', 'Expand all')
+          : t('Tout replier', 'Collapse all')}
+      </button>
+      {groups.map(({ id, title, description, content }) => {
+        const expanded = !closed.includes(id)
+        return (
+          <div
+            key={id}
+            className={
+              description ? 'stack category track-list' : 'stack category'
+            }
+          >
+            <h2>
+              <button
+                className="ghost between"
+                aria-expanded={expanded}
+                onClick={() => {
+                  setClosed(toggle(closed, id))
+                  if (expanded) onCollapse?.(id)
+                }}
+              >
+                {title}
+                <ChevronRight size={20} />
+              </button>
+            </h2>
+            {expanded && (
+              <>
+                {description && <p>{description}</p>}
+                {content}
+              </>
+            )}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
 export function ExerciseList({
   list,
   choose,
   grid = false,
   controls,
   filters,
+  grouped = false,
   ...ctx
 }: Text & {
   list: Exercise[]
   choose: (e: Exercise) => void
   grid?: boolean
   filters?: React.ReactNode
+  grouped?: boolean
   controls?: React.ReactNode
 }) {
   const { l, t } = ctx
   const [query, search] = useState('')
   const results = list.filter((e) =>
     normalize(e.name[l]).includes(normalize(query.trim())),
+  )
+  const cards = (exercises: Exercise[]) => (
+    <div className={grid ? 'tiles' : 'stack library'}>
+      {exercises.map((e, i) => (
+        <button className="exercise" key={i} onClick={() => choose(e)}>
+          <span className="placeholder">
+            <Dumbbell />
+          </span>
+          <span>
+            <strong>{e.name[l]}</strong>
+            <span>{equipment(e, ctx)}</span>
+          </span>
+          {!grid && <ChevronRight size={18} />}
+        </button>
+      ))}
+    </div>
   )
   const label = t('Rechercher', 'Search')
   return (
@@ -91,20 +177,20 @@ export function ExerciseList({
           )}
         </p>
       )}
-      <div className={grid ? 'tiles' : 'stack library'}>
-        {results.map((e, i) => (
-          <button className="exercise" key={i} onClick={() => choose(e)}>
-            <span className="placeholder">
-              <Dumbbell />
-            </span>
-            <span>
-              <strong>{e.name[l]}</strong>
-              <span>{equipment(e, ctx)}</span>
-            </span>
-            {!grid && <ChevronRight size={18} />}
-          </button>
-        ))}
-      </div>
+      {grouped ? (
+        <Categories
+          key={query}
+          t={t}
+          groups={zones.flatMap((zone, id) => {
+            const matches = results.filter((ex) => ex.zone === id)
+            return matches.length
+              ? [{ id, title: zone[l], content: cards(matches) }]
+              : []
+          })}
+        />
+      ) : (
+        cards(results)
+      )}
     </>
   )
 }
@@ -205,6 +291,62 @@ export function FreeWorkout(props: ProgramProps) {
   )
 }
 
+function TrackDetails({
+  track,
+  history,
+  launch,
+  p,
+  l,
+  t,
+}: Pick<ProgramProps, 'p' | 'l' | 't' | 'history' | 'launch'> & {
+  track: Track
+}) {
+  const [variant, choose] = useState<number>()
+  const completed = history.filter(
+    (e) => e.free && e.trackId === track.id && e.sets.length,
+  ).length
+  const size = track.sessions.length
+  const rotation =
+    variant != null ? completed - (completed % size) + variant : completed
+  const { session, phase, index, length } = workoutFor(p, undefined, {
+    trackId: track.id,
+    rotation,
+  })
+  return (
+    <div className="stack track-details">
+      <p>{track.description[l]}</p>
+      <small>
+        {phase.name[l]} · {index + 1}/{length}
+      </small>
+      <ProgramSessions
+        p={p}
+        l={l}
+        t={t}
+        track={track}
+        selected={index % size}
+        choose={choose}
+      />
+      <p>{session.cue[l]}</p>
+      <button
+        className="primary"
+        disabled={!launch}
+        onClick={() =>
+          launch?.(
+            {
+              trackId: track.id,
+              place: 0,
+              minutes: track.minutes,
+            },
+            rotation,
+          )
+        }
+      >
+        {t('Préparer', 'Prepare')} · {track.minutes} min
+      </button>
+    </div>
+  )
+}
+
 function ProgramList({
   p,
   l,
@@ -216,8 +358,75 @@ function ProgramList({
 }: ProgramProps) {
   const [deleting, ask] = useState<Program>()
   const [open, expand] = useState('')
-  const [variant, choose] = useState<number>()
   useBack(() => expand(''), 2, !!open)
+
+  const groups: Category[] = goals.map((goal, i) => ({
+    id: i,
+    title: goal.name[l],
+    description: goal.description[l],
+    content: tracksByGoal[i].map((track) => {
+      const active = open === track.id
+      return (
+        <section key={track.id}>
+          <button
+            className="ghost between"
+            aria-expanded={active}
+            aria-label={track.name[l]}
+            onClick={() => expand(active ? '' : track.id)}
+          >
+            <span>
+              <strong>{track.name[l]}</strong>
+              {track.theme[l]}
+            </span>
+            <ChevronRight size={20} />
+          </button>
+          {active && (
+            <TrackDetails
+              track={track}
+              history={history}
+              launch={launch}
+              p={p}
+              l={l}
+              t={t}
+            />
+          )}
+        </section>
+      )
+    }),
+  }))
+  if (programs.length) {
+    groups.unshift({
+      id: -1,
+      title: t('Mes programmes', 'My programs'),
+      content: programs.map((program) => (
+        <div className="row" key={program.name}>
+          <button
+            className="between"
+            disabled={!launch}
+            onClick={() =>
+              launch?.({
+                program,
+                minutes: program.minutes,
+                place: Math.max(
+                  0,
+                  p.places.findIndex((x) => x.name === program.location),
+                ),
+              })
+            }
+          >
+            {program.name} · {program.minutes} min <ChevronRight size={18} />
+          </button>
+          <button
+            className="icon remove"
+            aria-label={t('Supprimer ', 'Delete ') + program.name}
+            onClick={() => ask(program)}
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
+      )),
+    })
+  }
   return (
     <>
       {!launch && (
@@ -227,39 +436,6 @@ function ProgramList({
             'Finish or discard the paused workout before starting another.',
           )}
         </p>
-      )}
-      {!!programs.length && (
-        <div className="stack">
-          <h2>{t('Mes programmes', 'My programs')}</h2>
-          {programs.map((program) => (
-            <div className="row" key={program.name}>
-              <button
-                className="between"
-                disabled={!launch}
-                onClick={() =>
-                  launch?.({
-                    program,
-                    minutes: program.minutes,
-                    place: Math.max(
-                      0,
-                      p.places.findIndex((x) => x.name === program.location),
-                    ),
-                  })
-                }
-              >
-                {program.name} · {program.minutes} min{' '}
-                <ChevronRight size={18} />
-              </button>
-              <button
-                className="icon remove"
-                aria-label={t('Supprimer ', 'Delete ') + program.name}
-                onClick={() => ask(program)}
-              >
-                <Trash2 size={18} />
-              </button>
-            </div>
-          ))}
-        </div>
       )}
       {deleting && (
         <Modal
@@ -287,79 +463,17 @@ function ProgramList({
           </button>
         </Modal>
       )}
-      {goals.map((goal, i) => (
-        <div className="stack track-list" key={i}>
-          <div>
-            <h2>{goal.name[l]}</h2>
-            <p>{goal.description[l]}</p>
-          </div>
-          {tracksByGoal[i].map((track) => {
-            const active = open === track.id
-            const completed = history.filter(
-              (e) => e.free && e.trackId === track.id && e.sets.length,
-            ).length
-            const size = track.sessions.length
-            const rotation =
-              active && variant != null
-                ? completed - (completed % size) + variant
-                : completed
-            const { session, phase, index, length } = workoutFor(p, undefined, {
-              trackId: track.id,
-              rotation,
-            })
-            return (
-              <section key={track.id}>
-                <button
-                  className="ghost between"
-                  aria-expanded={active}
-                  aria-label={track.name[l]}
-                  onClick={() => {
-                    choose(undefined)
-                    expand(active ? '' : track.id)
-                  }}
-                >
-                  <span>
-                    <strong>{track.name[l]}</strong>
-                    {track.theme[l]}
-                  </span>
-                  <ChevronRight size={20} />
-                </button>
-                {active && (
-                  <div className="stack track-details">
-                    <p>{track.description[l]}</p>
-                    <small>
-                      {phase.name[l]} · {index + 1}/{length}
-                    </small>
-                    <Select
-                      label={t('Séance', 'Workout')}
-                      items={track.sessions.map((x) => x.name[l])}
-                      value={index % size}
-                      set={choose}
-                    />
-                    <p>{session.cue[l]}</p>
-                    <button
-                      className="primary"
-                      disabled={!launch}
-                      onClick={() =>
-                        launch?.(
-                          {
-                            trackId: track.id,
-                            place: 0,
-                            minutes: track.minutes,
-                          },
-                          rotation,
-                        )
-                      }
-                    >
-                      {t('Préparer', 'Prepare')} · {track.minutes} min
-                    </button>
-                  </div>
-                )}
-              </section>
-            )
-          })}
-        </div>
-      ))}
+      <Categories
+        t={t}
+        onCollapse={(id) => {
+          if (
+            id === undefined ||
+            tracksByGoal[id]?.some((track) => track.id === open)
+          )
+            expand('')
+        }}
+        groups={groups}
+      />
     </>
   )
 }
@@ -382,7 +496,7 @@ export function Library(props: ProgramProps) {
       (!equipmentId ||
         (equipmentId === 1
           ? !e.gear.length
-          : e.gear.includes(equipmentId - 2))) &&
+          : e.gear.includes(gearIds[equipmentId - 2]))) &&
       (!zone || zone - 1 === e.zone),
   )
   const [revision, refresh] = useState(0)
@@ -459,6 +573,7 @@ export function Library(props: ProgramProps) {
               </button>
             </div>
             <ExerciseList
+              grouped
               key={revision}
               l={l}
               t={t}
@@ -473,7 +588,7 @@ export function Library(props: ProgramProps) {
                       items={[
                         all,
                         t('Sans matériel', 'Bodyweight'),
-                        ...gear.map((g) => g[l]),
+                        ...gearIds.map((id) => gear[id][l]),
                       ]}
                       value={equipmentId}
                       set={material}

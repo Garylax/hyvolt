@@ -18,11 +18,10 @@ import {
   Armchair,
   Cable,
   Weight,
-  Bike,
   Infinity,
   Triangle,
 } from 'lucide-react'
-import { gear, zones } from './catalog'
+import { gear, gearIds, zones } from './catalog'
 import type { Profile } from './engine'
 export const weekdays = [
   'Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche',
@@ -120,18 +119,17 @@ export function Select({
   )
 }
 
-const gearIcons = [
-  Dumbbell,
-  Table2,
-  Minus,
-  Armchair,
-  Cable,
-  Weight,
-  Bike,
-  Infinity,
-  Minus,
-  Weight,
-]
+const gearIcons: Record<number, typeof Dumbbell> = {
+  0: Dumbbell,
+  1: Table2,
+  2: Minus,
+  3: Armchair,
+  4: Cable,
+  5: Weight,
+  7: Infinity,
+  8: Minus,
+  9: Weight,
+}
 export function Equipment({
   l,
   items,
@@ -143,8 +141,8 @@ export function Equipment({
 }) {
   return (
     <section className="equipment">
-      {gear
-        .map((g, i) => ({ i, name: g[l] }))
+      {gearIds
+        .map((i) => ({ i, name: gear[i][l] }))
         .sort((a, b) => a.name.localeCompare(b.name, l ? 'en' : 'fr'))
         .map(({ name, i }) => {
           const Icon = gearIcons[i]

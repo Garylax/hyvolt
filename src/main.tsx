@@ -29,7 +29,7 @@ import {
 import { optionsFor, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
 import { Back, clock, two } from './ui'
-import { goals, trackById, workoutFor } from './programs'
+import { goals, savedName, trackById, workoutFor } from './programs'
 import {
   dateKey,
   nextMonth,
@@ -227,13 +227,14 @@ function App() {
       ...result,
       date: run.date,
       time: run.time ?? '—',
-      name: run.options.name || t('Séance libre', 'Free workout'),
+      name: savedName(run.options, l) || t('Séance libre', 'Free workout'),
       elapsed: run.elapsed,
       early: run.early,
       incomplete: run.skipped.some((i) => run.steps[i]?.kind === 'work'),
       free: run.options.free,
       slot: run.options.free ? undefined : slotId(run.options),
       trackId: run.options.trackId,
+      sessionIndex: run.options.sessionIndex,
       sets: run.steps
         .slice(0, run.completed)
         .flatMap((s, i) =>
@@ -504,7 +505,9 @@ function App() {
                       {activeTrack && (
                         <div>
                           <small>{goals[activeTrack.goal].name[l]}</small>
-                          <p>{run.options.name ?? activeTrack.name[l]}</p>
+                          <p>
+                            {savedName(run.options, l) || activeTrack.name[l]}
+                          </p>
                         </div>
                       )}
                       <h2>

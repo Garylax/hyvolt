@@ -205,7 +205,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
     time: '09:00',
-    name: 'Midgard · Arc boréal',
+    name: 'Midgard · Corps entier et cardio',
     difficulty: 4,
   })
   click('.calendar .complete')
@@ -213,7 +213,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     '25/12/26',
   )
   click('.workout-row > button')
-  expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
+  expect(document.querySelector('dl')?.textContent).toContain(
+    'Corps entier et cardio',
+  )
   tap('Supprimer de l’historique')
   tap('Annuler')
   expect(state().history).toHaveLength(1)
@@ -323,7 +325,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   back()
   expect(document.querySelector('dialog')).toBeNull()
   tap('Sauvegarder')
-  expect(state().profile.places[0].items.length).toBe(10)
+  expect(state().profile.places[0].items).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9])
   expect(state().profile.places[1]).toEqual({ name: 'Salle', items: [] })
   tap('Mon rythme')
   tap('Personnalisé')
@@ -356,8 +358,14 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.track')?.textContent).toContain('Midgard')
   expect(document.querySelector('summary')).toBeNull()
   tap('Détails du programme')
+  expect(
+    document.querySelectorAll('dialog .program-sessions > div'),
+  ).toHaveLength(3)
+  expect(
+    document.querySelector('dialog .program-sessions')?.textContent,
+  ).toContain('Montées de genoux')
   expect(document.querySelector('dialog')?.textContent).toContain(
-    'Méridien rouge',
+    'Dos, hanches et fentes',
   )
   back()
   tap('Semaine suivante')
@@ -466,6 +474,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
     'mardi 29 décembre',
   )
+  tap('Historique')
   expect(
     document.querySelector('.entry:not(.upcoming-workout)')?.textContent,
   ).toContain('25/12/26')
@@ -482,7 +491,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.complete')?.textContent).toBe('25')
   click('.complete')
   click('.workout-row > button')
-  expect(document.querySelector('dl')?.textContent).toContain('Arc boréal')
+  expect(document.querySelector('dl')?.textContent).toContain(
+    'Corps entier et cardio',
+  )
   back()
   back()
   tap('Réglages')

@@ -41,3 +41,15 @@
 - Calendrier, jour d'aujourd'hui : ajouter un bouton « Préparer la séance » (actuellement obligé de retourner manuellement sur l'accueil).
 - Statistiques : bascule graphe/chiffres exclusive (les chiffres disparaissent en mode graphe et inversement). Libellé « Chiffres » à renommer. Graphe = courbe avec axes abscisse/ordonnée et points reliés.
 - Sound design : compte à rebours sonore 3, 2, 1 au lancement des exercices.
+
+## Retour 0.7.1 en cours (28 décembre 2026, soir)
+- Historique des séances : bouton gris en dessous du calendrier et en dessous de « À venir ».
+- Séance custom en cours de création : bouton « Annuler » pour en sortir rapidement, en haut à droite ou meilleur emplacement si Muse trouve mieux.
+- Bibliothèque : catégories en menus déroulants dépliés par défaut, avec un bouton en haut pour tout replier.
+- Détail d'un programme (au tap) : description plus courte, avec le contenu des séances affiché aussi.
+- Phase « Repères » : libellé pas clair pour Gary, à renommer ou expliquer dans l'app.
+- Sous-programmes (3 séances par programme, ex. « Pas de brume ») : Gary pensait qu'on les enlevait, noms jugés nuls et pas parlants. À simplifier : ne plus afficher ces noms poétiques, nommer par le contenu ou Séance 1/2/3.
+- Validé par Gary : noms poétiques des séances supprimés, affichage par le contenu. En revanche, virer les exercices type « marche rapide / marche active » (et équivalents remplissage) des programmes : que de vrais exercices.
+- Vélo stationnaire : à enlever aussi des programmes (course à pied non mentionnée, conservée pour l'instant).
+- Course à pied : à enlever aussi. Gary veut uniquement de vrais exercices de crossfit / fitness dans les programmes (donc revoir les programmes endurance/récupération qui reposaient sur marche, vélo, course).
+- Icône personnage dans le rond gris (profil) : en blanc, sinon trop tristounet.

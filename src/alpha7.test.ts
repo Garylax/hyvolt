@@ -15,11 +15,11 @@ const options = (trackId: string, rotation = 0) => ({
 })
 
 it('publie les mêmes numéros de version côté web, npm et Android', () => {
-  expect(version).toBe('0.7.1-alpha.7')
+  expect(version).toBe('0.8.0-alpha.8')
   const manifest = JSON.parse(lock)
   expect(manifest.version).toBe(version)
   expect(manifest.packages[''].version).toBe(version)
-  expect(gradle).toMatch(/^\s*versionCode 12$/m)
+  expect(gradle).toMatch(/^\s*versionCode 13$/m)
   expect(gradle).toContain('versionName "' + version + '"')
 })
 
@@ -56,9 +56,18 @@ it('regroupe les dix programmes et localise chaque séance et consigne', () => {
 })
 
 it('distingue endurance continue, intervalles courts, force lestée et tests chronométrés', () => {
-  const steady = generate(profile, options('asgard'))
-  expect(steady.length).toBeGreaterThan(1)
-  expect(steady.every((s) => s.kind === 'work' && s.seconds >= 120)).toBe(true)
+  for (const [rotation, seconds] of [45, 50, 55].entries()) {
+    const steady = generate(profile, options('asgard', rotation))
+    expect(
+      steady.every(
+        (s) => s.kind === 'work' && s.seconds === seconds && !s.reps,
+      ),
+    ).toBe(true)
+    expect(new Set(steady.map((s) => s.ex)).size).toBeGreaterThanOrEqual(3)
+    expect(steady.reduce((n, s) => n + s.seconds, 0)).toBeGreaterThanOrEqual(
+      18 * 60,
+    )
+  }
   const bursts = generate(profile, options('loki'))
   expect(bursts.some((s) => s.kind === 'rest')).toBe(true)
   expect(

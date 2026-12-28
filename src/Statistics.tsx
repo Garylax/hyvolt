@@ -1,3 +1,4 @@
+import { savedName } from './programs'
 import { useState } from 'react'
 import { ChartLine, Trophy } from 'lucide-react'
 import { dateKey, offset, weekday } from './schedule'
@@ -62,7 +63,8 @@ export function statistics(
       if (e.sets.length) group.count++
     }
     if (e.early || e.incomplete || !e.sets.length || !e.elapsed) continue
-    best.set(e.name, Math.min(best.get(e.name) ?? Infinity, e.elapsed))
+    const name = savedName(e, l)
+    best.set(name, Math.min(best.get(name) ?? Infinity, e.elapsed))
   }
   return { ...totals, best, buckets: [...buckets.values()] }
 }

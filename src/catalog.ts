@@ -7,18 +7,19 @@ export const zones: Pair[] = [
   ['Cardio · souffle', 'Cardio · stamina'],
   ['Mobilité · souplesse', 'Mobility · flexibility'],
 ]
-export const gear: Pair[] = [
-  ['Haltères', 'Dumbbells'],
-  ['Table stable', 'Sturdy table'],
-  ['Barre de traction', 'Pull-up bar'],
-  ['Banc', 'Bench'],
-  ['Poulie', 'Cable machine'],
-  ['Presse', 'Leg press'],
-  ['Vélo', 'Bike'],
-  ['Élastique', 'Band'],
-  ['Barres parallèles', 'Parallel bars'],
-  ['Gilet lesté', 'Weighted vest'],
-]
+// Equipment IDs are persisted. ID 6 was retired in 0.8.
+export const gear: Record<number, Pair> = {
+  0: ['Haltères', 'Dumbbells'],
+  1: ['Table stable', 'Sturdy table'],
+  2: ['Barre de traction', 'Pull-up bar'],
+  3: ['Banc', 'Bench'],
+  4: ['Poulie', 'Cable machine'],
+  5: ['Presse', 'Leg press'],
+  7: ['Élastique', 'Band'],
+  8: ['Barres parallèles', 'Parallel bars'],
+  9: ['Gilet lesté', 'Weighted vest'],
+}
+export const gearIds = Object.keys(gear).map(Number)
 export type Exercise = {
   id?: string
   name: Pair
@@ -251,13 +252,6 @@ const rows: [number, string, string, string, string, number?, string?][] = [
   ],
   [
     4,
-    'Marche active',
-    'Fast march',
-    'Balance les bras en rythme.',
-    'Swing arms in rhythm.',
-  ],
-  [
-    4,
     'Jumping jacks',
     'Jumping jacks',
     'Amortis chaque réception.',
@@ -285,14 +279,6 @@ const rows: [number, string, string, string, string, number?, string?][] = [
     'Side steps',
     'Fais un pas de chaque côté, genoux souples.',
     'Step each way with soft knees.',
-  ],
-  [
-    4,
-    'Vélo stationnaire',
-    'Stationary bike',
-    'Pédale à cadence régulière.',
-    'Keep a steady cadence.',
-    6,
   ],
   [
     5,
@@ -448,28 +434,20 @@ const descriptions: Pair[] = [
     'Lie on your back and hold your shoulders and legs off the floor.',
   ],
   [
-    'Marche sur place en levant les genoux à un rythme soutenu.',
-    'March in place at a brisk pace.',
-  ],
-  [
     'Saute en écartant les pieds et en levant les bras puis reviens.',
     'Jump your feet apart as you raise your arms, then return.',
   ],
   [
-    'Cours sur place avec une montée de cuisse à chaque appui.',
-    'Run on the spot, lifting a thigh with each step.',
+    'Lève les genoux en alternance en gardant le buste droit.',
+    'Lift alternate knees while keeping your torso upright.',
   ],
   [
-    'En planche haute, alterne les jambes comme pour courir sur place.',
-    'From a high plank, switch legs as if running in place.',
+    'En planche haute, avance un genou puis l’autre sous le buste.',
+    'From a high plank, bring one knee at a time under your torso.',
   ],
   [
     'Déplace-toi latéralement en ramenant les pieds ensemble après chaque pas.',
     'Move sideways, bringing your feet together after each step.',
-  ],
-  [
-    'Sur le vélo fixe, enchaîne les tours de pédale pendant le temps prévu.',
-    'Keep pedalling on the stationary bike for the interval.',
   ],
   [
     'Debout, tends les bras sur les côtés et fais-les tourner.',
@@ -505,21 +483,6 @@ export const catalog: Exercise[] = rows.map(
 )
 
 catalog.push(
-  {
-    name: ['Course à pied', 'Running'],
-    zone: 4,
-    timed: true,
-    gear: [],
-    advanced: false,
-    description: [
-      'Cours sur terrain plat à une allure régulière.',
-      'Run on level ground at an even pace.',
-    ],
-    tip: [
-      'Garde les épaules relâchées et les foulées régulières.',
-      'Relax your shoulders and keep your stride steady.',
-    ],
-  },
   {
     name: ['Équilibre sur une jambe', 'Single-leg balance'],
     zone: 3,

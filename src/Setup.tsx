@@ -31,7 +31,7 @@ import {
 import { ReminderFields } from './Settings'
 import { type Reminder } from './native'
 import { goals } from './programs'
-import { gear } from './catalog'
+import { gearIds } from './catalog'
 import { modes, rhythmNames, Rhythm } from './Planning'
 import { dateKey, type Day } from './schedule'
 
@@ -73,7 +73,7 @@ function Locations({ p, patch, t, l }: Context) {
     choose(0)
     ask(undefined)
   }
-  const all = current.items.length === gear.length
+  const all = current.items.length === gearIds.length
   return (
     <>
       <Segments
@@ -150,7 +150,7 @@ function Locations({ p, patch, t, l }: Context) {
         <input
           type="checkbox"
           checked={all}
-          onChange={() => update({ items: all ? [] : gear.map((_, i) => i) })}
+          onChange={() => update({ items: all ? [] : gearIds })}
         />
         {all
           ? t('Tout décocher', 'Uncheck all')

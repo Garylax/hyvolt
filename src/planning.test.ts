@@ -262,6 +262,7 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   ).toEqual(['10:00', '1'])
   back()
   tap('Liste')
+  tap('Historique')
   click('.entry:not(.upcoming-workout)')
   click('.content > .workout-row > button')
   tap('Supprimer de l’historique')
@@ -472,11 +473,23 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
   ])
   expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
   tap('Loki')
-  expect(document.querySelector('.track-details')?.textContent).toContain(
-    'Flash start',
+  expect(document.querySelector('.track-details small')?.textContent).toContain(
+    'Discovery · 1/12',
   )
-  click('.track-details .anchor button')
-  tap('Fast feet')
+  const choices = document.querySelectorAll('.program-sessions button')
+  expect(
+    Array.from(choices, (x) => x.querySelector('strong')?.textContent),
+  ).toEqual(['Jump intervals', 'High knees and jumps', 'Jumps and footwork'])
+  expect(
+    Array.from(choices, (x) => x.querySelector('span')?.textContent),
+  ).toEqual([
+    'High knees · Jumping jacks',
+    'Side steps · High knees · Jumping jacks',
+    'Jumping jacks · High knees · Side steps',
+  ])
+  expect(choices[0].getAttribute('aria-pressed')).toBe('true')
+  click('.program-sessions button:nth-child(2)')
+  expect(choices[1].getAttribute('aria-pressed')).toBe('true')
   tap('Prepare · 12 min')
   tap('Next')
   tap('Next')
@@ -484,7 +497,9 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
   expect(read().run?.options).toMatchObject({
     free: true,
     trackId: 'loki',
-    name: 'Loki · Fast feet',
+    name: 'Loki · High knees and jumps',
+    sessionIndex: 1,
+    rotation: 1,
   })
   expect(read().profile.trackId).toBeUndefined()
 })
@@ -526,9 +541,10 @@ it('sépare la progression libre du programme principal et protège la séance e
   tap('Bibliothèque')
   tap('Programmes')
   tap('Ragnarök')
-  expect(document.querySelector('.track-details')?.textContent).toContain(
-    'Zénith',
-  )
+  expect(
+    document.querySelector('.program-sessions [aria-pressed=true] strong')
+      ?.textContent,
+  ).toBe('Test de squats')
   tap('Aujourd’hui')
   tap('Préparer ma séance')
   tap('Suivant')
@@ -536,7 +552,7 @@ it('sépare la progression libre du programme principal et protège la séance e
   tap('Commencer')
   back()
   back()
-  expect(document.body.textContent).toContain('Valkyrie · Pas de brume')
+  expect(document.body.textContent).toContain('Valkyrie · Mobilité debout')
   tap('Bibliothèque')
   tap('Programmes')
   tap('Ragnarök')
@@ -545,4 +561,112 @@ it('sépare la progression libre du programme principal et protège la séance e
       ?.disabled,
   ).toBe(true)
   expect(read().run?.options.trackId).toBe('valkyrie')
+})
+
+it('déplie et replie toutes les catégories ou une seule dans les deux onglets', async () => {
+  await startWithPrograms()
+  tap('Bibliothèque')
+  expect(
+    document.querySelectorAll('.category h2 [aria-expanded=true]'),
+  ).toHaveLength(6)
+  tap('Tout replier')
+  expect(document.querySelector('.exercise')).toBeNull()
+  tap('Cardio · souffle')
+  expect(document.querySelectorAll('.exercise')).toHaveLength(4)
+  expect(document.querySelector('.collapse-all')?.textContent).toBe(
+    'Tout replier',
+  )
+  tap('Cardio · souffle')
+  tap('Tout déplier')
+  expect(
+    document.querySelectorAll('.category h2 [aria-expanded=true]'),
+  ).toHaveLength(6)
+  tap('Programmes')
+  tap('Midgard')
+  expect(document.querySelectorAll('.program-sessions button')).toHaveLength(3)
+  tap('Polyvalence')
+  expect(document.querySelector('.track-details')).toBeNull()
+  expect(document.querySelectorAll('.track-list section')).toHaveLength(7)
+  tap('Tout replier')
+  expect(document.querySelector('.track-list section')).toBeNull()
+  expect(document.body.textContent).not.toContain('Tempo')
+  tap('Tout déplier')
+  expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
+  expect(document.body.textContent).toContain('Tempo')
+})
+
+it('annule immédiatement la création ou les modifications sans écrire le brouillon', async () => {
+  await startWithPrograms()
+  const before = read()
+  tap('Séance libre')
+  tap('Créer ma séance')
+  click('.phases input')
+  tap('Suivant')
+  tap('Suivant')
+  tap('Ajouter un exercice')
+  click('.exercise')
+  tap('Sauvegarder')
+  tap('Annuler')
+  expect(document.querySelector('dialog')).toBeNull()
+  expect(document.querySelector('h1')?.textContent).toBe('Séance libre')
+  expect(read()).toEqual(before)
+  tap('Lancer un programme existant')
+  tap('Tempo · 10 min')
+  tap('+5 min')
+  tap('Suivant')
+  tap('Suivant')
+  tap('Supprimer')
+  expect(document.querySelector('.slot')).toBeNull()
+  click('header .cancel')
+  expect(read()).toEqual(before)
+  expect(document.querySelector('h1')?.textContent).toBe('Séance libre')
+})
+
+it('ouvre le même historique depuis le calendrier et la liste en anglais', async () => {
+  await startWithPrograms(1)
+  tap('Workouts')
+  for (const selector of ['.calendar', '.upcoming-workout']) {
+    const previous = document.querySelector(selector)!
+    const button = document.querySelector('.history-toggle')!
+    expect(
+      previous.compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(button.classList.contains('primary')).toBe(false)
+    tap('History')
+    expect(document.body.textContent).toContain('No workouts yet.')
+    back()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    if (selector === '.calendar') tap('List')
+  }
+  tap('Library')
+  tap('Programs')
+  tap('Collapse all')
+  tap('Expand all')
+  tap('Tempo · 10 min')
+  tap('Cancel')
+  expect(read().programs[0].name).toBe('Tempo')
+})
+
+it('filtre le matériel par identifiant après le retrait du vélo', async () => {
+  await startWithPrograms()
+  tap('Bibliothèque')
+  tap('Filtres')
+  click('.filters .anchor button')
+  expect(document.querySelector('.options')?.textContent).not.toContain('Vélo')
+  tap('Élastique')
+  expect(
+    Array.from(
+      document.querySelectorAll('.exercise strong'),
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Rowing élastique'])
+  click('.filters .anchor button')
+  tap('Gilet lesté')
+  expect(
+    Array.from(
+      document.querySelectorAll('.exercise strong'),
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Dips lestés', 'Tractions lestées'])
 })

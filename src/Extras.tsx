@@ -123,7 +123,13 @@ export function Prepare({
     if (!steps.length) return
     start({
       steps,
-      options: { ...o, name: programName },
+      options: {
+        ...o,
+        name: programName,
+        sessionIndex: custom
+          ? undefined
+          : workout.index % workout.track.sessions.length,
+      },
       date: '',
       elapsed: 0,
       inStep: 0,
@@ -143,7 +149,7 @@ export function Prepare({
             checked={settings[key]}
             onChange={(e) => {
               setSettings({ ...settings, [key]: e.target.checked })
-              if (!o.program) patch({ [key]: e.target.checked })
+              if (!custom) patch({ [key]: e.target.checked })
               confirm(false)
             }}
           />
@@ -213,9 +219,15 @@ export function Prepare({
     <>
       <header>
         <Back t={t} onClick={back} />
-        <div className="brand">
-          HY<span>V</span>OLT
-        </div>
+        {custom ? (
+          <button className="ghost cancel" onClick={leave}>
+            {t('Annuler', 'Cancel')}
+          </button>
+        ) : (
+          <div className="brand">
+            HY<span>V</span>OLT
+          </div>
+        )}
       </header>
       <div
         className="stack content"

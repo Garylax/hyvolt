@@ -35,9 +35,9 @@ La dernière commande suppose un téléphone connecté avec débogage USB autori
 
 ## Mises à jour Android
 
-Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si une version plus récente dispose d’un APK, « Mise à jour en cours » bloque l’accès, le téléchargement démarre et HYVOLT ouvre l’installateur. Android peut demander d’autoriser cette source puis de confirmer l’installation. Après une interruption, « Réessayer » reprend avec l’APK en cache s’il est valide. Sans réseau, HYVOLT reste utilisable si aucune mise à jour obligatoire n’a déjà été détectée.
+Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si une version plus récente dispose d’un APK, « Mise à jour en cours » bloque l’accès, le téléchargement démarre et HYVOLT ouvre l’installateur. Android peut demander d’autoriser cette source puis de confirmer l’installation. Après une interruption, « Réessayer » reprend avec l’APK en cache s’il est valide. Sans réseau, HYVOLT démarre librement, même si une mise à jour a déjà été détectée.
 
-Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.7.1-alpha.7` correspond par exemple à `versionName "0.7.1-alpha.7"` et `versionCode 12`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
+Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.8.0-alpha.8` correspond par exemple à `versionName "0.8.0-alpha.8"` et `versionCode 13`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
 
 ## Essai rapide
 
@@ -58,9 +58,9 @@ L’accueil et la bibliothèque regroupent les programmes par tendance. L’obje
 | Endurance | Asgard | Bifrost |
 | Remise en forme | Valkyrie | Freya |
 
-Au premier lancement de l’alpha 0.7.1, les programmes de l’alpha 0.7 prennent leurs nouveaux noms dans le profil, le planning, l’historique et la séance en cours. Les circuits personnels gardent leur nom.
+L’alpha 0.8 affiche le contenu de chaque séance en français ou en anglais. Les circuits personnels gardent leur nom. Dans les anciens circuits, leurs copies planifiées et les étapes restant à jouer, les pas latéraux remplacent la marche active, le vélo stationnaire et la course à pied à durée égale. L’historique conserve les exercices effectués.
 
-- Chaque programme alterne trois séances sur quatre phases (repères, volume, densité et récupération). Les ajouts et retraits décalent la rotation du programme concerné.
+- Chaque programme alterne trois séances sur quatre phases (Découverte, Volume, Densité et Récupération). Les ajouts et retraits décalent la rotation du programme concerné.
 - Une date peut accueillir plusieurs séances. Dans Programme, toucher le jour puis « Ajouter une séance » pour choisir un programme ou un circuit enregistré. Les séances se déplient séparément. Chaque séance terminée libère la place à la suivante sur l’accueil. Les rappels gardent un horaire commun pour la journée.
 - Bibliothèque et Séance libre donnent accès aux mêmes programmes. La progression libre suit l’historique de chaque programme indépendamment du calendrier. Les circuits personnels sont enregistrés sur cet appareil. Une séance planifiée conserve sa propre copie même si le modèle est supprimé.
 - Fenrir lance un exercice à chaque minute. Une validation anticipée allonge le repos jusqu’au départ suivant. Ragnarök propose un test chronométré unique. Saisir le nombre de répétitions dans le bilan pour comparer les résultats à exercice et durée identiques.

@@ -31,6 +31,7 @@ export const initial = {
 export type Profile = typeof initial & { trackId?: string }
 export type Options = Slot & {
   rotation?: number
+  sessionIndex?: number
   zone: number
   intensity: number
   date?: string
@@ -181,13 +182,10 @@ function programTarget(
     case 'loki':
       return timed(Math.max(8, Math.min(30, seconds(18) + o.intensity * 2)))
     case 'asgard':
-      return timed(seconds(180) + phase.density * 30)
+      // Continuous low-impact circuit, with frequent changes of movement.
+      return timed(seconds(50) + phase.density * 5)
     case 'bifrost':
-      if (ex.zone === 4)
-        return timed(
-          seconds(ex.name[0] === 'Course à pied' ? 300 : 90) +
-            phase.density * 30,
-        )
+      if (ex.zone === 4) return timed(seconds(45) + phase.density * 5)
       break
     case 'thor': {
       const limit =

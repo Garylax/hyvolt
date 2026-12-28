@@ -1,3 +1,4 @@
+import { savedName } from './programs'
 import type { Entry } from './storage'
 import { exerciseKey } from './circuit'
 import { useBack } from './navigation'
@@ -202,7 +203,7 @@ export function Player(props: Props) {
       <div className="row between">
         <small>
           {s.kind === 'warm' || s.kind === 'stretch' ? (
-            r.options.name
+            savedName(r.options, l)
           ) : (
             <>
               <span>
@@ -438,7 +439,7 @@ function Feedback({
             : t('Bien joué !', 'Nicely done!')}
         </h1>
         <p>
-          {t('Programme', 'Program')} · {r.options.name}
+          {t('Programme', 'Program')} · {savedName(r.options, l)}
         </p>
       </div>
       <section className="stats">

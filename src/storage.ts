@@ -1,5 +1,5 @@
 import { initial, done, type Profile, type Run } from './engine'
-import { trackById } from './programs'
+import { savedName, trackById } from './programs'
 import type { Result } from './Player'
 import type { Program } from './circuit'
 import type { Reminder } from './native'
@@ -12,11 +12,12 @@ import {
   type Slot,
   type Day,
 } from './schedule'
-import { gear, zones, type Exercise } from './catalog'
+import { catalog, gearIds, zones, type Exercise, type Pair } from './catalog'
 
 export type Entry = Result & {
   slot?: string
   trackId?: string
+  sessionIndex?: number
   date: string
   time: string
   name: string
@@ -97,12 +98,14 @@ const pair = (x: string[]) =>
   Array.isArray(x) && x.length === 2 && x.every((v) => typeof v === 'string')
 const ids = (xs: number[], length: number) =>
   Array.isArray(xs) && xs.every((n) => number(n, 0, length - 1))
+const validGear = (xs: number[]) =>
+  Array.isArray(xs) && xs.every((id) => gearIds.includes(id))
 const exercise = (e: Exercise) =>
   pair(e.name) &&
   pair(e.tip) &&
   (!e.description || pair(e.description)) &&
   typeof e.timed === 'boolean' &&
-  ids(e.gear, gear.length) &&
+  validGear(e.gear) &&
   number(e.zone, 0, zones.length - 1) &&
   (e.seconds === undefined || number(e.seconds, 1, 600))
 const time = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
@@ -173,9 +176,7 @@ function validate(d: Data) {
     number(p.frequency, 0, 7) &&
     number(p.usual, 1, 180) &&
     p.places.length > 0 &&
-    p.places.every(
-      (x) => typeof x.name === 'string' && ids(x.items, gear.length),
-    ) &&
+    p.places.every((x) => typeof x.name === 'string' && validGear(x.items)) &&
     number(p.sex, -1, 1) &&
     typeof p.warm === 'boolean' &&
     typeof p.stretch === 'boolean' &&
@@ -293,19 +294,143 @@ function migrateTrack(ref: {
   if (old) ref.name = trackById.get(id)!.name[0] + name.slice(old.length)
 }
 
-function migrateTracks(d: Data) {
+// Before 0.8, the session position was stored only in the localized title.
+const oldSessions: Record<string, Pair[]> = {
+  valkyrie: [
+    ['Pas de brume', 'Misty steps'],
+    ['Ancre légère', 'Light anchor'],
+    ['Lisière bleue', 'Blue horizon'],
+  ],
+  asgard: [
+    ['Courant calme', 'Calm current'],
+    ['Rive à rive', 'Shore to shore'],
+    ['Grand large', 'Open sea'],
+  ],
+  loki: [
+    ['Départ éclair', 'Flash start'],
+    ['Appuis rapides', 'Fast feet'],
+    ['Rafale jumelle', 'Twin burst'],
+  ],
+  freya: [
+    ['Axe incliné', 'Tilted axis'],
+    ['Diagonales', 'Diagonals'],
+    ['Point fixe', 'Fixed point'],
+  ],
+  midgard: [
+    ['Arc boréal', 'Northern arc'],
+    ['Écho des crêtes', 'Ridge echo'],
+    ['Méridien rouge', 'Red meridian'],
+  ],
+  bifrost: [
+    ['Plaine rouge', 'Red plain'],
+    ['Montée continue', 'Steady climb'],
+    ['Traversée', 'Crossing'],
+  ],
+  fenrir: [
+    ['Pression haute', 'High pressure'],
+    ['Sol brûlant', 'Hot ground'],
+    ['Fournaise', 'Furnace'],
+  ],
+  valhalla: [
+    ['Voûte de fer', 'Iron arch'],
+    ['Socle ardent', 'Burning base'],
+    ['Enclume double', 'Double anvil'],
+  ],
+  thor: [
+    ['Champ de force', 'Force field'],
+    ['Attraction', 'Attraction'],
+    ['Masse orbitale', 'Orbital mass'],
+  ],
+  ragnarok: [
+    ['Éruption', 'Eruption'],
+    ['Zénith', 'Zenith'],
+    ['Couronne', 'Corona'],
+  ],
+}
+
+function migrateName(ref: Entry | Run['options'], l: number) {
+  migrateTrack(ref)
+  if (!ref.name || ref.sessionIndex != null) return
+  const track = trackById.get(ref.trackId ?? '')
+  if (track) {
+    const prefix = track.name[0] + ' · '
+    const label = ref.name.startsWith(prefix)
+      ? ref.name.slice(prefix.length)
+      : ref.name
+    const index = oldSessions[track.id].findIndex((pair) =>
+      pair.includes(label),
+    )
+    if (index < 0) return
+    ref.sessionIndex = index
+    ref.name = savedName(ref, l)
+    return
+  }
+  // Scheduled workouts in 0.6 had just a title. A saved custom workout
+  // can have the same name but will be free or carry a slot/program.
+  if (ref.free || 'slot' in ref || 'program' in ref) return
+  const label = ref.name
+  if (label === 'Marée haute' || label === 'Sillage long') {
+    ref.name = l ? 'Cardio and core' : 'Cardio et gainage'
+    return
+  }
+  for (const [id, pairs] of Object.entries(oldSessions)) {
+    const index = pairs.findIndex((pair) => pair.includes(label))
+    if (index < 0) continue
+    ref.name = trackById.get(id)!.sessions[index].name[l]
+    return
+  }
+}
+
+const retired = new Set([
+  'Marche active',
+  'Marche rapide',
+  'Vélo stationnaire',
+  'Course à pied',
+  'Fast march',
+  'Stationary bike',
+  'Running',
+])
+const sideSteps = catalog.find((ex) => ex.name[0] === 'Pas latéraux')!
+function migrateProgram(program: Program) {
+  // All retired moves used timed cardio slots. Keep the duration and zone.
+  for (const item of program.items)
+    if (retired.has(item.key)) item.key = sideSteps.name[0]
+}
+
+function migrateWorkouts(d: Data) {
   migrateTrack(d.profile)
+  for (const place of d.profile.places)
+    place.items = place.items.filter((id) => id !== 6)
+  for (const ex of d.profile.custom) ex.gear = ex.gear.filter((id) => id !== 6)
+  d.programs.forEach(migrateProgram)
   const { days, overrides } = d.profile.schedule
   for (const day of [
     ...days,
     ...Object.values(overrides ?? {}),
     ...Object.values(d.past),
   ]) {
-    migrateTrack(day)
-    day.extra?.forEach(migrateTrack)
+    for (const slot of [day, ...(day.extra ?? [])]) {
+      migrateTrack(slot)
+      if (slot.program) migrateProgram(slot.program)
+    }
   }
-  d.history.forEach(migrateTrack)
-  if (d.run?.options) migrateTrack(d.run.options)
+  d.history.forEach((entry) => migrateName(entry, d.l))
+}
+
+function migrateRun(run: Run, l: number) {
+  migrateName(run.options, l)
+  if (run.options.program) migrateProgram(run.options.program)
+  for (const [i, step] of run.steps.entries()) {
+    if (!step.ex) continue
+    step.ex.gear = step.ex.gear.filter((id) => id !== 6)
+    // Keep completed sets as performed and preserve all timer/skip indices.
+    if (
+      i >= (run.completed ?? run.index) &&
+      !step.ex.id &&
+      retired.has(step.ex.name[0])
+    )
+      step.ex = sideSteps
+  }
 }
 
 export function read(): Data {
@@ -328,7 +453,7 @@ export function read(): Data {
             }
           : value
     if (!d) return fresh()
-    migrateTracks(d)
+    migrateWorkouts(d)
     if (!validate(d)) return fresh()
     if (!d.ready)
       d.profile.personal = d.profile.personal.map(
@@ -339,6 +464,7 @@ export function read(): Data {
     const run = d.run
     if (run) {
       try {
+        migrateRun(run, d.l)
         if (
           run.date !== dateKey() ||
           !run.options ||

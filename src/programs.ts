@@ -17,7 +17,7 @@ type Session = {
   between: number
   load: number
 }
-type Track = {
+export type Track = {
   id: string
   goal: 0 | 1 | 2 | 3
   name: Pair
@@ -38,11 +38,8 @@ const squat = ['Goblet squat', 'Squats']
 const hinge = ['Soulevé de terre roumain', 'Pont fessier']
 const step = ['Montées sur banc', 'Fentes arrière']
 const surge = ['Mountain climbers', 'Montées de genoux']
-const pace = ['Vélo stationnaire', 'Marche active']
-
-const walk = ['Marche active']
+const knees = ['Montées de genoux']
 const side = ['Pas latéraux']
-const run = ['Course à pied']
 const jacks = ['Jumping jacks']
 const balance = ['Équilibre sur une jambe']
 const pull = ['Tractions lestées', 'Tractions', ...row]
@@ -83,23 +80,28 @@ const programs: Track[] = [
     minutes: 10,
     theme: ['Récupération active', 'Active recovery'],
     description: [
-      'Après la bataille, les Valkyries replient leurs ailes. Marche à ton rythme et délie tes épaules et tes hanches sans chercher la fatigue.',
-      'After battle, the Valkyries fold their wings. Walk at your own pace and loosen your shoulders and hips. Finish feeling fresh.',
+      'Délie tes articulations avec des mouvements doux.',
+      'Loosen up with gentle mobility exercises.',
     ],
     sessions: [
       {
-        name: ['Pas de brume', 'Misty steps'],
+        name: ['Mobilité debout', 'Standing mobility'],
         cue: [
-          'Marche sans forcer et déroule les épaules entre les pas.',
-          'Walk easily and loosen your shoulders between steps.',
+          'Relâche les épaules et garde les genoux souples.',
+          'Relax your shoulders and keep your knees soft.',
         ],
-        moves: [walk, ['Cercles de bras'], side, ['Rotations du buste']],
+        moves: [
+          side,
+          ['Cercles de bras'],
+          ['Rotations du buste'],
+          ['Mollets debout'],
+        ],
         rest: 18,
         between: 28,
-        load: 0.8,
+        load: 0.7,
       },
       {
-        name: ['Ancre légère', 'Light anchor'],
+        name: ['Gainage au sol', 'Floor core work'],
         cue: [
           'Au sol, expire à chaque extension et reviens doucement au centre.',
           'Exhale on each extension and return gently to centre on the floor.',
@@ -112,15 +114,15 @@ const programs: Track[] = [
         ],
         rest: 24,
         between: 36,
-        load: 0.7,
+        load: 0.8,
       },
       {
-        name: ['Lisière bleue', 'Blue horizon'],
+        name: ['Jambes et dos', 'Legs and back'],
         cue: [
-          'Alterne appuis et mouvements de rappel sans chercher la fatigue.',
-          'Alternate light steps and familiar movements. Finish feeling fresh.',
+          'Fléchis peu les genoux et soulève le bassin en douceur.',
+          'Keep the squats shallow and lift your hips gently.',
         ],
-        moves: [side, ['Mollets debout'], ['Ange inversé'], walk],
+        moves: [side, ['Squats'], ['Ange inversé'], ['Pont fessier']],
         rest: 20,
         between: 32,
         load: 0.85,
@@ -134,42 +136,42 @@ const programs: Track[] = [
     minutes: 35,
     theme: ['Endurance fondamentale (zone 2)', 'Aerobic base (Zone 2)'],
     description: [
-      'Fais le tour des remparts d’Asgard à pied ou à vélo. Garde une allure régulière qui te permet de parler tout au long de la séance.',
-      'Patrol the walls of Asgard on foot or by bike. Settle into a steady pace that lets you hold a conversation throughout.',
+      'Travaille ton souffle à une allure qui te permet de parler.',
+      'Build stamina at a pace that lets you talk.',
     ],
     sessions: [
       {
-        name: ['Courant calme', 'Calm current'],
+        name: ['Cardio sans saut', 'Low-impact cardio'],
         cue: [
-          'Enchaîne les blocs sans accélérer. Respire régulièrement.',
-          'Link the blocks without speeding up. Keep your breathing steady.',
+          'Lève un genou à la fois sans sauter et garde un souffle régulier.',
+          'Lift one knee at a time without jumping and breathe steadily.',
         ],
-        moves: [pace],
+        moves: [side, knees, ['Mollets debout']],
+        rest: 0,
+        between: 0,
+        load: 0.9,
+      },
+      {
+        name: ['Squats et appuis', 'Squats and footwork'],
+        cue: [
+          'Fais les squats lentement et relâche les jambes sur les pas latéraux.',
+          'Squat slowly and loosen your legs on the side steps.',
+        ],
+        moves: [knees, ['Squats'], side],
         rest: 0,
         between: 0,
         load: 1,
       },
       {
-        name: ['Rive à rive', 'Shore to shore'],
+        name: ['Fentes et cardio', 'Lunges and cardio'],
         cue: [
-          'Marche puis change de direction en gardant le même souffle.',
-          'Walk, then change direction while keeping your breathing steady.',
+          'Alterne les jambes sur les fentes et ralentis si le souffle s’accélère.',
+          'Alternate legs on lunges and slow down if your breathing speeds up.',
         ],
-        moves: [walk, side],
+        moves: [side, ['Fentes arrière'], ['Mollets debout'], knees],
         rest: 0,
         between: 0,
-        load: 0.75,
-      },
-      {
-        name: ['Grand large', 'Open sea'],
-        cue: [
-          'Ralentis pendant les pas latéraux et retrouve ensuite ta cadence.',
-          'Ease off on the side steps, then return to your rhythm.',
-        ],
-        moves: [side, pace],
-        rest: 0,
-        between: 0,
-        load: 1.25,
+        load: 1.1,
       },
     ],
   },
@@ -180,12 +182,12 @@ const programs: Track[] = [
     minutes: 12,
     theme: ['HIIT / Fractionné court', 'HIIT / Short intervals'],
     description: [
-      'Change de rythme aussi vite que Loki change de forme. Accélère sur de courts intervalles et reprends ton souffle entre les efforts.',
-      'Loki changes shape in an instant. Speed up for short intervals and catch your breath between bursts.',
+      'Alterne efforts explosifs et pauses courtes.',
+      'Alternate explosive efforts with short breaks.',
     ],
     sessions: [
       {
-        name: ['Départ éclair', 'Flash start'],
+        name: ['Intervalles et sauts', 'Jump intervals'],
         cue: [
           'Accélère dès le signal et profite de chaque repos.',
           'Accelerate on the signal and use each break to recover.',
@@ -196,18 +198,18 @@ const programs: Track[] = [
         load: 0.8,
       },
       {
-        name: ['Appuis rapides', 'Fast feet'],
+        name: ['Genoux et sauts', 'High knees and jumps'],
         cue: [
           'Enchaîne les pas courts. Change de direction au signal.',
           'Take quick short steps. Switch direction on the signal.',
         ],
-        moves: [side, ['Montées de genoux'], jacks],
+        moves: [side, knees, jacks],
         rest: 24,
         between: 45,
         load: 1,
       },
       {
-        name: ['Rafale jumelle', 'Twin burst'],
+        name: ['Sauts et appuis', 'Jumps and footwork'],
         cue: [
           'Répète deux efforts vifs en gardant des appuis précis.',
           'Repeat two quick efforts while keeping your footwork precise.',
@@ -226,12 +228,12 @@ const programs: Track[] = [
     minutes: 15,
     theme: ['Mobilité / Gainage / Équilibre', 'Mobility / Core / Balance'],
     description: [
-      'Inspire-toi des chats qui tirent le char de Freya. Passe d’un appui à l’autre en souplesse et garde le tronc stable.',
-      'Take a cue from the cats that draw Freya’s chariot. Shift your weight smoothly and keep your core steady.',
+      'Renforce ton équilibre en stabilisant le tronc.',
+      'Build balance by keeping your core steady.',
     ],
     sessions: [
       {
-        name: ['Axe incliné', 'Tilted axis'],
+        name: ['Équilibre et planche', 'Balance and plank'],
         cue: [
           'Stabilise le regard et change de jambe à mi-temps.',
           'Steady your gaze and switch legs halfway.',
@@ -242,7 +244,7 @@ const programs: Track[] = [
         load: 1.1,
       },
       {
-        name: ['Diagonales', 'Diagonals'],
+        name: ['Hanches et gainage', 'Hips and core'],
         cue: [
           'Garde le bassin stable pendant les mouvements opposés.',
           'Steady your hips as opposite limbs move.',
@@ -258,7 +260,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Point fixe', 'Fixed point'],
+        name: ['Stabilité des épaules', 'Shoulder stability'],
         cue: [
           'Résiste à la rotation et alterne lentement les appuis.',
           'Resist rotation and shift your weight slowly.',
@@ -285,12 +287,12 @@ const programs: Track[] = [
       'General cardio / Return to training',
     ],
     description: [
-      'Retrouve tes repères à Midgard, le monde des humains. Alterne cardio et renforcement léger pour reprendre un rythme régulier.',
-      'Find your footing in Midgard, the human realm. Alternate cardio and light strength work to ease back into a routine.',
+      'Reprends le sport avec du cardio et du renforcement léger.',
+      'Ease back into training with cardio and light strength work.',
     ],
     sessions: [
       {
-        name: ['Arc boréal', 'Northern arc'],
+        name: ['Corps entier et cardio', 'Full body and cardio'],
         cue: [
           'Alterne le haut et le bas du corps. Garde le même rythme à chaque tour.',
           'Alternate upper and lower body. Keep each round at the same pace.',
@@ -301,7 +303,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Écho des crêtes', 'Ridge echo'],
+        name: ['Appuis et gainage', 'Footwork and core'],
         cue: [
           'Garde le bassin stable sur les appuis alternés. Relance sur les intervalles cardio.',
           'Keep your hips steady on alternating steps. Pick up the pace on cardio intervals.',
@@ -319,7 +321,7 @@ const programs: Track[] = [
         load: 0.9,
       },
       {
-        name: ['Méridien rouge', 'Red meridian'],
+        name: ['Dos, hanches et fentes', 'Back, hips and lunges'],
         cue: [
           'Travaille le dos et les hanches en contrôlant chaque retour.',
           'Work your back and hips, controlling the return of each rep.',
@@ -328,7 +330,7 @@ const programs: Track[] = [
           ['Tractions', ...row],
           hinge,
           ['Touches épaules'],
-          pace,
+          knees,
           ['Développé au sol', ...push],
           ['Fentes arrière'],
         ],
@@ -343,41 +345,41 @@ const programs: Track[] = [
     goal: 2,
     name: ['Bifrost', 'Bifrost'],
     minutes: 50,
-    theme: ['Sortie longue / Volume', 'Long sessions / Training volume'],
+    theme: ['Circuits longs / Volume', 'Long circuits / Training volume'],
     description: [
-      'Franchis le pont arc-en-ciel qui relie Midgard à Asgard. Alterne course, marche et circuits longs en gardant du souffle pour la traversée.',
-      'Cross the rainbow bridge from Midgard to Asgard. Alternate running, walking and longer circuits, saving energy for the far side.',
+      'Développe ton endurance sur des circuits longs.',
+      'Build endurance with long circuits.',
     ],
     sessions: [
       {
-        name: ['Plaine rouge', 'Red plain'],
+        name: ['Cardio et mollets', 'Cardio and calves'],
         cue: [
-          'Alterne course régulière et marche active sur chaque boucle.',
-          'Alternate steady running and brisk walking on each lap.',
+          'Garde la même cadence sur les montées de genoux à chaque tour.',
+          'Keep the same high knee rhythm each round.',
         ],
-        moves: [run, walk],
+        moves: [knees, ['Squats'], side, ['Mollets debout']],
         rest: 18,
-        between: 25,
+        between: 30,
         load: 1,
       },
       {
-        name: ['Montée continue', 'Steady climb'],
+        name: ['Endurance des jambes', 'Leg endurance'],
         cue: [
           'Garde du souffle pour les jambes après chaque bloc cardio.',
           'Save energy for leg work after each cardio block.',
         ],
-        moves: [pace, step, run, ['Mollets debout']],
+        moves: [jacks, step, knees, ['Pont fessier'], ['Mollets debout']],
         rest: 18,
         between: 40,
         load: 1.1,
       },
       {
-        name: ['Traversée', 'Crossing'],
+        name: ['Circuit corps entier', 'Full-body circuit'],
         cue: [
-          'Cours à allure constante puis termine le tour par un circuit complet.',
-          'Run at a constant pace and finish each lap with a full circuit.',
+          'Dose les efforts cardio pour tenir la planche en fin de tour.',
+          'Pace your cardio efforts so you can hold the plank at the end of each round.',
         ],
-        moves: [run, squat, push, row, walk, ['Planche']],
+        moves: [surge, squat, push, row, jacks, ['Planche']],
         rest: 20,
         between: 50,
         load: 1.25,
@@ -391,12 +393,12 @@ const programs: Track[] = [
     minutes: 18,
     theme: ['Endurance musculaire / EMOM', 'Muscular endurance / EMOM'],
     description: [
-      'Tiens la cadence du loup Fenrir. Commence un exercice au poids du corps au début de chaque minute et récupère le temps restant.',
-      'Keep pace with Fenrir the wolf. Start a bodyweight exercise at the top of each minute and rest for the remaining seconds.',
+      'Commence un exercice à chaque minute et récupère le temps restant.',
+      'Start a move every minute and rest for the remaining seconds.',
     ],
     sessions: [
       {
-        name: ['Pression haute', 'High pressure'],
+        name: ['Haut du corps', 'Upper body'],
         cue: [
           'Alterne poussée, tirage et gainage à cadence constante.',
           'Alternate pushing, pulling and core work at a steady pace.',
@@ -407,7 +409,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Sol brûlant', 'Hot ground'],
+        name: ['Jambes et fessiers', 'Legs and glutes'],
         cue: [
           'Garde la même amplitude sur chaque minute de jambes.',
           'Maintain the same range of motion each minute of leg work.',
@@ -418,7 +420,7 @@ const programs: Track[] = [
         load: 1.1,
       },
       {
-        name: ['Fournaise', 'Furnace'],
+        name: ['Gainage et renforcement', 'Core and strength'],
         cue: [
           'Répète les quatre minutes sans précipiter les transitions.',
           'Repeat the four minutes without rushing transitions.',
@@ -437,12 +439,12 @@ const programs: Track[] = [
     minutes: 30,
     theme: ['Hypertrophie structurée', 'Structured hypertrophy'],
     description: [
-      'Dans la grande salle du Valhalla, les guerriers s’entraînent chaque jour. Pour développer tes muscles, contrôle chaque répétition et respecte les repos entre les séries.',
-      'In the great hall of Valhalla, warriors train every day. Build muscle with controlled reps and timed rests between sets.',
+      'Développe tes muscles avec des répétitions contrôlées.',
+      'Build muscle with controlled reps.',
     ],
     sessions: [
       {
-        name: ['Voûte de fer', 'Iron arch'],
+        name: ['Poussée et tirage', 'Push and pull'],
         cue: [
           'Alterne poussée et tirage. Marque une courte pause en haut du tirage.',
           'Alternate pushing and pulling. Pause briefly at the top of each pull.',
@@ -459,7 +461,7 @@ const programs: Track[] = [
         load: 0.9,
       },
       {
-        name: ['Socle ardent', 'Burning base'],
+        name: ['Bas du corps', 'Lower body'],
         cue: [
           'Contrôle la descente sur les jambes et pousse dans les talons pour remonter.',
           'Control the lowering phase and drive through your heels to rise.',
@@ -476,7 +478,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Enclume double', 'Double anvil'],
+        name: ['Renforcement complet', 'Full-body strength'],
         cue: [
           'Enchaîne deux paires de mouvements puis stabilise le tronc.',
           'Link two pairs of movements, then steady your core.',
@@ -501,12 +503,12 @@ const programs: Track[] = [
     minutes: 35,
     theme: ['Force pure', 'Pure strength'],
     description: [
-      'Pour soulever Mjöllnir, le marteau de Thor, mise sur des séries courtes. Choisis une charge maîtrisée et prends un long repos avant la série suivante.',
-      'To lift Mjolnir, Thor’s hammer, focus on short sets. Choose a heavy load you can control and take a long rest before the next set.',
+      'Gagne en force avec des séries courtes et de longs repos.',
+      'Build strength with short sets and long rests.',
     ],
     sessions: [
       {
-        name: ['Champ de force', 'Force field'],
+        name: ['Squat, tirage et poussée', 'Squat, pull and press'],
         cue: [
           'Choisis une charge maîtrisée. Repose-toi entre chaque série courte.',
           'Choose a load you can control. Rest between short sets.',
@@ -517,7 +519,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Attraction', 'Attraction'],
+        name: ['Dos, bras et hanches', 'Back, arms and hips'],
         cue: [
           'Tire sans élan puis contrôle la descente sur les poussées.',
           'Pull without swinging and control the descent on presses.',
@@ -528,7 +530,7 @@ const programs: Track[] = [
         load: 0.8,
       },
       {
-        name: ['Masse orbitale', 'Orbital mass'],
+        name: ['Poussée, jambes et dos', 'Press, legs and back'],
         cue: [
           'Stabilise les appuis avant de pousser. Termine par un tirage strict.',
           'Set your stance before pressing. Finish with a strict pull.',
@@ -550,12 +552,12 @@ const programs: Track[] = [
       'Peak intensity / Personal record tests (PR)',
     ],
     description: [
-      'Au son du cor de Heimdall, le Ragnarök commence. Compte tes répétitions sur un seul effort chronométré et compare tes records à mouvement et durée identiques.',
-      'Heimdall’s horn signals the start of Ragnarök. Count your reps in one timed effort and compare personal records for the same movement and duration.',
+      'Bats ton record de répétitions sur un effort chronométré.',
+      'Beat your rep record in a single timed effort.',
     ],
     sessions: [
       {
-        name: ['Éruption', 'Eruption'],
+        name: ['Test de pompes', 'Push-up test'],
         cue: [
           'Compte les pompes complètes et arrête dès que tu perds l’alignement.',
           'Count full push-ups and stop when you lose alignment.',
@@ -566,7 +568,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Zénith', 'Zenith'],
+        name: ['Test de squats', 'Squat test'],
         cue: [
           'Compte les squats réguliers avec la même profondeur à chaque répétition.',
           'Count steady squats at the same depth on each rep.',
@@ -577,7 +579,7 @@ const programs: Track[] = [
         load: 1,
       },
       {
-        name: ['Couronne', 'Corona'],
+        name: ['Test de tirage', 'Pull test'],
         cue: [
           'Compte les tirages stricts sans élan.',
           'Count strict pulls without swinging.',
@@ -601,7 +603,7 @@ const phases = [
     testSeconds: 30,
     strengthReps: 0,
     density: 0,
-    name: ['Repères', 'Baseline'],
+    name: ['Découverte', 'Discovery'],
     load: 1,
     recovery: 0,
   },
@@ -664,6 +666,18 @@ export function slotName(p: Profile, date: string, slot: Slot, l: number) {
   if (slot.program) return slot.program.name
   const { track, session } = workoutFor(p, date, slot)
   return track.name[l] + ' · ' + session.name[l]
+}
+
+// A completed workout keeps its own position, even after schedule changes.
+export function savedName(
+  ref: { trackId?: string; sessionIndex?: number; name?: string },
+  l: number,
+) {
+  const track = ref.trackId && trackById.get(ref.trackId)
+  const session = track && track.sessions[ref.sessionIndex ?? -1]
+  return track && session
+    ? track.name[l] + ' · ' + session.name[l]
+    : (ref.name ?? '')
 }
 
 const builtins = new Map(catalog.map((ex) => [ex.name[0], ex]))

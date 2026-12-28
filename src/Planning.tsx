@@ -1,3 +1,4 @@
+import { ProgramSessions } from './ProgramSessions'
 import { generate, optionsFor } from './engine'
 import {
   goals,
@@ -6,6 +7,7 @@ import {
   workoutFor,
   tracks,
   slotName,
+  savedName,
 } from './programs'
 import { circuitPlan, type Program } from './circuit'
 import { pending, type Entry } from './storage'
@@ -571,7 +573,7 @@ function DayWorkout({
           {entries.map((entry, i) => (
             <WorkoutRow
               key={i}
-              name={entry.name}
+              name={savedName(entry, l)}
               duration={clock(entry.elapsed)}
             >
               <p>
@@ -712,18 +714,7 @@ export function WeekView(
         {about && (
           <Modal title={track.name[l]} close={() => explain(false)}>
             <p>{track.description[l]}</p>
-            <p>
-              {t(
-                'Trois séances alternent sur quatre phases. Prends tes repères, augmente le volume puis la densité, et termine par une phase plus légère.',
-                'Three workouts rotate over four phases. Establish a baseline, build volume and density, then finish with a lighter phase.',
-              )}
-            </p>
-            {track.sessions.map((session) => (
-              <div key={session.name[0]}>
-                <strong>{session.name[l]}</strong>
-                <p>{session.cue[l]}</p>
-              </div>
-            ))}
+            <ProgramSessions p={p} l={l} t={t} track={track} />
             <button onClick={() => explain(false)}>
               {t('Fermer', 'Close')}
             </button>
