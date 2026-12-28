@@ -1,14 +1,19 @@
 package app.hyvolt.fitness;
 
-import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
-import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.IntentCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -16,9 +21,11 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
@@ -44,7 +51,7 @@ public class ApkUpdater extends Plugin {
     }
 
     @PluginMethod
-    public void install(PluginCall call) {
+    public void prepare(PluginCall call) {
         String url = call.getString("url", "");
         if (!url.startsWith(PREFIX) ||
             !url.substring(PREFIX.length()).matches("(?i)[a-z0-9._+-]+/[a-z0-9._+-]+\\.apk")) {
@@ -55,7 +62,7 @@ public class ApkUpdater extends Plugin {
             try {
                 String version = call.getString("version", "").replaceFirst("^[vV]", "");
                 File target = apk();
-                // A refused permission or a cancelled installation can be retried offline.
+                // Reuse a verified download after a denied permission or cancelled installation.
                 if (!matches(target, version)) {
                     File directory = target.getParentFile();
                     if (!directory.isDirectory() && !directory.mkdirs()) {
@@ -74,7 +81,9 @@ public class ApkUpdater extends Plugin {
                         partial.delete();
                     }
                 }
-                getActivity().runOnUiThread(() -> launch(call, true));
+                JSObject result = new JSObject();
+                result.put("needsPermission", !canInstall());
+                call.resolve(result);
             } catch (Exception e) {
                 call.reject("APK download or verification failed", e);
             }
@@ -144,45 +153,191 @@ public class ApkUpdater extends Plugin {
             Arrays.equals(installed.signatures, candidate.signatures);
     }
 
-    private void launch(PluginCall call, boolean requestPermission) {
-        try {
-            String id = getContext().getPackageName();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                !getContext().getPackageManager().canRequestPackageInstalls()) {
-                if (!requestPermission) {
-                    call.reject("Install permission denied", "PERMISSION");
+    private boolean canInstall() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            getContext().getPackageManager().canRequestPackageInstalls();
+    }
+
+    @PluginMethod
+    public void requestPermission(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (canInstall()) {
+                    call.resolve();
                     return;
                 }
-                progress("permission", 0, 0);
-                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + id));
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.fromParts("package", getContext().getPackageName(), null));
                 startActivityForResult(call, settings, "permissionReturned");
-                return;
+            } catch (RuntimeException e) {
+                call.reject("Install settings unavailable", "PERMISSION", e);
             }
-            progress("installing", 0, 0);
-            Uri uri = FileProvider.getUriForFile(getContext(), id + ".fileprovider", apk());
-            Intent install = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .putExtra(Intent.EXTRA_RETURN_RESULT, true);
-            startActivityForResult(call, install, "installerReturned");
-        } catch (RuntimeException e) {
-            call.reject("Installer unavailable", e);
-        }
+        });
     }
 
     @ActivityCallback
     private void permissionReturned(PluginCall call, ActivityResult result) {
-        if (call != null) launch(call, false);
+        // Settings does not return a reliable result code.
+        if (call == null) return;
+        if (canInstall()) call.resolve();
+        else call.reject("Install permission denied", "PERMISSION");
     }
 
-    @ActivityCallback
-    private void installerReturned(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        if (result.getResultCode() == Activity.RESULT_OK) call.resolve();
-        else call.reject("Installation cancelled", "CANCELLED");
+    @PluginMethod
+    public void install(PluginCall call) {
+        worker.execute(() -> {
+            try {
+                if (!canInstall()) {
+                    call.reject("Install permission denied", "PERMISSION");
+                    return;
+                }
+                // The user may have left the app between preparation and installation.
+                File file = apk();
+                if (!matches(file, call.getString("version", "").replaceFirst("^[vV]", ""))) {
+                    call.reject("Incompatible APK", "INVALID");
+                    return;
+                }
+                writeSession(call, file);
+            } catch (Exception e) {
+                call.reject("Could not prepare installation", e);
+            }
+        });
+    }
+
+    private PackageInstaller installer() {
+        return getContext().getPackageManager().getPackageInstaller();
+    }
+
+    private void writeSession(PluginCall call, File file) throws IOException {
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(getContext().getPackageName());
+        params.setSize(file.length());
+        int id = installer().createSession(params);
+        try (PackageInstaller.Session session = installer().openSession(id);
+             InputStream in = new FileInputStream(file);
+             OutputStream out = session.openWrite("base.apk", 0, file.length())) {
+            byte[] buffer = new byte[32768];
+            for (int n; (n = in.read(buffer)) != -1;) {
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Interrupted");
+                out.write(buffer, 0, n);
+            }
+            session.fsync(out);
+        } catch (IOException | RuntimeException e) {
+            abandon(id);
+            throw e;
+        }
+        getActivity().runOnUiThread(() -> commit(call, id));
+    }
+
+    // Receiver, session state and activity launches stay on the main thread.
+    private PluginCall activeCall;
+    private int sessionId = -1;
+    private Intent confirmation;
+    private boolean resumed;
+    private boolean destroyed;
+
+    private void commit(PluginCall call, int id) {
+        if (destroyed || activeCall != null) {
+            abandon(id);
+            call.reject("Installation unavailable");
+            return;
+        }
+        try (PackageInstaller.Session session = installer().openSession(id)) {
+            String action = getContext().getPackageName() + ".INSTALL_STATUS." + id;
+            Intent status = new Intent(action).setPackage(getContext().getPackageName());
+            // PackageInstaller fills in the status and confirmation intent on each delivery.
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0;
+            PendingIntent callback = PendingIntent.getBroadcast(getContext(), id, status, flags);
+            ContextCompat.registerReceiver(getContext(), receiver, new IntentFilter(action),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+            activeCall = call;
+            sessionId = id;
+            session.commit(callback.getIntentSender());
+        } catch (IOException | RuntimeException e) {
+            if (activeCall != null) clearSession();
+            abandon(id);
+            call.reject("Cannot start installer", e);
+        }
+    }
+
+    private final BroadcastReceiver receiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (activeCall == null ||
+                intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return;
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                confirmation = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent.class);
+                if (confirmation == null) {
+                    confirmationFailed();
+                } else {
+                    showConfirmation();
+                }
+                return;
+            }
+            PluginCall call = activeCall;
+            clearSession();
+            if (status == PackageInstaller.STATUS_SUCCESS) call.resolve();
+            else if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
+                call.reject("Installation cancelled", "CANCELLED");
+            else if (status == PackageInstaller.STATUS_FAILURE_INVALID ||
+                     status == PackageInstaller.STATUS_FAILURE_CONFLICT ||
+                     status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
+                call.reject("Incompatible APK", "INVALID");
+            else if (status == PackageInstaller.STATUS_FAILURE_BLOCKED)
+                call.reject("Installation blocked", "BLOCKED");
+            else call.reject("Installation failed");
+        }
+    };
+
+    private void showConfirmation() {
+        if (!resumed || confirmation == null) return;
+        Intent intent = confirmation;
+        confirmation = null;
+        try {
+            getActivity().startActivity(intent);
+        } catch (RuntimeException e) {
+            confirmationFailed();
+        }
+    }
+
+    private void confirmationFailed() {
+        PluginCall call = activeCall;
+        abandon(sessionId);
+        clearSession();
+        call.reject("Confirmation unavailable", "BLOCKED");
+    }
+
+    private void abandon(int id) {
+        try {
+            installer().abandonSession(id);
+        } catch (RuntimeException ignored) {
+            // The system may already have removed the session.
+        }
+    }
+
+    private void clearSession() {
+        getContext().unregisterReceiver(receiver);
+        activeCall = null;
+        confirmation = null;
+        sessionId = -1;
+    }
+
+    @Override protected void handleOnResume() {
+        resumed = true;
+        showConfirmation();
+    }
+
+    @Override protected void handleOnPause() {
+        resumed = false;
     }
 
     @Override protected void handleOnDestroy() {
+        destroyed = true;
         worker.shutdownNow();
+        if (activeCall != null) {
+            abandon(sessionId);
+            clearSession();
+        }
     }
 }

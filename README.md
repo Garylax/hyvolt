@@ -35,9 +35,11 @@ La dernière commande suppose un téléphone connecté avec débogage USB autori
 
 ## Mises à jour Android
 
-Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si une version plus récente dispose d’un APK, « Mise à jour en cours » bloque l’accès, le téléchargement démarre et HYVOLT ouvre l’installateur. Android peut demander d’autoriser cette source puis de confirmer l’installation. Après une interruption, « Réessayer » reprend avec l’APK en cache s’il est valide. Sans réseau, HYVOLT reste utilisable si aucune mise à jour obligatoire n’a déjà été détectée.
+Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si un nouvel APK est disponible, HYVOLT le télécharge et vérifie son identifiant, sa version et sa signature. Sans réseau au démarrage, l’application reste utilisable.
 
-Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.7.0-alpha.7` correspond par exemple à `versionName "0.7.0-alpha.7"` et `versionCode 11`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
+Sur Android 8 et plus, si nécessaire, « Ouvrir les réglages » mène à l’autorisation d’installation propre à HYVOLT. Au retour, l’application vérifie l’autorisation et reprend automatiquement. Un court message précède la confirmation système. HYVOLT utilise une session `PackageInstaller` pour ouvrir cette confirmation sans sélecteur d’application. Après un refus ou une annulation, « Réessayer » réutilise l’APK en cache s’il est toujours valide.
+
+Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.7.1-alpha.7` correspond par exemple à `versionName "0.7.1-alpha.7"` et `versionCode 12`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
 
 ## Essai rapide
 

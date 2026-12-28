@@ -15,11 +15,11 @@ const options = (planet: string, rotation = 0) => ({
 })
 
 it('publie les mêmes numéros de version côté web, npm et Android', () => {
-  expect(version).toBe('0.7.0-alpha.7')
+  expect(version).toBe('0.7.1-alpha.7')
   const manifest = JSON.parse(lock)
   expect(manifest.version).toBe(version)
   expect(manifest.packages[''].version).toBe(version)
-  expect(gradle).toMatch(/^\s*versionCode 11$/m)
+  expect(gradle).toMatch(/^\s*versionCode 12$/m)
   expect(gradle).toContain('versionName "' + version + '"')
 })
 
