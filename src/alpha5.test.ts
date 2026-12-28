@@ -10,33 +10,27 @@ import { checkUpdates, version } from './releases'
 import { useAndroidUpdate } from './Update'
 import { Account } from './Account'
 
-const { prepare, requestPermission, install, addListener, remove } = vi.hoisted(
-  () => {
-    const remove = vi.fn()
-    return {
-      prepare: vi.fn(),
-      requestPermission: vi.fn(),
-      install: vi.fn(),
-      addListener: vi.fn(
-        async (
-          _event: string,
-          _listener: (data: {
-            phase: string
-            written: number
-            size: number
-          }) => void,
-        ) => ({ remove }),
-      ),
-      remove,
-    }
-  },
-)
+const { install, addListener, remove } = vi.hoisted(() => {
+  const remove = vi.fn()
+  return {
+    install: vi.fn(),
+    addListener: vi.fn(
+      async (
+        _event: string,
+        _listener: (data: {
+          phase: string
+          written: number
+          size: number
+        }) => void,
+      ) => ({ remove }),
+    ),
+    remove,
+  }
+})
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: () => 'android' },
   registerPlugin: (name: string) =>
-    name === 'ApkUpdater'
-      ? { prepare, requestPermission, install, addListener }
-      : {},
+    name === 'ApkUpdater' ? { install, addListener } : {},
 }))
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
@@ -101,10 +95,10 @@ function Root() {
   const { screen, notice } = useAndroidUpdate((fr) => fr)
   return screen ?? createElement('div', null, 'Accueil', notice)
 }
-it('affiche la progression native et libère l’accueil en cas de perte du réseau', async () => {
+it('affiche la progression native puis les étapes Android sans ouvrir de lien', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(release(tag, url))))
-  prepare.mockImplementationOnce(() => new Promise(() => {}))
+  install.mockImplementationOnce(() => new Promise(() => {}))
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(createElement(Root)))
@@ -122,74 +116,15 @@ it('affiche la progression native et libère l’accueil en cas de perte du rés
   expect(container.textContent).toContain('1.0 Mo')
   act(() => progress({ phase: 'verifying', written: 0, size: 0 }))
   expect(container.textContent).toContain('Vérification de l’APK')
+  act(() => progress({ phase: 'permission', written: 0, size: 0 }))
+  expect(container.textContent).toContain('Autorise HYVOLT')
+  act(() => progress({ phase: 'installing', written: 0, size: 0 }))
+  expect(container.textContent).toContain('Confirme l’installation')
   expect(container.querySelector('button, a')).toBeNull()
   act(() => window.dispatchEvent(new Event('offline')))
   expect(container.textContent).toBe('Accueil')
   await act(async () => root.unmount())
   expect(remove).toHaveBeenCalledTimes(1)
-})
-
-it('explique l’autorisation avant les réglages puis reprend automatiquement sans nouveau téléchargement', async () => {
-  vi.useFakeTimers()
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(release(tag, url))))
-  prepare.mockResolvedValueOnce({ needsPermission: true })
-  let grant!: () => void
-  requestPermission.mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        grant = resolve
-      }),
-  )
-  install.mockResolvedValueOnce(undefined)
-  const container = document.createElement('div')
-  const root = createRoot(container)
-  await act(async () => root.render(createElement(Root)))
-  expect(container.textContent).toContain('Autorise HYVOLT')
-  expect(container.textContent).toContain('Play Store')
-  expect(container.textContent).toContain('une seule fois')
-  expect(container.textContent).toContain('Autoriser depuis cette source')
-  const button = container.querySelector('button')!
-  expect(button.textContent).toContain('Ouvrir les réglages')
-  expect(requestPermission).not.toHaveBeenCalled()
-  await act(async () => button.click())
-  expect(button.disabled).toBe(true)
-  await act(async () => vi.advanceTimersByTimeAsync(10000).then(() => {}))
-  expect(requestPermission).toHaveBeenCalledTimes(1)
-  expect(install).not.toHaveBeenCalled()
-  await act(async () => grant())
-  expect(container.textContent).toContain('Confirme l’installation')
-  expect(container.textContent).toContain('hors Play Store')
-  expect(container.textContent).toContain('Mettre à jour')
-  expect(container.querySelector('button, a')).toBeNull()
-  expect(install).not.toHaveBeenCalled()
-  await act(async () => vi.advanceTimersByTimeAsync(4000).then(() => {}))
-  expect(prepare).toHaveBeenCalledExactlyOnceWith({ url, version: tag })
-  expect(install).toHaveBeenCalledExactlyOnceWith({ version: tag })
-  expect(container.textContent).toBe('Accueil')
-  act(() => root.unmount())
-})
-
-it('saute les réglages si déjà autorisé et attend le retour au premier plan avant de lancer Android', async () => {
-  vi.useFakeTimers()
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(release(tag, url))))
-  prepare.mockResolvedValueOnce({ needsPermission: false })
-  install.mockRejectedValueOnce({ code: 'BLOCKED' })
-  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
-  const container = document.createElement('div')
-  const root = createRoot(container)
-  await act(async () => root.render(createElement(Root)))
-  expect(container.textContent).toContain('Confirme l’installation')
-  expect(requestPermission).not.toHaveBeenCalled()
-  await act(async () => vi.advanceTimersByTimeAsync(5000).then(() => {}))
-  expect(install).not.toHaveBeenCalled()
-  hidden.mockReturnValue(false)
-  document.dispatchEvent(new Event('visibilitychange'))
-  await act(async () => vi.advanceTimersByTimeAsync(4000).then(() => {}))
-  expect(install).toHaveBeenCalledTimes(1)
-  expect(container.textContent).toContain('Android a bloqué')
-  act(() => root.unmount())
 })
 
 it('ignore un ancien verrou au redémarrage hors ligne, sans requête', async () => {
@@ -246,29 +181,22 @@ it('permet de réessayer après un refus sans bloquer ni mémoriser la mise à j
       .mockResolvedValueOnce(response(release(tag, url)))
       .mockRejectedValue(new Error('offline')),
   )
-  vi.useFakeTimers()
-  prepare
-    .mockResolvedValueOnce({ needsPermission: true })
-    .mockResolvedValueOnce({ needsPermission: false })
-  requestPermission.mockRejectedValueOnce({ code: 'PERMISSION' })
-  install.mockRejectedValueOnce({ code: 'CANCELLED' })
+  install
+    .mockRejectedValueOnce({ code: 'PERMISSION' })
+    .mockRejectedValueOnce({ code: 'CANCELLED' })
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(createElement(Root)))
-  expect(prepare).toHaveBeenCalledExactlyOnceWith({ url, version: tag })
-  await act(async () => container.querySelector('button')!.click())
-  expect(install).not.toHaveBeenCalled()
+  expect(install).toHaveBeenCalledExactlyOnceWith({ url, version: tag })
   expect(container.textContent).toContain('Accueil')
   expect(container.querySelector('[role=alert]')?.textContent).toContain(
     'Autorise',
   )
   await act(async () => container.querySelector('button')!.click())
-  await act(async () => vi.advanceTimersByTimeAsync(4000).then(() => {}))
   expect(container.textContent).toContain('Installation interrompue')
   expect(localStorage.getItem('hyvolt.updateRequired')).toBeNull()
   await act(async () => root.render(createElement(Root, { key: 'reload' })))
-  expect(prepare).toHaveBeenCalledTimes(2)
-  expect(install).toHaveBeenCalledTimes(1)
+  expect(install).toHaveBeenCalledTimes(2)
   expect(container.textContent).toBe('Accueil')
   act(() => root.unmount())
 })

@@ -1,5 +1,5 @@
 import { catalog, type Exercise } from './catalog'
-import { defaultPlanet, movements, workoutFor } from './programs'
+import { defaultTrackId, movements, workoutFor } from './programs'
 import { dateKey, weekday, offset, type Slot, type Schedule } from './schedule'
 export const initial = {
   goal: 0,
@@ -28,7 +28,7 @@ export const initial = {
   progress: 0,
   custom: [] as Exercise[],
 }
-export type Profile = typeof initial & { planet?: string }
+export type Profile = typeof initial & { trackId?: string }
 export type Options = Slot & {
   rotation?: number
   zone: number
@@ -55,7 +55,8 @@ export function optionsFor(
     zone: program?.zone ?? -1,
     intensity: program?.intensity ?? intensity(p),
     name: program?.name,
-    planet: slot.planet ?? (!free && !program ? defaultPlanet(p) : undefined),
+    trackId:
+      slot.trackId ?? (!free && !program ? defaultTrackId(p) : undefined),
   }
 }
 
@@ -74,7 +75,8 @@ export function adaptation(
   difficulty: number,
   reduce: boolean,
 ) {
-  const delta = reduce ? Math.min(-1, 3 - difficulty) : 3 - difficulty
+  const change = [3, 1, 0, -1, -3][difficulty - 1]
+  const delta = reduce ? Math.min(-1, change) : change
   return Math.min(3, Math.max(-3, progress + delta)) - progress
 }
 
@@ -170,24 +172,24 @@ function programTarget(
     reps: 0,
   })
   switch (track.id) {
-    case 'sun':
+    case 'ragnarok':
       return { ...timed(phase.testSeconds), interval: 'test' }
-    case 'venus': {
+    case 'fenrir': {
       const effort = seconds(25) + o.intensity * 3 + phase.density * 5
       return { ...timed(Math.max(15, Math.min(50, effort))), interval: 'emom' }
     }
-    case 'mercury':
+    case 'loki':
       return timed(Math.max(8, Math.min(30, seconds(18) + o.intensity * 2)))
-    case 'neptune':
+    case 'asgard':
       return timed(seconds(180) + phase.density * 30)
-    case 'mars':
+    case 'bifrost':
       if (ex.zone === 4)
         return timed(
           seconds(ex.name[0] === 'Course à pied' ? 300 : 90) +
             phase.density * 30,
         )
       break
-    case 'jupiter': {
+    case 'thor': {
       const limit =
         Math.round(4 * session.load) + phase.strengthReps + p.progress
       const step = target(p, o, ex, load)
@@ -199,10 +201,10 @@ function programTarget(
   return target(p, o, ex, load)
 }
 
-export function compatibleVariant(planet: string | undefined, ex: Exercise) {
-  if (planet === 'sun') return !ex.timed
-  if (planet === 'venus') return !ex.gear.length
-  if (ex.zone === 4 && ['mercury', 'neptune', 'mars'].includes(planet ?? ''))
+export function compatibleVariant(trackId: string | undefined, ex: Exercise) {
+  if (trackId === 'ragnarok') return !ex.timed
+  if (trackId === 'fenrir') return !ex.gear.length
+  if (ex.zone === 4 && ['loki', 'asgard', 'bifrost'].includes(trackId ?? ''))
     return ex.timed
   return true
 }
@@ -215,8 +217,8 @@ export function generate(
   const allowed = pool(p, o)
   const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
   const workout =
-    (!o.free || o.planet) && o.zone < 0 ? workoutFor(p, o.date, o) : undefined
-  const planet = workout?.track.id
+    (!o.free || o.trackId) && o.zone < 0 ? workoutFor(p, o.date, o) : undefined
+  const trackId = workout?.track.id
   const exercises = workout
     ? movements(workout.session, allowed)
     : freeMovements(p, o, allowed)
@@ -249,7 +251,7 @@ export function generate(
     const ex =
       replacement?.zone === original.zone &&
       allowed.includes(replacement) &&
-      compatibleVariant(planet, replacement)
+      compatibleVariant(trackId, replacement)
         ? replacement
         : original
     const step = workout ? programTarget(p, o, ex, workout) : target(p, o, ex)
@@ -261,14 +263,14 @@ export function generate(
       } else step.seconds = left
     }
     circuit.push({ ...step, slot })
-    cost += planet === 'venus' ? 60 : step.seconds + rest
+    cost += trackId === 'fenrir' ? 60 : step.seconds + rest
   }
   // Trailing rest is omitted after the last round. EMOM uses the remaining
   // part of each minute as rest, including at round boundaries.
   const cycles =
-    planet === 'sun'
+    trackId === 'ragnarok'
       ? 1
-      : planet === 'venus'
+      : trackId === 'fenrir'
         ? Math.floor((left + 60 - circuit.at(-1)!.seconds) / cost)
         : Math.floor((left + between) / (cost - rest + between))
   for (let cycle = 0; cycle < cycles; cycle++) {
@@ -309,6 +311,20 @@ export type Run = {
   completed?: number
 }
 export const done = (r: Run) => r.index >= r.steps.length
+// Count down inside timed rests so EMOM rounds still start on the minute.
+export function countdownFor(r: Run) {
+  if (r.countdown) return r.countdown
+  const step = r.steps[r.index]
+  if (
+    step?.kind !== 'rest' ||
+    step.seconds < 3 ||
+    r.steps[r.index + 1]?.kind !== 'work' ||
+    r.elapsed + step.seconds - r.inStep >= r.options.minutes * 60
+  )
+    return 0
+  const left = step.seconds - r.inStep
+  return left <= 3 ? left : 0
+}
 export function next(r: Run): Run {
   const step = r.steps[r.index]
   // Finishing an EMOM set early gives the remaining seconds back as rest.
@@ -321,23 +337,39 @@ export function next(r: Run): Run {
     }
     return { ...r, steps, index: r.index + 1, inStep: 0 }
   }
-  return { ...r, index: r.index + 1, inStep: 0 }
+  const index = r.index + 1
+  return {
+    ...r,
+    index,
+    inStep: 0,
+    countdown: r.steps[index]?.kind === 'work' ? 3 : 0,
+  }
 }
 export function tick(run: Run, delta: number) {
   if (run.paused || done(run)) return run
-  let r = { ...run },
-    budget = r.options.minutes * 60
-  const wait = Math.min(delta, r.countdown)
-  r.countdown -= wait
-  delta -= wait
-  delta = Math.min(delta, budget - r.elapsed)
-  r.elapsed += delta
-  r.inStep += delta
-  while (!done(r)) {
+  const r = { ...run }
+  const budget = r.options.minutes * 60
+  while (delta > 0 && !done(r) && r.elapsed < budget) {
+    const wait = Math.min(delta, r.countdown)
+    r.countdown -= wait
+    delta -= wait
     const s = r.steps[r.index]
+    const spent = Math.min(
+      delta,
+      budget - r.elapsed,
+      s.reps ? Infinity : s.seconds - r.inStep,
+    )
+    r.elapsed += spent
+    r.inStep += spent
+    delta -= spent
     if (s.reps || r.inStep < s.seconds) break
-    r.inStep -= s.seconds
+    r.inStep = 0
     r.index++
+    if (
+      r.steps[r.index]?.kind === 'work' &&
+      (s.kind !== 'rest' || s.seconds < 3)
+    )
+      r.countdown = 3
   }
   if (r.elapsed >= budget && !done(r)) {
     r.completed = r.index

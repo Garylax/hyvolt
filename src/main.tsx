@@ -29,7 +29,7 @@ import {
 import { optionsFor, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
 import { Back, clock, two } from './ui'
-import { slotName, workoutFor } from './programs'
+import { goals, trackById, workoutFor } from './programs'
 import {
   dateKey,
   nextMonth,
@@ -38,13 +38,7 @@ import {
   slotId,
   type Slot,
 } from './schedule'
-import {
-  WorkoutRow,
-  WorkoutPreview,
-  WeekView,
-  Streak,
-  RestDay,
-} from './Planning'
+import { ScheduledRows, WeekView, Streak, RestDay } from './Planning'
 import { useAndroidUpdate } from './Update'
 import { SettingsMenu, Reminders } from './Settings'
 import { enableSound, remind } from './native'
@@ -189,6 +183,9 @@ function App() {
   ]
 
   const setup = !ready || !!editor
+  const activeTrack = run?.options.trackId
+    ? trackById.get(run.options.trackId)
+    : undefined
   const playing = page === 'play' && run
   const trained = dates.has(today)
   const scheduled = !!d
@@ -236,7 +233,7 @@ function App() {
       incomplete: run.skipped.some((i) => run.steps[i]?.kind === 'work'),
       free: run.options.free,
       slot: run.options.free ? undefined : slotId(run.options),
-      planet: run.options.planet,
+      trackId: run.options.trackId,
       sets: run.steps
         .slice(0, run.completed)
         .flatMap((s, i) =>
@@ -285,6 +282,7 @@ function App() {
       {playing ? (
         <Player
           {...ctx}
+          sounds={data.sounds ?? true}
           run={run}
           blocked={blocked}
           history={history}
@@ -306,6 +304,7 @@ function App() {
           programs={data.programs}
           save={(programs) => change({ programs })}
           start={(r) => {
+            if (data.sounds !== false) enableSound()
             const now = new Date()
             change({
               run: {
@@ -415,6 +414,8 @@ function App() {
                   install={install}
                   theme={theme}
                   language={(l) => change({ l })}
+                  sounds={data.sounds ?? true}
+                  setSounds={(sounds) => change({ sounds })}
                   appearance={(theme) => change({ theme })}
                   open={configure}
                   reminder={data.reminder}
@@ -433,6 +434,7 @@ function App() {
                 <History
                   {...ctx}
                   dates={dates}
+                  launch={run ? undefined : launch}
                   past={data.past}
                   history={history}
                   remove={(entry) =>
@@ -453,7 +455,7 @@ function App() {
                     {...ctx}
                     completed={dates}
                     programs={data.programs}
-                    launch={run ? undefined : (slot) => launch(slot)}
+                    launch={run ? undefined : launch}
                     past={data.past}
                     history={history}
                     savePast={(past) => change({ past })}
@@ -499,6 +501,12 @@ function App() {
                           : 'Pause'}{' '}
                         · {clock(run.elapsed)}
                       </small>
+                      {activeTrack && (
+                        <div>
+                          <small>{goals[activeTrack.goal].name[l]}</small>
+                          <p>{run.options.name ?? activeTrack.name[l]}</p>
+                        </div>
+                      )}
                       <h2>
                         {done(run)
                           ? t('Mon bilan', 'My review')
@@ -508,7 +516,7 @@ function App() {
                       <button
                         className="primary"
                         onClick={() => {
-                          enableSound()
+                          if (data.sounds !== false) enableSound()
                           if (!done(run) && !blocked)
                             change({ run: { ...run, paused: false } })
                           go('play')
@@ -525,25 +533,20 @@ function App() {
                     <>
                       {todo.length > 1 ? (
                         <section className="stack day-workout scheduled">
-                          {todo.map((slot) => (
-                            <WorkoutRow
-                              key={today + slotId(slot)}
-                              name={slotName(p, today, slot, l)}
-                              duration={slot.minutes + ' min'}
-                            >
-                              <WorkoutPreview
-                                {...ctx}
-                                date={today}
-                                day={slot}
-                              />
-                              {prepareButton(slot)}
-                            </WorkoutRow>
-                          ))}
+                          <ScheduledRows
+                            {...ctx}
+                            date={today}
+                            slots={todo}
+                            prepare={prepareButton}
+                          />
                         </section>
                       ) : scheduled ? (
                         <section className="hero scheduled">
                           {p.places.length > 1 && (
                             <small>{p.places[d.place].name}</small>
+                          )}
+                          {single && (
+                            <small>{goals[single.track.goal].name[l]}</small>
                           )}
                           <h2>{d.program?.name ?? single?.track.name[l]}</h2>
                           {single && <span>{single.session.name[l]}</span>}

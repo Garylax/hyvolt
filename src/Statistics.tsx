@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChartColumn, Trophy } from 'lucide-react'
+import { ChartLine, Trophy } from 'lucide-react'
 import { dateKey, offset, weekday } from './schedule'
 import { clock, Segments, Select, type Context } from './ui'
 import type { Entry } from './storage'
@@ -70,7 +70,7 @@ function duration(n: number) {
   return n < 3600 ? clock(n) : Math.floor(n / 3600) + ':' + clock(n % 3600)
 }
 
-function Bars({
+function LineChart({
   buckets,
   metric,
   title,
@@ -80,20 +80,69 @@ function Bars({
   title: string
 }) {
   const peak = Math.max(1, ...buckets.map((b) => b[metric]))
+  const timed = metric === 'elapsed'
+  const [unit, suffix]: [number, string] = !timed
+    ? [1, '']
+    : peak >= 3 * 3600
+      ? [3600, ' h']
+      : peak >= 3 * 60
+        ? [60, ' min']
+        : [1, ' s']
+  // Keep the scale in whole units with at most four intervals.
+  const interval = peak / unit / 4
+  const step = interval > 5 ? Math.ceil(interval / 5) * 5 : Math.ceil(interval)
+  const ticks = Math.ceil(peak / unit / step)
+  const left = 58,
+    right = 310,
+    top = 12,
+    bottom = 136
+  const y = (value: number) =>
+    bottom - ((bottom - top) * value) / (ticks * step * unit)
+  const last = buckets.length - 1
+  const points = buckets.map((bucket, i) => ({
+    x: left + (right - left) * (last ? i / last : 0.5),
+    y: y(bucket[metric]),
+    label: bucket.label,
+    value: timed ? duration(bucket.elapsed) : bucket.count,
+  }))
+  // Leave room for the final label on longer time series.
+  const stride = Math.ceil(points.length / 7)
+  const showLabel = (i: number) =>
+    i === last || (i % stride === 0 && i + stride <= last)
   return (
-    <figure className="bars">
+    <figure className="line-chart">
       <figcaption>{title}</figcaption>
-      {buckets.map(({ label, ...values }) => (
-        <div key={label}>
-          <span>{label}</span>
-          <div aria-hidden>
-            <i style={{ width: (values[metric] / peak) * 100 + '%' }} />
-          </div>
-          <span>
-            {metric === 'elapsed' ? duration(values.elapsed) : values.count}
-          </span>
-        </div>
-      ))}
+      <svg viewBox="0 0 336 168" role="img" aria-label={title}>
+        <desc>{points.map((p) => p.label + ' · ' + p.value).join(', ')}</desc>
+        {Array.from({ length: ticks + 1 }, (_, i) => {
+          const height = y(i * step * unit)
+          return (
+            <g key={i}>
+              <line x1={left} x2={right} y1={height} y2={height} />
+              <text x={left - 8} y={height + 4} textAnchor="end">
+                {i * step}
+                {suffix}
+              </text>
+            </g>
+          )
+        })}
+        <path d={`M${left} ${top} V${bottom} H${right}`} />
+        <polyline points={points.map((p) => p.x + ',' + p.y).join(' ')} />
+        {points.map(({ x, y, label, value }, i) => (
+          <g key={label}>
+            <circle cx={x} cy={y} r="4">
+              <title>
+                {label} · {value}
+              </title>
+            </circle>
+            {showLabel(i) && (
+              <text x={x} y={bottom + 22} textAnchor="middle">
+                {label.split(' ')[0]}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
     </figure>
   )
 }
@@ -122,7 +171,7 @@ export function Statistics({
   return (
     <>
       <h2>
-        <ChartColumn />
+        <ChartLine />
         {t('Mes statistiques', 'My statistics')}
       </h2>
       <Select
@@ -132,55 +181,54 @@ export function Statistics({
         set={choose}
       />
       <Segments
-        items={[t('Chiffres', 'Numbers'), t('Graphe', 'Chart')]}
+        items={[t('Résumé', 'Summary'), t('Graphe', 'Chart')]}
         value={mode}
         set={display}
       />
-      <section className="stats totals" aria-live="polite">
-        <div>
-          <small>{time}</small>
-          <b>{duration(elapsed)}</b>
-        </div>
-        <div>
-          <small>{sessions}</small>
-          <b>{count}</b>
-        </div>
-      </section>
-      {mode === 1 &&
-        (elapsed || count ? (
-          <section className="stack">
-            <Bars title={time} metric="elapsed" buckets={buckets} />
-            <Bars title={sessions} metric="count" buckets={buckets} />
-          </section>
-        ) : (
-          <p>
-            {t(
-              'Aucune séance sur cette période.',
-              'No workouts in this period.',
-            )}
-          </p>
-        ))}
-      <details className="records">
-        <summary>
-          <Trophy size={20} />
-          {t('Meilleurs temps par programme', 'Best times by program')}
-        </summary>
-        {best.size ? (
-          Array.from(best, ([name, n]) => (
-            <div className="line" key={name}>
-              <strong>{name}</strong>
-              <span>{duration(n)}</span>
+      {mode === 0 ? (
+        <>
+          <section className="stats totals" aria-live="polite">
+            <div>
+              <small>{time}</small>
+              <b>{duration(elapsed)}</b>
             </div>
-          ))
-        ) : (
-          <p>
-            {t(
-              'Aucun programme terminé sur cette période.',
-              'No completed programs in this period.',
+            <div>
+              <small>{sessions}</small>
+              <b>{count}</b>
+            </div>
+          </section>
+          <details className="records">
+            <summary>
+              <Trophy size={20} />
+              {t('Meilleurs temps par programme', 'Best times by program')}
+            </summary>
+            {best.size ? (
+              Array.from(best, ([name, n]) => (
+                <div className="line" key={name}>
+                  <strong>{name}</strong>
+                  <span>{duration(n)}</span>
+                </div>
+              ))
+            ) : (
+              <p>
+                {t(
+                  'Aucun programme terminé sur cette période.',
+                  'No completed programs in this period.',
+                )}
+              </p>
             )}
-          </p>
-        )}
-      </details>
+          </details>
+        </>
+      ) : elapsed || count ? (
+        <section className="stack">
+          <LineChart title={time} metric="elapsed" buckets={buckets} />
+          <LineChart title={sessions} metric="count" buckets={buckets} />
+        </section>
+      ) : (
+        <p>
+          {t('Aucune séance sur cette période.', 'No workouts in this period.')}
+        </p>
+      )}
     </>
   )
 }

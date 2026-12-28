@@ -43,7 +43,7 @@ it('propose trente séances distinctes, jouables sans matériel et progressives 
   const sequences = new Set<string>()
   const dates = upcoming(schedule, schedule.anchor, 12)
   for (const track of tracks) {
-    const p = { ...initial, planet: track.id, schedule }
+    const p = { ...initial, trackId: track.id, schedule }
     names.add(track.name[0])
     for (const session of track.sessions) {
       names.add(session.name[0])
@@ -72,11 +72,11 @@ it('propose trente séances distinctes, jouables sans matériel et progressives 
       const rests = weeks[i]
         .filter((s) => s.kind === 'rest')
         .map((s) => s.seconds)
-      if (['sun', 'neptune'].includes(track.id)) {
+      if (['ragnarok', 'asgard'].includes(track.id)) {
         expect(rests).toHaveLength(0)
         continue
       }
-      expect(new Set(rests).size).toBe(track.id === 'venus' ? 1 : 2)
+      expect(new Set(rests).size).toBe(track.id === 'fenrir' ? 1 : 2)
       expect(weeks[i + 6].find((s) => s.kind === 'rest')!.seconds).toBeLessThan(
         rests[0],
       )
@@ -93,7 +93,7 @@ it('respecte le budget, les exclusions et le matériel sur les quatre phases de 
         const p = {
           ...initial,
           schedule,
-          planet: track.id,
+          trackId: track.id,
           injuries: { 2: '2027-12-01' },
           places: [{ name: 'Maison', items: [0] }],
         }
@@ -101,8 +101,8 @@ it('respecte le budget, les exclusions et le matériel sur les quatre phases de 
         const steps = generate(p, o)
         const test = workoutFor(p, date).index % 3
         const excludedTest =
-          (track.id === 'sun' && test !== 0) ||
-          (track.id === 'venus' && test === 1)
+          (track.id === 'ragnarok' && test !== 0) ||
+          (track.id === 'fenrir' && test === 1)
         expect(steps.some((s) => s.kind === 'work')).toBe(!excludedTest)
         expect(
           steps.every(
@@ -121,24 +121,25 @@ it('respecte le budget, les exclusions et le matériel sur les quatre phases de 
 
 it('traduit les cinq ressentis en objectifs et repos gradués et borne les adaptations', () => {
   const levels = [1, 2, 3, 4, 5].map((d) => adaptation(0, d, false))
-  expect(levels).toEqual([2, 1, 0, -1, -2])
+  expect(levels).toEqual([3, 1, 0, -1, -3])
   const plans = levels.map((progress) =>
     generate({ ...initial, schedule, progress }, options),
   )
   expect(
     plans.map((plan) => plan.find((s) => s.kind === 'work')!.reps),
-  ).toEqual([9, 8, 7, 6, 5])
+  ).toEqual([10, 8, 7, 6, 4])
   expect(
     plans.map(
       (plan) => plan.find((s) => s.kind === 'work' && s.ex?.timed)!.seconds,
     ),
-  ).toEqual([27, 24, 21, 18, 15])
+  ).toEqual([30, 24, 21, 18, 12])
   expect(
     plans.map((plan) => plan.find((s) => s.kind === 'rest')!.seconds),
-  ).toEqual([16, 18, 20, 22, 24])
+  ).toEqual([14, 18, 20, 22, 26])
   expect(adaptation(0, 1, true)).toBe(-1)
-  expect(adaptation(0, 5, true)).toBe(-2)
+  expect(adaptation(0, 5, true)).toBe(-3)
   expect(adaptation(2, 1, false)).toBe(1)
+  expect(adaptation(-2, 5, false)).toBe(-1)
   expect(adaptation(-3, 4, false)).toBe(0)
 })
 

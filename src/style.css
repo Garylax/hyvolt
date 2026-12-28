@@ -581,7 +581,11 @@ input[type='checkbox']:checked::after {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  background: #1e1e21;
+  color: #fff;
+}
+.streak > svg {
+  color: var(--volt);
 }
 .calendar {
   display: grid;
@@ -618,12 +622,23 @@ body:has(.player) {
 .paused {
   justify-content: center;
 }
+.player > .row > small {
+  flex: 1;
+  text-align: left;
+}
+.player > .row > small span {
+  display: block;
+}
+button.focus > :is(.transition, small, h1) {
+  align-self: flex-start;
+  justify-self: start;
+  text-align: left;
+}
 .focus,
 .focus:disabled {
   display: flex;
   opacity: 1;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   flex-direction: column;
@@ -953,6 +968,10 @@ body:has(dialog[open]) {
 }
 .options.above {
   inset: auto 0 calc(100% + 4px);
+}
+.options small {
+  padding: 12px 12px 4px;
+  font-size: 11px;
 }
 .options button {
   background: none;
@@ -1356,7 +1375,6 @@ dd {
   }
   .focus .transition {
     grid-column: 1/-1;
-    justify-self: center;
     font-size: 18px;
   }
   .focus h1 {
@@ -1480,8 +1498,8 @@ dd {
 .calendar + p svg {
   width: 18px;
 }
-.next-workout .line {
-  min-height: 42px;
+.next-workout {
+  gap: 8px;
 }
 .rest-day small {
   margin-top: 8px;
@@ -1529,11 +1547,6 @@ dd {
   font-size: 64px;
   margin-bottom: 18px;
 }
-.update-instruction {
-  color: var(--text);
-  font-weight: 600;
-  margin-bottom: 8px;
-}
 .update-progress {
   background: var(--border);
   border-radius: 8px;
@@ -1566,36 +1579,37 @@ dd {
   grid-template-columns: 1fr 1fr;
   align-items: end;
 }
-.bars {
+.line-chart {
   margin: 0;
-  font-size: 14px;
 }
-.bars figcaption {
+.line-chart figcaption {
   font-weight: 700;
   margin-bottom: 8px;
 }
-.bars > div {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 4.5em 1fr minmax(5em, auto);
-  gap: 8px;
-  min-height: 28px;
-}
-.bars span:first-child {
-  color: var(--text-muted);
-}
-.bars span:last-child {
-  text-align: right;
-}
-.bars div div {
-  background: var(--surface-2);
-  border-radius: 8px;
-}
-.bars i {
+.line-chart svg {
   display: block;
-  border-radius: inherit;
-  height: 10px;
-  background: var(--accent);
+  width: 100%;
+  font-size: 13px;
+  fill: var(--text-muted);
+  stroke-width: 1;
+}
+.line-chart line {
+  stroke: var(--border);
+}
+.line-chart path {
+  stroke: var(--text-muted);
+  fill: none;
+}
+.line-chart polyline {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  fill: none;
+}
+.line-chart circle {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1.5;
 }
 .track h2 {
   color: var(--accent);
@@ -1620,14 +1634,31 @@ dd {
 .exercise-video {
   width: 100%;
   aspect-ratio: 4/3;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 16px;
   background: #2a2a2a;
   display: block;
 }
+.exercise-video.fallback {
+  display: grid;
+  place-items: center;
+  color: #c7c7cb;
+}
 .player-video {
+  min-height: 0;
   max-height: 34vh;
   margin: 8px 0;
+}
+@media (max-height: 760px) {
+  .player-video {
+    margin: 0;
+  }
+  button.focus {
+    gap: 6px;
+  }
+  .focus .tap {
+    margin-top: 0;
+  }
 }
 
 .scheduled {
@@ -1651,7 +1682,7 @@ dd {
   color: #c7c7cb;
 }
 .workout-row > button,
-.planets button {
+.track-list button {
   text-align: left;
 }
 .workout-row > button span:nth-child(2) {
@@ -1659,32 +1690,35 @@ dd {
   flex-shrink: 0;
 }
 .workout-row > button svg,
-.planets button svg {
+.track-list button svg {
   flex-shrink: 0;
 }
 .workout-row [aria-expanded='true'] > svg,
-.planets [aria-expanded='true'] > svg,
+.track-list [aria-expanded='true'] > svg,
 .content > button[aria-expanded='true'] > svg {
   transform: rotate(90deg);
 }
 .workout-body,
-.planet-details {
+.track-details {
   padding: 16px 0 4px;
 }
-.planets {
+.track-list {
   gap: 10px;
   margin-top: 8px;
 }
-.planets section {
+.track-list h2 + p {
+  padding-top: 8px;
+}
+.track-list section {
   padding: 12px 16px;
 }
-.planets strong {
+.track-list strong {
   display: block;
   font-size: 21px;
   color: var(--accent);
-  margin-bottom: 4px;
+  padding-bottom: 8px;
 }
-.planets .ghost {
+.track-list .ghost {
   font-size: 14px;
   line-height: 1.4;
 }

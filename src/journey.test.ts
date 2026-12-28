@@ -120,7 +120,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(
     [...document.querySelectorAll('nav button')].map((b) => b.textContent),
   ).toEqual(['Aujourd’hui', 'Programme', 'Séances', 'Bibliothèque'])
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Terre')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Midgard')
   expect(document.body.textContent).not.toContain('Mon historique')
   tap('Préparer ma séance')
   tap('+5 min')
@@ -161,6 +161,10 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     const r = state().run
     const step = r.steps[r.index]
     if (!step) break
+    if (r.countdown)
+      act(() => {
+        vi.advanceTimersByTime(3000)
+      })
     if (!step.ex) tap('Passer')
     else if (step.ex.timed)
       act(() => {
@@ -168,10 +172,16 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
       })
     else tap('Valider cet exercice')
   }
-  tap('Très facile')
-  expect(document.querySelector('.adaptation')?.textContent).toContain(
-    '+2 rép. ou +6 s par série, −4 s de repos.',
-  )
+  for (const [rating, change] of [
+    ['Très dur', '−3 rép. ou −9 s par série, +6 s de repos.'],
+    ['Dur', '−1 rép. ou −3 s par série, +2 s de repos.'],
+    ['Juste', 'On garde la même charge.'],
+    ['Facile', '+1 rép. ou +3 s par série, −2 s de repos.'],
+    ['Très facile', '+3 rép. ou +9 s par série, −6 s de repos.'],
+  ]) {
+    tap(rating)
+    expect(document.querySelector('.adaptation')?.textContent).toContain(change)
+  }
   tap('Douleur ou blessure ?')
   expect(document.body.textContent).toContain('zones à exclure')
   tap('Jambes et fessiers')
@@ -195,7 +205,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
     time: '09:00',
-    name: 'Terre · Arc boréal',
+    name: 'Midgard · Arc boréal',
     difficulty: 4,
   })
   click('.calendar .complete')
@@ -215,13 +225,32 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.totals div:last-child b')?.textContent).toBe(
     '1',
   )
+  expect(document.querySelector('.line-chart')).toBeNull()
   tap('Graphe')
-  expect(document.querySelectorAll('.bars')).toHaveLength(2)
+  expect(document.querySelector('.totals, .records')).toBeNull()
+  const charts = document.querySelectorAll('.line-chart svg')
+  expect(charts).toHaveLength(2)
+  for (const chart of charts) {
+    expect(chart.querySelector('path')?.getAttribute('d')).toMatch(/V.*H/)
+    const points = Array.from(chart.querySelectorAll('circle'), (point) =>
+      [point.getAttribute('cx'), point.getAttribute('cy')].join(','),
+    )
+    expect(points).toHaveLength(7)
+    expect(chart.querySelector('polyline')?.getAttribute('points')).toBe(
+      points.join(' '),
+    )
+  }
   tap('Période · Semaine')
   tap('Depuis toujours')
-  expect(document.querySelector('.bars')?.textContent).toContain('2026')
-  tap('Chiffres')
-  expect(document.querySelector('.bars')).toBeNull()
+  expect(document.querySelector('.line-chart')?.textContent).toContain('2026')
+  expect(document.querySelectorAll('.line-chart circle')).toHaveLength(2)
+  expect(document.querySelector('.line-chart')?.innerHTML).not.toMatch(
+    /NaN|Infinity/,
+  )
+  tap('Résumé')
+  expect(document.querySelector('.line-chart')).toBeNull()
+  expect(document.querySelector('.totals')).toBeTruthy()
+  expect(document.querySelector('.records')).toBeTruthy()
   back()
   tap('Réglages')
   tap('Langue · Français')
@@ -324,7 +353,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.content')?.textContent).not.toMatch(
     /Aujourd’hui|Mon historique/,
   )
-  expect(document.querySelector('.track')?.textContent).toContain('Terre')
+  expect(document.querySelector('.track')?.textContent).toContain('Midgard')
   expect(document.querySelector('summary')).toBeNull()
   tap('Détails du programme')
   expect(document.querySelector('dialog')?.textContent).toContain(
@@ -358,9 +387,16 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Ajouter un exercice')
   type('[type=search]', 'test libre')
   click('.exercise')
+  expect(document.querySelector('.builder .lucide-check')).toBeNull()
   tap('Sauvegarder')
   type('input', 'Circuit 1')
   tap('Sauvegarder')
+  expect(
+    document.querySelector('.builder .lucide-save + .lucide-check'),
+  ).toBeTruthy()
+  click('.phases input')
+  expect(document.querySelector('.builder .lucide-check')).toBeNull()
+  click('.phases input')
   expect(state().programs[0]).toMatchObject({
     name: 'Circuit 1',
     cycles: 3,
@@ -377,6 +413,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Circuit 1 · 15 min')
   tap('Suivant')
   tap('Suivant')
+  expect(document.querySelector('.builder .lucide-check')).toBeTruthy()
   tap('Commencer')
   expect(state().run.options.name).toBe('Circuit 1')
   expect(read().run?.paused).toBe(true)
@@ -385,6 +422,13 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     vi.advanceTimersByTime(3000)
   })
   tap('Passer')
+  for (const digit of ['3', '2', '1']) {
+    expect(document.querySelector('.focus b')?.textContent).toBe(digit)
+    expect(state().run.inStep).toBe(0)
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+  }
   expect(document.querySelector('.focus b')?.textContent).toBe('00:31')
   act(() => {
     vi.advanceTimersByTime(31000)
@@ -404,14 +448,18 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.rest-day')?.textContent).toContain(
     '4 séances prévues · 80 min',
   )
-  expect(document.querySelector('.next-workout')?.textContent).toContain(
-    'mardi 29 décembre',
+  expect(document.querySelector('.next-workout strong')?.textContent).toContain(
+    'Midgard',
   )
-  click('.next-workout .workout-row > button')
-  expect(document.querySelector('.next-workout .line')).toBeTruthy()
-  expect(document.querySelector('.next-workout')?.textContent).toContain(
-    'Demain',
+  expect(document.querySelector('.next-workout small')?.textContent).toBe(
+    'Demain · 20 min',
   )
+  expect(
+    document.querySelector('.next-workout time')?.getAttribute('datetime'),
+  ).toBe('2026-12-29')
+  expect(
+    document.querySelector('.next-workout button, .next-workout .line'),
+  ).toBeNull()
   tap('Séances')
   expect(document.querySelector('.calendar')).toBeTruthy()
   tap('Liste')

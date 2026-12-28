@@ -19,7 +19,7 @@ type Session = {
 }
 type Track = {
   id: string
-  group: number
+  goal: 0 | 1 | 2 | 3
   name: Pair
   theme: Pair
   description: Pair
@@ -48,50 +48,43 @@ const balance = ['Équilibre sur une jambe']
 const pull = ['Tractions lestées', 'Tractions', ...row]
 const press = ['Dips lestés', 'Développé au sol', ...push]
 
-export const groups: { name: Pair; description: Pair }[] = [
+// Goal indices are stored in the profile and also used for exercise targets.
+export const goals = [
   {
-    name: ['Orbite Basse', 'Low Orbit'],
+    name: ['Polyvalence', 'All-round fitness'],
     description: [
-      'Cardio, vitesse et récupération.',
-      'Cardio, speed and recovery.',
+      'Combiner muscle et endurance',
+      'Balance strength and stamina',
     ],
+    defaultId: 'midgard',
   },
   {
-    name: ['Système Central', 'Central System'],
-    description: [
-      'Hybride, mobilité, volume et fond.',
-      'Hybrid training, mobility, volume and stamina.',
-    ],
+    name: ['Muscle', 'Build muscle'],
+    description: ['Développer ta force', 'Build your strength'],
+    defaultId: 'valhalla',
   },
   {
-    name: ['Gravité Lourde', 'Heavy Gravity'],
-    description: [
-      'Renforcement, endurance musculaire et force.',
-      'Resistance training, muscular endurance and strength.',
-    ],
+    name: ['Endurance', 'Endurance'],
+    description: ['Tenir plus longtemps', 'Keep going for longer'],
+    defaultId: 'asgard',
   },
   {
-    name: ['Noyau', 'Core'],
-    description: [
-      'Intensité maximale et tests de records.',
-      'Peak intensity and personal record tests.',
-    ],
+    name: ['Remise en forme', 'Get back in shape'],
+    description: ['Reprendre en douceur', 'Ease back into training'],
+    defaultId: 'valkyrie',
   },
 ]
 
-export const tracks: Track[] = [
+const programs: Track[] = [
   {
-    id: 'moon',
-    group: 0,
-    name: ['Lune', 'Moon'],
+    id: 'valkyrie',
+    goal: 3,
+    name: ['Valkyrie', 'Valkyrie'],
     minutes: 10,
-    theme: [
-      'Récupération active / Séance de rappel',
-      'Active recovery / Short refresher',
-    ],
+    theme: ['Récupération active', 'Active recovery'],
     description: [
-      'Faible gravité. Une séance courte et légère pour délier le corps ou reprendre tes mouvements.',
-      'Low gravity. A short, light workout to loosen up or revisit familiar movements.',
+      'Après la bataille, les Valkyries replient leurs ailes. Marche à ton rythme et délie tes épaules et tes hanches sans chercher la fatigue.',
+      'After battle, the Valkyries fold their wings. Walk at your own pace and loosen your shoulders and hips. Finish feeling fresh.',
     ],
     sessions: [
       {
@@ -135,17 +128,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'neptune',
-    group: 0,
-    name: ['Neptune', 'Neptune'],
+    id: 'asgard',
+    goal: 2,
+    name: ['Asgard', 'Asgard'],
     minutes: 35,
-    theme: [
-      'Cardio très léger / Endurance fondamentale (Zone 2)',
-      'Very light cardio / Aerobic base (Zone 2)',
-    ],
+    theme: ['Endurance fondamentale (zone 2)', 'Aerobic base (Zone 2)'],
     description: [
-      'Des vents constants pour un effort long et calme. Garde une allure qui te permet de parler.',
-      'Steady winds for a long, gentle effort. Keep a conversational pace.',
+      'Fais le tour des remparts d’Asgard à pied ou à vélo. Garde une allure régulière qui te permet de parler tout au long de la séance.',
+      'Patrol the walls of Asgard on foot or by bike. Settle into a steady pace that lets you hold a conversation throughout.',
     ],
     sessions: [
       {
@@ -184,17 +174,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'mercury',
-    group: 0,
-    name: ['Mercure', 'Mercury'],
+    id: 'loki',
+    goal: 0,
+    name: ['Loki', 'Loki'],
     minutes: 12,
-    theme: [
-      'Cardio explosif / Fractionné court (HIIT)',
-      'Explosive cardio / Short intervals (HIIT)',
-    ],
+    theme: ['HIIT / Fractionné court', 'HIIT / Short intervals'],
     description: [
-      'La plus rapide du système. Des accélérations brèves et nerveuses séparées par des récupérations.',
-      'The fastest planet. Short, sharp bursts of speed with recovery breaks.',
+      'Change de rythme aussi vite que Loki change de forme. Accélère sur de courts intervalles et reprends ton souffle entre les efforts.',
+      'Loki changes shape in an instant. Speed up for short intervals and catch your breath between bursts.',
     ],
     sessions: [
       {
@@ -233,14 +220,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'uranus',
-    group: 1,
-    name: ['Uranus', 'Uranus'],
+    id: 'freya',
+    goal: 3,
+    name: ['Freya', 'Freya'],
     minutes: 15,
     theme: ['Mobilité / Gainage / Équilibre', 'Mobility / Core / Balance'],
     description: [
-      'Inclinée sur le côté, Uranus met ta posture à l’épreuve. Travaille tes appuis et le contrôle du tronc.',
-      'Tilted on its side, Uranus challenges your posture. Train balance and core control.',
+      'Inspire-toi des chats qui tirent le char de Freya. Passe d’un appui à l’autre en souplesse et garde le tronc stable.',
+      'Take a cue from the cats that draw Freya’s chariot. Shift your weight smoothly and keep your core steady.',
     ],
     sessions: [
       {
@@ -289,17 +276,17 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'earth',
-    group: 1,
-    name: ['Terre', 'Earth'],
+    id: 'midgard',
+    goal: 0,
+    name: ['Midgard', 'Midgard'],
     minutes: 20,
     theme: [
       'Cardio-training général / Reprise',
       'General cardio / Return to training',
     ],
     description: [
-      'Un équilibre entre souffle et renforcement léger pour retrouver un rythme régulier.',
-      'Balance cardio and light resistance work to get back into a routine.',
+      'Retrouve tes repères à Midgard, le monde des humains. Alterne cardio et renforcement léger pour reprendre un rythme régulier.',
+      'Find your footing in Midgard, the human realm. Alternate cardio and light strength work to ease back into a routine.',
     ],
     sessions: [
       {
@@ -352,14 +339,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'mars',
-    group: 1,
-    name: ['Mars', 'Mars'],
+    id: 'bifrost',
+    goal: 2,
+    name: ['Bifrost', 'Bifrost'],
     minutes: 50,
-    theme: ['Sortie longue / Volume', 'Long session / Volume'],
+    theme: ['Sortie longue / Volume', 'Long sessions / Training volume'],
     description: [
-      'Un terrain sec et exigeant. Accumule du volume en course et sur des circuits longs.',
-      'Dry, demanding terrain. Build volume with running and long circuits.',
+      'Franchis le pont arc-en-ciel qui relie Midgard à Asgard. Alterne course, marche et circuits longs en gardant du souffle pour la traversée.',
+      'Cross the rainbow bridge from Midgard to Asgard. Alternate running, walking and longer circuits, saving energy for the far side.',
     ],
     sessions: [
       {
@@ -398,14 +385,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'venus',
-    group: 2,
-    name: ['Vénus', 'Venus'],
+    id: 'fenrir',
+    goal: 1,
+    name: ['Fenrir', 'Fenrir'],
     minutes: 18,
     theme: ['Endurance musculaire / EMOM', 'Muscular endurance / EMOM'],
     description: [
-      'Pression et chaleur. Démarre un mouvement au poids du corps chaque minute et récupère pendant le temps restant.',
-      'Heat and pressure. Start a bodyweight move every minute and rest for the remaining time.',
+      'Tiens la cadence du loup Fenrir. Commence un exercice au poids du corps au début de chaque minute et récupère le temps restant.',
+      'Keep pace with Fenrir the wolf. Start a bodyweight exercise at the top of each minute and rest for the remaining seconds.',
     ],
     sessions: [
       {
@@ -444,17 +431,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'saturn',
-    group: 2,
-    name: ['Saturne', 'Saturn'],
+    id: 'valhalla',
+    goal: 1,
+    name: ['Valhalla', 'Valhalla'],
     minutes: 30,
-    theme: [
-      'Renforcement structuré / Hypertrophie',
-      'Structured resistance / Hypertrophy',
-    ],
+    theme: ['Hypertrophie structurée', 'Structured hypertrophy'],
     description: [
-      'Des cycles précis comme les anneaux de Saturne. Contrôle chaque répétition et respecte les repos.',
-      'Precise cycles like Saturn’s rings. Control every rep and stick to the rest intervals.',
+      'Dans la grande salle du Valhalla, les guerriers s’entraînent chaque jour. Pour développer tes muscles, contrôle chaque répétition et respecte les repos entre les séries.',
+      'In the great hall of Valhalla, warriors train every day. Build muscle with controlled reps and timed rests between sets.',
     ],
     sessions: [
       {
@@ -511,14 +495,14 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'jupiter',
-    group: 2,
-    name: ['Jupiter', 'Jupiter'],
+    id: 'thor',
+    goal: 1,
+    name: ['Thor', 'Thor'],
     minutes: 35,
-    theme: ['Force pure / Masse', 'Pure strength / Mass'],
+    theme: ['Force pure', 'Pure strength'],
     description: [
-      'Gravité maximale. Séries courtes, charges lourdes et repos longs avec squats, tractions et dips lestés selon ton matériel.',
-      'Maximum gravity. Short sets, heavy loads and long rests with squats, weighted pull-ups and dips when equipped.',
+      'Pour soulever Mjöllnir, le marteau de Thor, mise sur des séries courtes. Choisis une charge maîtrisée et prends un long repos avant la série suivante.',
+      'To lift Mjolnir, Thor’s hammer, focus on short sets. Choose a heavy load you can control and take a long rest before the next set.',
     ],
     sessions: [
       {
@@ -557,17 +541,17 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'sun',
-    group: 3,
-    name: ['Soleil', 'Sun'],
+    id: 'ragnarok',
+    goal: 0,
+    name: ['Ragnarök', 'Ragnarök'],
     minutes: 5,
     theme: [
-      'Intensité maximale / Test de records (PR)',
-      'Peak intensity / Personal record test (PR)',
+      'Intensité maximale / Tests de records (PR)',
+      'Peak intensity / Personal record tests (PR)',
     ],
     description: [
-      'Au cœur du système, teste ton niveau sur un seul effort chronométré. Compare tes records à durée et mouvement identiques.',
-      'At the heart of the system, test yourself in one timed effort. Compare records for the same move and duration.',
+      'Au son du cor de Heimdall, le Ragnarök commence. Compte tes répétitions sur un seul effort chronométré et compare tes records à mouvement et durée identiques.',
+      'Heimdall’s horn signals the start of Ragnarök. Count your reps in one timed effort and compare personal records for the same movement and duration.',
     ],
     sessions: [
       {
@@ -606,6 +590,12 @@ export const tracks: Track[] = [
     ],
   },
 ]
+export const tracksByGoal = goals.map((_, i) =>
+  programs.filter((x) => x.goal === i),
+)
+export const tracks = tracksByGoal.flat()
+export const trackById = new Map(tracks.map((track) => [track.id, track]))
+
 const phases = [
   {
     testSeconds: 30,
@@ -641,20 +631,21 @@ const phases = [
   },
 ]
 
-export function defaultPlanet(p: Profile) {
-  return p.planet ?? ['earth', 'saturn', 'neptune', 'moon'][p.goal]
+export function defaultTrackId(p: Profile) {
+  return p.trackId ?? goals[p.goal].defaultId
 }
 
-type Selection = Pick<Slot, 'planet' | 'id'> & { rotation?: number }
+type Selection = Pick<Slot, 'trackId' | 'id'> & { rotation?: number }
 export function workoutFor(
   p: Profile,
   date?: string,
   selection: Selection = {},
 ) {
-  const fallback = defaultPlanet(p)
-  const track = tracks.find((x) => x.id === (selection.planet ?? fallback))!
+  const fallback = defaultTrackId(p)
+  const track = trackById.get(selection.trackId ?? fallback)!
   const length = track.sessions.length * phases.length
-  const matches = (s: Slot) => !s.program && (s.planet ?? fallback) === track.id
+  const matches = (s: Slot) =>
+    !s.program && (s.trackId ?? fallback) === track.id
   let rotation = selection.rotation ?? 0
   if (date && selection.rotation == null) {
     rotation = scheduledIndex(p.schedule, date, matches)

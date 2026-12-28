@@ -4,7 +4,7 @@ export type Slot = {
   minutes: number
   place: number
   id?: string
-  planet?: string
+  trackId?: string
   program?: Program
 }
 // The first slot retains the v4 representation for existing weekly plans.

@@ -116,6 +116,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(document.querySelector('.day-workout .line')).toBeNull()
   click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()
+  expect(document.querySelector('.day-workout .primary')).toBeNull()
   back()
   expect(document.querySelector('.calendar')).toBeTruthy()
   tap('Liste')
@@ -130,8 +131,20 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   back()
   back()
   expect(read().run?.paused).toBe(true)
+  tap('Séances')
+  click('.calendar .current')
+  click('.day-workout .workout-row > button')
+  expect(document.querySelector('.day-workout .primary')).toBeNull()
+  back()
+  back()
   tap('Mon profil')
   expect(document.querySelector('.totals')).toBeTruthy()
+  tap('Graphe')
+  expect(document.querySelector('.totals, .records, .line-chart')).toBeNull()
+  expect(document.body.textContent).toContain(
+    'Aucune séance sur cette période.',
+  )
+  tap('Résumé')
   expect(document.querySelector('.maximum:last-child')?.textContent).toContain(
     '00:30',
   )
@@ -166,7 +179,13 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   vi.mocked(LocalNotifications.requestPermissions)
     .mockResolvedValueOnce({ display: 'denied' })
     .mockResolvedValueOnce({ display: 'granted' })
-  const toggle = document.querySelector<HTMLButtonElement>('[role="switch"]')!
+  tap('Bips de séance')
+  expect(read().sounds).toBe(false)
+  tap('Bips de séance')
+  expect(read().sounds).toBe(true)
+  const toggle = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[role="switch"]'),
+  ).find((button) => button.textContent === 'Me rappeler mes séances')!
   await act(async () => toggle.click())
   expect(read().reminder.enabled).toBe(false)
   expect(document.querySelector('[role="alert"]')).toBeTruthy()
@@ -253,7 +272,7 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   expect(document.querySelector('.streak')?.textContent).toContain('0 jours')
 })
 
-async function startAlpha7(l = 0) {
+async function startWithPrograms(l = 0) {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 25, 9))
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -287,16 +306,63 @@ async function startAlpha7(l = 0) {
   })
 }
 
-it('ajoute et replie les séances, enregistre le test Soleil et garde la séance initiale disponible', async () => {
-  await startAlpha7()
+it('résume le premier créneau du lundi suivant sur l’accueil du samedi', async () => {
+  await startWithPrograms()
+  tap('Programme')
+  tap('Semaine suivante')
+  click('.week .line:first-child')
+  tap('Ajouter une séance')
+  click('.day-workout .anchor button')
+  tap('Tempo')
+  tap('Sauvegarder')
+  tap('Aujourd’hui')
+  act(() => {
+    vi.setSystemTime(new Date(2026, 11, 26, 9))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  const card = document.querySelector('.next-workout')!
+  expect(card.querySelector('time')?.textContent).toBe('lundi 28 décembre')
+  expect(card.textContent).toContain('Midgard')
+  expect(card.textContent).not.toMatch(/Tempo|Demain|Polyvalence/)
+})
+
+it('prépare depuis le calendrier le créneau choisi du jour et conserve son identité', async () => {
+  await startWithPrograms()
   tap('Programme')
   click('.week .current')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
-  tap('Soleil')
+  tap('Tempo')
+  tap('Sauvegarder')
+  const slot = read().profile.schedule.overrides!['2026-12-25'].extra![0]
+  tap('Séances')
+  click('.calendar .current')
+  expect(document.querySelectorAll('.day-workout .primary')).toHaveLength(2)
+  click('.day-workout .primary:last-child')
+  expect(document.querySelector('h1')?.textContent).toBe('Durée de la séance')
+  expect(document.querySelector('h2')?.textContent).toBe('Tempo')
+  tap('Suivant')
+  tap('Suivant')
+  tap('Commencer')
+  expect(read().run?.options).toMatchObject({
+    free: false,
+    id: slot.id,
+    name: 'Tempo',
+    minutes: 10,
+    date: '2026-12-25',
+  })
+})
+
+it('ajoute et replie les séances, enregistre le test Ragnarök et garde la séance initiale disponible', async () => {
+  await startWithPrograms()
+  tap('Programme')
+  click('.week .current')
+  tap('Ajouter une séance')
+  click('.day-workout .anchor button')
+  tap('Ragnarök')
   tap('Sauvegarder')
   const extra = read().profile.schedule.overrides?.['2026-12-25'].extra
-  expect(extra).toMatchObject([{ minutes: 5, planet: 'sun' }])
+  expect(extra).toMatchObject([{ minutes: 5, trackId: 'ragnarok' }])
   expect(
     document.querySelectorAll('.day-workout [aria-expanded=false]'),
   ).toHaveLength(2)
@@ -304,6 +370,12 @@ it('ajoute et replie les séances, enregistre le test Soleil et garde la séance
   expect(
     document.querySelectorAll('.scheduled [aria-expanded=false]'),
   ).toHaveLength(2)
+  expect(
+    Array.from(
+      document.querySelectorAll('.scheduled > small'),
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Polyvalence'])
   expect(document.querySelector('.workout-body')).toBeNull()
   click('.workout-row:last-child > button')
   expect(document.querySelectorAll('.workout-body')).toHaveLength(1)
@@ -325,7 +397,7 @@ it('ajoute et replie les séances, enregistre le test Soleil et garde la séance
   tap('Terminer')
   expect(read().history[0]).toMatchObject({
     free: false,
-    planet: 'sun',
+    trackId: 'ragnarok',
     slot: extra![0].id,
     record: { seconds: 30, reps: 14 },
   })
@@ -334,17 +406,21 @@ it('ajoute et replie les séances, enregistre le test Soleil et garde la séance
   ).toHaveLength(2)
   click('.calendar .complete')
   expect(document.querySelectorAll('.workout-row')).toHaveLength(2)
+  expect(document.querySelectorAll('.day-workout .primary')).toHaveLength(1)
+  expect(document.querySelector('.day-workout .primary')?.textContent).toBe(
+    'Préparer la séance',
+  )
   back()
   tap('Liste')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
-    'Terre',
+    'Midgard',
   )
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Terre')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Midgard')
 })
 
 it('planifie une copie du circuit, supprime le modèle et joue encore la copie après suppression de la première séance', async () => {
-  await startAlpha7()
+  await startWithPrograms()
   tap('Programme')
   click('.week .current')
   tap('Ajouter une séance')
@@ -378,18 +454,28 @@ it('planifie une copie du circuit, supprime le modèle et joue encore la copie a
   expect(read().run?.steps.map((s) => s.reps)).toEqual([6, 0, 6])
 })
 
-it('ouvre les programmes bilingues depuis Library et lance une planète sans remplacer le programme principal', async () => {
-  await startAlpha7(1)
+it('ouvre les programmes bilingues depuis Library et lance un programme sans remplacer le programme principal', async () => {
+  await startWithPrograms(1)
   tap('Library')
   expect(document.querySelector('.exercise')).toBeTruthy()
   tap('Programs')
-  expect(document.querySelectorAll('.planets')).toHaveLength(4)
-  expect(document.querySelectorAll('.planets section')).toHaveLength(10)
-  tap('Mercury')
-  expect(document.querySelector('.planet-details')?.textContent).toContain(
+  expect(
+    Array.from(
+      document.querySelectorAll('.track-list h2'),
+      (el) => el.textContent,
+    ),
+  ).toEqual([
+    'All-round fitness',
+    'Build muscle',
+    'Endurance',
+    'Get back in shape',
+  ])
+  expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
+  tap('Loki')
+  expect(document.querySelector('.track-details')?.textContent).toContain(
     'Flash start',
   )
-  click('.planet-details .anchor button')
+  click('.track-details .anchor button')
   tap('Fast feet')
   tap('Prepare · 12 min')
   tap('Next')
@@ -397,23 +483,35 @@ it('ouvre les programmes bilingues depuis Library et lance une planète sans rem
   tap('Start')
   expect(read().run?.options).toMatchObject({
     free: true,
-    planet: 'mercury',
-    name: 'Mercury · Fast feet',
+    trackId: 'loki',
+    name: 'Loki · Fast feet',
   })
-  expect(read().profile.planet).toBeUndefined()
+  expect(read().profile.trackId).toBeUndefined()
 })
 
 it('sépare la progression libre du programme principal et protège la séance en pause', async () => {
-  await startAlpha7()
+  await startWithPrograms()
   tap('Programme')
   click('.content > .dropdown .anchor button')
-  tap('Lune')
-  expect(read().profile.planet).toBe('moon')
+  expect(
+    Array.from(
+      document.querySelectorAll('.options small'),
+      (el) => el.textContent,
+    ),
+  ).toEqual(['Polyvalence', 'Muscle', 'Endurance', 'Remise en forme'])
+  tap('Valkyrie')
+  expect(read().profile).toMatchObject({ goal: 0, trackId: 'valkyrie' })
+  expect(document.querySelector('.track small')?.textContent).toBe(
+    'Remise en forme',
+  )
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Lune')
+  expect(document.querySelector('.scheduled small')?.textContent).toBe(
+    'Remise en forme',
+  )
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Valkyrie')
   tap('Séance libre')
   tap('Lancer un programme existant')
-  tap('Soleil')
+  tap('Ragnarök')
   tap('Préparer · 5 min')
   tap('Suivant')
   tap('Suivant')
@@ -422,13 +520,13 @@ it('sépare la progression libre du programme principal et protège la séance e
     vi.advanceTimersByTime(33000)
   })
   tap('Terminer')
-  expect(read().history[0]).toMatchObject({ free: true, planet: 'sun' })
+  expect(read().history[0]).toMatchObject({ free: true, trackId: 'ragnarok' })
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Lune')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Valkyrie')
   tap('Bibliothèque')
   tap('Programmes')
-  tap('Soleil')
-  expect(document.querySelector('.planet-details')?.textContent).toContain(
+  tap('Ragnarök')
+  expect(document.querySelector('.track-details')?.textContent).toContain(
     'Zénith',
   )
   tap('Aujourd’hui')
@@ -438,12 +536,13 @@ it('sépare la progression libre du programme principal et protège la séance e
   tap('Commencer')
   back()
   back()
+  expect(document.body.textContent).toContain('Valkyrie · Pas de brume')
   tap('Bibliothèque')
   tap('Programmes')
-  tap('Soleil')
+  tap('Ragnarök')
   expect(
-    document.querySelector<HTMLButtonElement>('.planet-details .primary')
+    document.querySelector<HTMLButtonElement>('.track-details .primary')
       ?.disabled,
   ).toBe(true)
-  expect(read().run?.options.planet).toBe('moon')
+  expect(read().run?.options.trackId).toBe('valkyrie')
 })

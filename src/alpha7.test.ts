@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { generate, initial, optionsFor, next, tick, type Run } from './engine'
-import { groups, tracks, workoutFor } from './programs'
+import { goals, tracksByGoal, tracks, workoutFor } from './programs'
 import { asDay, planned, scheduledIndex, sessions } from './schedule'
 import { pending, type Entry } from './storage'
 import { version } from './releases'
@@ -9,8 +9,8 @@ import lock from '../package-lock.json?raw'
 
 const date = '2026-12-25'
 const profile = { ...initial, warm: false, stretch: false }
-const options = (planet: string, rotation = 0) => ({
-  ...optionsFor(profile, date, { planet, minutes: 20, place: 0 }, true),
+const options = (trackId: string, rotation = 0) => ({
+  ...optionsFor(profile, date, { trackId, minutes: 20, place: 0 }, true),
   rotation,
 })
 
@@ -24,34 +24,23 @@ it('publie les mêmes numéros de version côté web, npm et Android', () => {
 })
 
 it('regroupe les dix programmes et localise chaque séance et consigne', () => {
-  expect(groups.map((x) => x.name[0])).toEqual([
-    'Orbite Basse',
-    'Système Central',
-    'Gravité Lourde',
-    'Noyau',
+  expect(goals.map((x) => x.name[0])).toEqual([
+    'Polyvalence',
+    'Muscle',
+    'Endurance',
+    'Remise en forme',
   ])
+  for (const l of [0, 1]) {
+    expect(tracksByGoal.map((list) => list.map((x) => x.name[l]))).toEqual([
+      ['Loki', 'Midgard', 'Ragnarök'],
+      ['Fenrir', 'Valhalla', 'Thor'],
+      ['Asgard', 'Bifrost'],
+      ['Valkyrie', 'Freya'],
+    ])
+  }
   expect(
-    groups.map((_, i) =>
-      tracks.filter((x) => x.group === i).map((x) => x.name[0]),
-    ),
-  ).toEqual([
-    ['Lune', 'Neptune', 'Mercure'],
-    ['Uranus', 'Terre', 'Mars'],
-    ['Vénus', 'Saturne', 'Jupiter'],
-    ['Soleil'],
-  ])
-  expect(tracks.map((x) => x.name[1])).toEqual([
-    'Moon',
-    'Neptune',
-    'Mercury',
-    'Uranus',
-    'Earth',
-    'Mars',
-    'Venus',
-    'Saturn',
-    'Jupiter',
-    'Sun',
-  ])
+    goals.map((_, goal) => workoutFor({ ...profile, goal }).track.id),
+  ).toEqual(['midgard', 'valhalla', 'asgard', 'valkyrie'])
   for (const track of tracks) {
     expect(track.sessions).toHaveLength(3)
     for (const pair of [
@@ -67,10 +56,10 @@ it('regroupe les dix programmes et localise chaque séance et consigne', () => {
 })
 
 it('distingue endurance continue, intervalles courts, force lestée et tests chronométrés', () => {
-  const steady = generate(profile, options('neptune'))
+  const steady = generate(profile, options('asgard'))
   expect(steady.length).toBeGreaterThan(1)
   expect(steady.every((s) => s.kind === 'work' && s.seconds >= 120)).toBe(true)
-  const bursts = generate(profile, options('mercury'))
+  const bursts = generate(profile, options('loki'))
   expect(bursts.some((s) => s.kind === 'rest')).toBe(true)
   expect(
     bursts
@@ -83,7 +72,7 @@ it('distingue endurance continue, intervalles courts, force lestée et tests chr
       maxima: [30, 10, 40, 80],
       places: [{ name: 'Gym', items: [0, 2, 8, 9] }],
     },
-    { ...options('jupiter'), intensity: 2 },
+    { ...options('thor'), intensity: 2 },
   )
   expect(
     strength
@@ -94,7 +83,7 @@ it('distingue endurance continue, intervalles courts, force lestée et tests chr
     strength.every((s) => (s.kind === 'rest' ? s.seconds >= 90 : s.reps <= 6)),
   ).toBe(true)
   for (const rotation of [0, 3, 6, 9]) {
-    const test = generate(profile, options('sun', rotation))
+    const test = generate(profile, options('ragnarok', rotation))
     expect(test).toHaveLength(1)
     expect(test[0]).toMatchObject({
       interval: 'test',
@@ -104,8 +93,8 @@ it('distingue endurance continue, intervalles courts, force lestée et tests chr
   }
 })
 
-it('garde un départ chaque minute sur Vénus, même en validant un effort en avance', () => {
-  const o = options('venus')
+it('garde un départ chaque minute sur Fenrir, même en validant un effort en avance', () => {
+  const o = options('fenrir')
   const steps = generate(profile, o)
   expect(steps[0].interval).toBe('emom')
   for (let i = 0; i < steps.length - 1; i += 2)
@@ -128,10 +117,10 @@ it('garde un départ chaque minute sur Vénus, même en validant un effort en av
   expect(tick(early, 50)).toMatchObject({ index: 2, inStep: 0, elapsed: 60 })
 })
 
-it('compte les créneaux par planète et conserve les autres après une séance libre ou planifiée', () => {
+it('compte les créneaux par programme et conserve les autres après une séance libre ou planifiée', () => {
   const slots = [
     { place: 0, minutes: 10 },
-    { place: 0, minutes: 20, planet: 'moon', id: 'lune' },
+    { place: 0, minutes: 20, trackId: 'valkyrie', id: 'lune' },
     { place: 0, minutes: 30, id: 'soir' },
   ]
   const day = asDay(slots)

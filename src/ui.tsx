@@ -1,5 +1,6 @@
 import { useBack } from './navigation'
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -21,14 +22,8 @@ import {
   Infinity,
   Triangle,
 } from 'lucide-react'
-import { gear, zones, type Pair } from './catalog'
+import { gear, zones } from './catalog'
 import type { Profile } from './engine'
-export const goals: Pair[] = [
-  ['Polyvalence', 'All-round fitness'],
-  ['Muscle', 'Build muscle'],
-  ['Endurance', 'Endurance'],
-  ['Remise en forme', 'Get back in shape'],
-]
 export const weekdays = [
   'Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche',
   'Monday Tuesday Wednesday Thursday Friday Saturday Sunday',
@@ -41,7 +36,9 @@ export function Select({
   value,
   set,
   label,
+  groups,
 }: {
+  groups?: string[]
   items: string[]
   value: number
   set: (n: number) => void
@@ -100,17 +97,21 @@ export function Select({
             id={id}
           >
             {items.map((s, i) => (
-              <button
-                key={i}
-                aria-pressed={value === i}
-                onClick={() => {
-                  set(i)
-                  show(false)
-                }}
-              >
-                {s}
-                {i === value && <Check size={18} />}
-              </button>
+              <Fragment key={i}>
+                {groups?.[i] && groups[i] !== groups[i - 1] && (
+                  <small>{groups[i]}</small>
+                )}
+                <button
+                  aria-pressed={value === i}
+                  onClick={() => {
+                    set(i)
+                    show(false)
+                  }}
+                >
+                  {s}
+                  {i === value && <Check size={18} />}
+                </button>
+              </Fragment>
             ))}
           </div>
         )}

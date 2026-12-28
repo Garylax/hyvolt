@@ -86,6 +86,8 @@ export function SettingsMenu({
   t,
   theme,
   language,
+  sounds,
+  setSounds,
   appearance,
   open,
   reminder,
@@ -97,6 +99,8 @@ export function SettingsMenu({
   reset: () => void
   theme: number
   language: (l: number) => void
+  sounds: boolean
+  setSounds: (on: boolean) => void
   appearance: (theme: number) => void
   open: (page: string) => void
   reminder: Reminder
@@ -137,6 +141,11 @@ export function SettingsMenu({
           ]}
           value={theme}
           set={appearance}
+        />
+        <Switch
+          label={t('Bips de séance', 'Workout sounds')}
+          on={sounds}
+          set={setSounds}
         />
       </section>
       <section className="stack">

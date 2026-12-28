@@ -18,7 +18,6 @@ import {
 } from 'lucide-react'
 import {
   type Context,
-  goals,
   maximumLabels,
   Equipment,
   clock,
@@ -31,6 +30,7 @@ import {
 } from './ui'
 import { ReminderFields } from './Settings'
 import { type Reminder } from './native'
+import { goals } from './programs'
 import { gear } from './catalog'
 import { modes, rhythmNames, Rhythm } from './Planning'
 import { dateKey, type Day } from './schedule'
@@ -357,12 +357,6 @@ export function Setup(
     t('Tes maximums', 'Your maximums'),
     t('Un rappel pour tes séances ?', 'Workout reminders?'),
   ]
-  const descriptions = [
-    t('Combiner muscle et endurance', 'Balance strength and stamina'),
-    t('Développer ta force', 'Build your strength'),
-    t('Tenir plus longtemps', 'Keep going for longer'),
-    t('Reprendre en douceur', 'Ease back into training'),
-  ]
   const titles = {
     profile: t('Mon profil', 'My profile'),
     locations: t('Mes lieux', 'My locations'),
@@ -432,9 +426,9 @@ export function Setup(
             (editor ? (
               <Select
                 label={t('Objectif', 'Goal')}
-                items={goals.map((g) => g[l])}
+                items={goals.map((g) => g.name[l])}
                 value={p.goal}
-                set={(goal) => patch({ goal, planet: undefined })}
+                set={(goal) => patch({ goal, trackId: undefined })}
               />
             ) : (
               goals.map((x, j) => {
@@ -451,8 +445,8 @@ export function Setup(
                       <Icon />
                     </span>
                     <span>
-                      <strong>{x[l]}</strong>
-                      <em>{descriptions[j]}</em>
+                      <strong>{x.name[l]}</strong>
+                      <em>{x.description[l]}</em>
                     </span>
                     <i>{selected && <Check size={16} />}</i>
                   </button>

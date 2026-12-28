@@ -1,5 +1,12 @@
 import { generate, optionsFor } from './engine'
-import { workoutFor, tracks, slotName } from './programs'
+import {
+  goals,
+  defaultTrackId,
+  trackById,
+  workoutFor,
+  tracks,
+  slotName,
+} from './programs'
 import { circuitPlan, type Program } from './circuit'
 import { pending, type Entry } from './storage'
 import { useBack } from './navigation'
@@ -19,7 +26,6 @@ import {
 import {
   type Context,
   Duration,
-  goals,
   loadChange,
   clock,
   Modal,
@@ -326,13 +332,15 @@ export function WorkoutPreview({
 }
 
 export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
-  const dates = upcoming(p.schedule, dateKey(offset(today, 1)), 7)
+  const tomorrow = dateKey(offset(today, 1))
+  const dates = upcoming(p.schedule, tomorrow, 7)
   const end = dateKey(offset(today, 7))
   const week = dates
     .filter((date) => date <= end)
     .flatMap((date) => sessions(planned(p.schedule, date)))
   const minutes = week.reduce((total, slot) => total + slot.minutes, 0)
   const next = dates[0]
+  const slot = next && planned(p.schedule, next)
   return (
     <>
       <section className="hero rest-day">
@@ -346,36 +354,72 @@ export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
           · {minutes} min
         </strong>
       </section>
-      {next && (
-        <section className="stack day-workout next-workout">
+      {slot && (
+        <section className="stack next-workout">
           <h2>
             <CalendarClock />
             {t('Prochaine séance', 'Next workout')}
           </h2>
+          <strong>{slotName(p, next, slot, l)}</strong>
           <small>
-            {next === dateKey(offset(today, 1)) &&
-              t('Demain · ', 'Tomorrow · ')}
-            {offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year:
-                next.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined,
-            })}
+            <time dateTime={next}>
+              {next === tomorrow
+                ? t('Demain', 'Tomorrow')
+                : offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year:
+                      next.slice(0, 4) !== today.slice(0, 4)
+                        ? 'numeric'
+                        : undefined,
+                  })}
+            </time>{' '}
+            · {slot.minutes} min
           </small>
-          {sessions(planned(p.schedule, next)).map((slot) => (
-            <WorkoutRow
-              key={next + slotId(slot)}
-              name={slotName(p, next, slot, l)}
-              duration={slot.minutes + ' min'}
-            >
-              <WorkoutPreview p={p} t={t} l={l} date={next} day={slot} />
-            </WorkoutRow>
-          ))}
         </section>
       )}
     </>
   )
+}
+
+export function ScheduledRows({
+  p,
+  l,
+  t,
+  date,
+  slots,
+  prepare,
+}: PreviewProps & {
+  date: string
+  slots: Slot[]
+  prepare: (slot: Slot) => React.ReactNode
+}) {
+  const byGoal = new Map<number, Slot[]>()
+  for (const slot of slots) {
+    const id = slot.trackId ?? defaultTrackId(p)
+    const goal = slot.program ? -1 : trackById.get(id)!.goal
+    const group = byGoal.get(goal) ?? []
+    group.push(slot)
+    byGoal.set(goal, group)
+  }
+  return [...byGoal].map(([goal, group]) => (
+    <Fragment key={goal}>
+      <small>
+        {goals[goal]?.name[l] ?? t('Mes programmes', 'My programs')}
+      </small>
+      {group.map((slot) => (
+        <WorkoutRow
+          key={date + slotId(slot)}
+          name={slotName(p, date, slot, l)}
+          duration={slot.minutes + ' min'}
+        >
+          <WorkoutPreview p={p} t={t} l={l} date={date} day={slot} />
+          {prepare(slot)}
+        </WorkoutRow>
+      ))}
+    </Fragment>
+  ))
 }
 
 export function WorkoutRow({
@@ -402,6 +446,10 @@ export function WorkoutRow({
       {open && <div className="stack workout-body">{children}</div>}
     </div>
   )
+}
+
+function trackGroups(l: number) {
+  return tracks.map((track) => goals[track.goal].name[l])
 }
 
 function DayWorkout({
@@ -438,7 +486,7 @@ function DayWorkout({
   }
   const current = draft?.program
     ? tracks.length + choices.indexOf(draft.program) + 1
-    : tracks.findIndex((x) => x.id === draft?.planet) + 1
+    : tracks.findIndex((x) => x.id === draft?.trackId) + 1
   return (
     <section
       className="stack day-workout"
@@ -463,13 +511,18 @@ function DayWorkout({
               ...tracks.map((x) => x.name[l]),
               ...choices.map((x) => x.name),
             ]}
+            groups={[
+              '',
+              ...trackGroups(l),
+              ...choices.map(() => t('Mes programmes', 'My programs')),
+            ]}
             value={current}
             set={(i) => {
               const track = tracks[i - 1]
               const program = choices[i - tracks.length - 1]
               edit({
                 ...draft,
-                planet: track?.id,
+                trackId: track?.id,
                 program,
                 minutes:
                   program?.minutes ?? track?.minutes ?? p.schedule.duration,
@@ -641,9 +694,10 @@ export function WeekView(
       <div className="track">
         <div className="row between">
           <div>
+            <small>{goals[track.goal].name[l]}</small>
             <h2>{track.name[l]}</h2>
             <small>
-              {goals[p.goal][l]} · {length} {t('séances', 'workouts')}
+              {length} {t('séances', 'workouts')}
             </small>
           </div>
           <button
@@ -685,8 +739,9 @@ export function WeekView(
       <Select
         label={t('Programme principal', 'Main program')}
         items={tracks.map((x) => x.name[l])}
+        groups={trackGroups(l)}
         value={tracks.indexOf(track)}
-        set={(i) => ctx.patch({ planet: tracks[i].id })}
+        set={(i) => ctx.patch({ trackId: tracks[i].id })}
       />
       <div className="pager">
         <button

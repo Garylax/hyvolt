@@ -4,6 +4,8 @@ import {
   intensity,
   generate,
   tick,
+  countdownFor,
+  next,
   done,
   type Options,
   type Run,
@@ -146,4 +148,39 @@ it('remplace toutes les occurrences, recalcule le chrono et écarte le matériel
   expect(generate(initial, push, { 0: incline })).toEqual(
     generate(initial, push),
   )
+})
+
+it('décompte sur le repos ou avant chaque effort enchaîné sans écourter le travail', () => {
+  const work = { kind: 'work' as const, seconds: 10, reps: 0 }
+  const r: Run = {
+    options: base,
+    date: '',
+    elapsed: 0,
+    inStep: 0,
+    index: 0,
+    paused: false,
+    skipped: [],
+    countdown: 0,
+    early: false,
+    steps: [work, { kind: 'rest', seconds: 5, reps: 0 }, work, work],
+  }
+  expect([11, 12, 13, 14, 15].map((t) => countdownFor(tick(r, t)))).toEqual([
+    0, 3, 2, 1, 0,
+  ])
+  expect(tick(r, 15)).toMatchObject({ index: 2, inStep: 0, elapsed: 15 })
+  const skipped = next(tick(r, 11))
+  expect(skipped.countdown).toBe(3)
+  expect(tick(skipped, 3)).toMatchObject({ index: 2, inStep: 0, elapsed: 11 })
+  expect(tick(r, 26)).toMatchObject({
+    index: 3,
+    countdown: 2,
+    inStep: 0,
+    elapsed: 25,
+  })
+  expect(tick(r, 29)).toMatchObject({
+    index: 3,
+    countdown: 0,
+    inStep: 1,
+    elapsed: 26,
+  })
 })

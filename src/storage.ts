@@ -1,5 +1,5 @@
 import { initial, done, type Profile, type Run } from './engine'
-import { tracks } from './programs'
+import { trackById } from './programs'
 import type { Result } from './Player'
 import type { Program } from './circuit'
 import type { Reminder } from './native'
@@ -16,7 +16,7 @@ import { gear, zones, type Exercise } from './catalog'
 
 export type Entry = Result & {
   slot?: string
-  planet?: string
+  trackId?: string
   date: string
   time: string
   name: string
@@ -41,6 +41,7 @@ export type Data = {
   profile: Profile
   ready: boolean
   l: number
+  sounds?: boolean
   theme: number
   past: Record<string, Day>
   since: string
@@ -117,15 +118,14 @@ const validProgram = (x: Program) =>
   number(x.rest, 0, 600) &&
   number(x.between, 0, 600) &&
   x.items.every((i) => typeof i.key === 'string' && number(i.amount, 1, 600))
-const planet = (id?: string) =>
-  id === undefined || tracks.some((x) => x.id === id)
+const validTrack = (id?: string) => id === undefined || trackById.has(id)
 function validDay(day: Day, maxPlace: number) {
   const validSlot = (s: Slot) =>
     number(s.place, 0, maxPlace) &&
-    planet(s.planet) &&
+    validTrack(s.trackId) &&
     (s.id === undefined || (typeof s.id === 'string' && s.id.length > 0)) &&
     (s.program === undefined ||
-      (s.planet === undefined && validProgram(s.program)))
+      (s.trackId === undefined && validProgram(s.program)))
   if (!validSlot(day) || !number(day.minutes, 0, 180)) return false
   if (day.extra === undefined) return true
   return (
@@ -158,6 +158,7 @@ function validate(d: Data) {
           ([day, x]) => validDate(day) && validDay(x, p.places.length - 1),
         ))) &&
     number(d.l, 0, 1) &&
+    (d.sounds === undefined || typeof d.sounds === 'boolean') &&
     number(d.theme, 0, 2) &&
     typeof d.ready === 'boolean' &&
     validDate(d.since) &&
@@ -167,7 +168,7 @@ function validate(d: Data) {
       ([day, x]) => validDate(day) && validDay(x, Number.MAX_SAFE_INTEGER),
     ) &&
     number(p.goal, 0, 3) &&
-    planet(p.planet) &&
+    validTrack(p.trackId) &&
     number(p.progress, -3, 3) &&
     number(p.frequency, 0, 7) &&
     number(p.usual, 1, 180) &&
@@ -258,6 +259,55 @@ function migrate(d: Legacy): Data {
     },
   }
 }
+// Alpha 0.7 stored the built-in ID as "planet" in v4. Only rename labels
+// attached to that ID, since users can give their own circuits the same names.
+const planets = new Map<string, [string, string, string]>([
+  ['moon', ['valkyrie', 'Lune', 'Moon']],
+  ['uranus', ['freya', 'Uranus', 'Uranus']],
+  ['neptune', ['asgard', 'Neptune', 'Neptune']],
+  ['mars', ['bifrost', 'Mars', 'Mars']],
+  ['earth', ['midgard', 'Terre', 'Earth']],
+  ['mercury', ['loki', 'Mercure', 'Mercury']],
+  ['venus', ['fenrir', 'Vénus', 'Venus']],
+  ['saturn', ['valhalla', 'Saturne', 'Saturn']],
+  ['jupiter', ['thor', 'Jupiter', 'Jupiter']],
+  ['sun', ['ragnarok', 'Soleil', 'Sun']],
+])
+
+function migrateTrack(ref: {
+  planet?: string
+  trackId?: string
+  name?: string
+}) {
+  if (!ref.planet) return
+  const legacy = planets.get(ref.planet)
+  if (!legacy) return
+  const [id, fr, en] = legacy
+  ref.trackId = id
+  delete ref.planet
+  if (typeof ref.name !== 'string') return
+  const name = ref.name
+  const old = [fr, en].find(
+    (label) => name === label || name.startsWith(label + ' · '),
+  )
+  if (old) ref.name = trackById.get(id)!.name[0] + name.slice(old.length)
+}
+
+function migrateTracks(d: Data) {
+  migrateTrack(d.profile)
+  const { days, overrides } = d.profile.schedule
+  for (const day of [
+    ...days,
+    ...Object.values(overrides ?? {}),
+    ...Object.values(d.past),
+  ]) {
+    migrateTrack(day)
+    day.extra?.forEach(migrateTrack)
+  }
+  d.history.forEach(migrateTrack)
+  if (d.run?.options) migrateTrack(d.run.options)
+}
+
 export function read(): Data {
   try {
     const value = JSON.parse(
@@ -277,7 +327,9 @@ export function read(): Data {
               profile: { ...value.profile, injuries: {} },
             }
           : value
-    if (!d || !validate(d)) return fresh()
+    if (!d) return fresh()
+    migrateTracks(d)
+    if (!validate(d)) return fresh()
     if (!d.ready)
       d.profile.personal = d.profile.personal.map(
         (v, i) => v || initial.personal[i],

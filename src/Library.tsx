@@ -1,7 +1,7 @@
 import type { Program } from './circuit'
 import type { Slot } from './schedule'
 import type { Entry } from './storage'
-import { groups, tracks, workoutFor } from './programs'
+import { goals, tracksByGoal, workoutFor } from './programs'
 import { useBack } from './navigation'
 import { useState } from 'react'
 import {
@@ -287,80 +287,77 @@ function ProgramList({
           </button>
         </Modal>
       )}
-      {groups.map((group, i) => (
-        <div className="stack planets" key={i}>
+      {goals.map((goal, i) => (
+        <div className="stack track-list" key={i}>
           <div>
-            <h2>{group.name[l]}</h2>
-            <p>{group.description[l]}</p>
+            <h2>{goal.name[l]}</h2>
+            <p>{goal.description[l]}</p>
           </div>
-          {tracks
-            .filter((x) => x.group === i)
-            .map((track) => {
-              const active = open === track.id
-              const completed = history.filter(
-                (e) => e.free && e.planet === track.id && e.sets.length,
-              ).length
-              const size = track.sessions.length
-              const rotation =
-                active && variant != null
-                  ? completed - (completed % size) + variant
-                  : completed
-              const { session, phase, index, length } = workoutFor(
-                p,
-                undefined,
-                { planet: track.id, rotation },
-              )
-              return (
-                <section key={track.id}>
-                  <button
-                    className="ghost between"
-                    aria-expanded={active}
-                    aria-label={track.name[l]}
-                    onClick={() => {
-                      choose(undefined)
-                      expand(active ? '' : track.id)
-                    }}
-                  >
-                    <span>
-                      <strong>{track.name[l]}</strong>
-                      {track.theme[l]}
-                    </span>
-                    <ChevronRight size={20} />
-                  </button>
-                  {active && (
-                    <div className="stack planet-details">
-                      <p>{track.description[l]}</p>
-                      <small>
-                        {phase.name[l]} · {index + 1}/{length}
-                      </small>
-                      <Select
-                        label={t('Séance', 'Workout')}
-                        items={track.sessions.map((x) => x.name[l])}
-                        value={index % size}
-                        set={choose}
-                      />
-                      <p>{session.cue[l]}</p>
-                      <button
-                        className="primary"
-                        disabled={!launch}
-                        onClick={() =>
-                          launch?.(
-                            {
-                              planet: track.id,
-                              place: 0,
-                              minutes: track.minutes,
-                            },
-                            rotation,
-                          )
-                        }
-                      >
-                        {t('Préparer', 'Prepare')} · {track.minutes} min
-                      </button>
-                    </div>
-                  )}
-                </section>
-              )
-            })}
+          {tracksByGoal[i].map((track) => {
+            const active = open === track.id
+            const completed = history.filter(
+              (e) => e.free && e.trackId === track.id && e.sets.length,
+            ).length
+            const size = track.sessions.length
+            const rotation =
+              active && variant != null
+                ? completed - (completed % size) + variant
+                : completed
+            const { session, phase, index, length } = workoutFor(p, undefined, {
+              trackId: track.id,
+              rotation,
+            })
+            return (
+              <section key={track.id}>
+                <button
+                  className="ghost between"
+                  aria-expanded={active}
+                  aria-label={track.name[l]}
+                  onClick={() => {
+                    choose(undefined)
+                    expand(active ? '' : track.id)
+                  }}
+                >
+                  <span>
+                    <strong>{track.name[l]}</strong>
+                    {track.theme[l]}
+                  </span>
+                  <ChevronRight size={20} />
+                </button>
+                {active && (
+                  <div className="stack track-details">
+                    <p>{track.description[l]}</p>
+                    <small>
+                      {phase.name[l]} · {index + 1}/{length}
+                    </small>
+                    <Select
+                      label={t('Séance', 'Workout')}
+                      items={track.sessions.map((x) => x.name[l])}
+                      value={index % size}
+                      set={choose}
+                    />
+                    <p>{session.cue[l]}</p>
+                    <button
+                      className="primary"
+                      disabled={!launch}
+                      onClick={() =>
+                        launch?.(
+                          {
+                            trackId: track.id,
+                            place: 0,
+                            minutes: track.minutes,
+                          },
+                          rotation,
+                        )
+                      }
+                    >
+                      {t('Préparer', 'Prepare')} · {track.minutes} min
+                    </button>
+                  </div>
+                )}
+              </section>
+            )
+          })}
         </div>
       ))}
     </>

@@ -100,24 +100,43 @@ export function awake() {
     if (native) void Screen.keep({ on: false }).catch(() => {})
   }
 }
+const WorkoutAudio = registerPlugin<{
+  status(): Promise<{ audible: boolean }>
+}>('WorkoutAudio')
 let audio: AudioContext | undefined
+let ready: Promise<void> | undefined
 export function enableSound() {
   try {
     audio ??= new AudioContext()
-    void audio.resume()
+    ready = audio.resume().catch(() => {})
   } catch {
     /* silent fallback */
   }
 }
-export function signal() {
-  navigator.vibrate?.(140)
-  if (!audio) return
-  const tone = audio.createOscillator(),
-    gain = audio.createGain()
-  tone.frequency.value = 880
-  gain.gain.setValueAtTime(0.15, audio.currentTime)
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.22)
-  tone.connect(gain).connect(audio.destination)
-  tone.start()
-  tone.stop(audio.currentTime + 0.23)
+
+export function signal(cue: 'count' | 'start' | 'transition', sounds: boolean) {
+  if (cue !== 'count') navigator.vibrate?.(140)
+  const ctx = audio
+  if (!sounds || !ctx) return
+  let cancelled = false
+  async function play(context: AudioContext) {
+    if (context.state !== 'running') await ready
+    if (native && !(await WorkoutAudio.status()).audible) return
+    if (cancelled || document.hidden || context.state !== 'running') return
+    const tone = context.createOscillator()
+    const gain = context.createGain()
+    const now = context.currentTime
+    const duration = cue === 'count' ? 0.1 : cue === 'start' ? 0.32 : 0.22
+    tone.frequency.value = cue === 'count' ? 660 : cue === 'start' ? 1100 : 880
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.006)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    tone.connect(gain).connect(context.destination)
+    tone.start(now)
+    tone.stop(now + duration)
+  }
+  void play(ctx).catch(() => {})
+  return () => {
+    cancelled = true
+  }
 }

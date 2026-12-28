@@ -1,9 +1,16 @@
 import { ChevronRight, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Calendar, WorkoutPreview, WorkoutRow } from './Planning'
 import { ratings } from './Player'
 import { zones } from './catalog'
-import { dateKey, offset, upcoming, planned, slotId } from './schedule'
+import {
+  dateKey,
+  offset,
+  upcoming,
+  planned,
+  slotId,
+  type Slot,
+} from './schedule'
 import { Segments, clock, Modal, loadChange, type Context } from './ui'
 import { slotName } from './programs'
 import { pending, type Entry, type Data } from './storage'
@@ -20,6 +27,7 @@ export function History({
   dates,
   day,
   detail,
+  launch,
   remove,
 }: Pick<Context, 't' | 'l' | 'p'> &
   Pick<Data, 'past' | 'history'> & {
@@ -27,6 +35,7 @@ export function History({
     remove: (entry: Entry) => void
     day: string
     detail: (s: string) => void
+    launch?: (slot: Slot) => void
   }) {
   const today = dateKey()
   const [deleting, ask] = useState<Entry>()
@@ -137,17 +146,23 @@ export function History({
           {!!todo.length && (
             <section className="stack day-workout">
               {todo.map((slot) => (
-                <WorkoutRow
-                  key={slotId(slot)}
-                  name={slotName(p, day, slot, l)}
-                  duration={slot.minutes + ' min'}
-                >
-                  {day < today ? (
-                    <p>{t('Séance manquée', 'Missed workout')}</p>
-                  ) : (
-                    <WorkoutPreview p={p} t={t} l={l} day={slot} date={day} />
+                <Fragment key={slotId(slot)}>
+                  <WorkoutRow
+                    name={slotName(p, day, slot, l)}
+                    duration={slot.minutes + ' min'}
+                  >
+                    {day < today ? (
+                      <p>{t('Séance manquée', 'Missed workout')}</p>
+                    ) : (
+                      <WorkoutPreview p={p} t={t} l={l} day={slot} date={day} />
+                    )}
+                  </WorkoutRow>
+                  {day === today && launch && (
+                    <button className="primary" onClick={() => launch(slot)}>
+                      {t('Préparer la séance', 'Prepare workout')}
+                    </button>
                   )}
-                </WorkoutRow>
+                </Fragment>
               ))}
             </section>
           )}

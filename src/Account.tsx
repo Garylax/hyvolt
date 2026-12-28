@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { Camera, UserRound, Gauge } from 'lucide-react'
 import { Statistics } from './Statistics'
 import { photoKey, type Entry } from './storage'
-import { clock, goals, maximumLabels, type Context } from './ui'
+import { goals } from './programs'
+import { clock, maximumLabels, type Context } from './ui'
 
 export function Avatar({ photo }: { photo: string }) {
   return (
@@ -81,7 +82,7 @@ export function Account({
           <Avatar photo={photo} />
           <div>
             <small>{t('Objectif', 'Goal')}</small>
-            <h2>{goals[p.goal][l]}</h2>
+            <h2>{goals[p.goal].name[l]}</h2>
           </div>
         </div>
         <input

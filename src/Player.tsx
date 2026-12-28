@@ -2,7 +2,7 @@ import type { Entry } from './storage'
 import { exerciseKey } from './circuit'
 import { useBack } from './navigation'
 import { RestDays } from './Injuries'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Pause,
@@ -12,7 +12,7 @@ import {
   Layers,
   Dumbbell,
 } from 'lucide-react'
-import { type Run, adaptation, next, done, tick } from './engine'
+import { type Run, countdownFor, adaptation, next, done, tick } from './engine'
 import {
   type Context,
   Back,
@@ -34,6 +34,7 @@ export type Result = {
 }
 type Props = Context & {
   history: Entry[]
+  sounds: boolean
   run: Run
   blocked: boolean
   update: (fn: (r: Run) => Run) => void
@@ -44,14 +45,16 @@ type Props = Context & {
 export function Player(props: Props) {
   const { run: r, update, leave, l, t } = props
   const [confirm, ask] = useState(false)
+  const countdown = countdownFor(r)
+  const last = useRef(0)
   const running = !r.paused && !done(r)
   useEffect(() => {
     if (!running) return
-    let last = performance.now()
+    last.current = performance.now()
     function pulse() {
-      const seconds = Math.floor((performance.now() - last) / 1000)
+      const seconds = Math.floor((performance.now() - last.current) / 1000)
       if (seconds > 0) {
-        last += seconds * 1000
+        last.current += seconds * 1000
         update((run) => tick(run, seconds))
       }
     }
@@ -70,9 +73,20 @@ export function Player(props: Props) {
       document.removeEventListener('visibilitychange', hide)
     }
   }, [running])
+  const previous = useRef({ index: r.index, countdown })
   useEffect(() => {
-    if (r.index && !r.paused) signal()
-  }, [r.index])
+    const changed = previous.current.index !== r.index
+    const starting = previous.current.countdown > 0 && !countdown
+    previous.current = { index: r.index, countdown }
+    if (r.paused) return
+    if (countdown && !done(r)) return signal('count', props.sounds)
+    if (starting && !done(r)) return signal('start', props.sounds)
+    if (changed) return signal('transition', props.sounds)
+  }, [r.index, countdown, r.paused, props.sounds])
+  function advance(skip = false) {
+    last.current = performance.now()
+    update((v) => next(skip ? { ...v, skipped: [...v.skipped, v.index] } : v))
+  }
   useBack(() => {
     if (confirm) ask(false)
     else if (running) update((v) => ({ ...v, paused: true }))
@@ -137,7 +151,7 @@ export function Player(props: Props) {
               <button
                 className="primary"
                 onClick={() => {
-                  enableSound()
+                  if (props.sounds) enableSound()
                   update((v) => ({ ...v, paused: false }))
                 }}
               >
@@ -187,17 +201,18 @@ export function Player(props: Props) {
       </div>
       <div className="row between">
         <small>
-          {s.kind === 'warm' || s.kind === 'stretch'
-            ? r.options.name
-            : 'Cycle ' +
-              (cycle + 1) +
-              ' / ' +
-              cycles +
-              ' · ' +
-              t('Exercice ', 'Exercise ') +
-              ((s.slot ?? 0) + 1) +
-              ' / ' +
-              size}
+          {s.kind === 'warm' || s.kind === 'stretch' ? (
+            r.options.name
+          ) : (
+            <>
+              <span>
+                Cycle {cycle + 1} / {cycles}
+              </span>
+              <span>
+                {t('Exercice', 'Exercise')} {(s.slot ?? 0) + 1} / {size}
+              </span>
+            </>
+          )}
         </small>
         <div className="elapsed">
           <Timer size={21} aria-label={t('Temps total', 'Elapsed time')} />
@@ -211,13 +226,14 @@ export function Player(props: Props) {
           <Pause />
         </button>
       </div>
-      {s.kind === 'work' && !r.countdown && (
+      {s.kind === 'work' && !countdown && (
         <ExerciseVideo ex={ex} className="player-video" />
       )}
-      {r.countdown ? (
+      {countdown ? (
         <div className="focus">
           <small>{t('Départ dans', 'Starting in')}</small>
-          <b>{r.countdown}</b>
+          <h1>{phase(s.kind === 'rest' ? r.steps[r.index + 1] : s)}</h1>
+          <b>{countdown}</b>
         </div>
       ) : (
         <>
@@ -229,7 +245,7 @@ export function Player(props: Props) {
                 ? t('Valider cet exercice', 'Complete exercise')
                 : undefined
             }
-            onClick={() => update(next)}
+            onClick={() => advance()}
           >
             {(entering || nextCycle) && (
               <strong className="transition" key={cycle}>
@@ -279,9 +295,7 @@ export function Player(props: Props) {
           </div>
           {s.kind === 'rest' ? (
             <div className="row">
-              <button onClick={() => update(next)}>
-                {t('Passer', 'Skip')}
-              </button>
+              <button onClick={() => advance()}>{t('Passer', 'Skip')}</button>
               <button
                 disabled={remaining < s.seconds - r.inStep + 5}
                 onClick={() =>
@@ -299,12 +313,7 @@ export function Player(props: Props) {
               </button>
             </div>
           ) : (
-            <button
-              className="ghost"
-              onClick={() =>
-                update((v) => next({ ...v, skipped: [...v.skipped, v.index] }))
-              }
-            >
+            <button className="ghost" onClick={() => advance(true)}>
               {s.kind === 'work'
                 ? t('Passer cet exercice', 'Skip this exercise')
                 : t('Passer', 'Skip')}
@@ -315,7 +324,17 @@ export function Player(props: Props) {
     </div>
   )
 }
-function Feedback({ run: r, update, save, t, l, p, blocked, history }: Props) {
+function Feedback({
+  sounds,
+  run: r,
+  update,
+  save,
+  t,
+  l,
+  p,
+  blocked,
+  history,
+}: Props) {
   const [score, enter] = useState('')
   const [difficulty, diff] = useState(3),
     [injury, report] = useState(false),
@@ -353,15 +372,16 @@ function Feedback({ run: r, update, save, t, l, p, blocked, history }: Props) {
         'Séance incomplète. On allège la charge.',
         'Incomplete workout. Reduce the load.',
       )
-    return adjust > 0
-      ? t(
-          'La séance était facile. On augmente la charge.',
-          'The workout felt easy. Increase the load.',
-        )
-      : t(
-          'La séance était difficile. On réduit la charge.',
-          'The workout felt hard. Reduce the load.',
-        )
+    if (adjust > 0)
+      return adjust > 1
+        ? t(
+            'On augmente nettement la charge.',
+            'Increase the load significantly.',
+          )
+        : t('On augmente un peu la charge.', 'Increase the load slightly.')
+    return adjust < -1
+      ? t('On réduit nettement la charge.', 'Reduce the load significantly.')
+      : t('On réduit un peu la charge.', 'Reduce the load slightly.')
   }
   const sets = r.steps
     .slice(0, r.completed)
@@ -396,7 +416,8 @@ function Feedback({ run: r, update, save, t, l, p, blocked, history }: Props) {
     <div className="stack content">
       {!blocked && r.paused && r.completed !== undefined && (
         <button
-          onClick={() =>
+          onClick={() => {
+            if (sounds) enableSound()
             update((v) => ({
               ...v,
               index: v.completed!,
@@ -404,7 +425,7 @@ function Feedback({ run: r, update, save, t, l, p, blocked, history }: Props) {
               early: false,
               paused: false,
             }))
-          }
+          }}
         >
           {t('Reprendre la séance', 'Resume workout')}
         </button>

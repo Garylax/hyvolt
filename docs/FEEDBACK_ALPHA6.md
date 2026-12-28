@@ -25,3 +25,19 @@
 - Gravité Lourde (Vénus, Saturne, Jupiter) — Renforcement, endurance musculaire et force.
 - Noyau (Soleil) — Intensité maximale et tests de records.
 - Journée : pouvoir ajouter plusieurs séances à une même journée. Par défaut chaque séance est repliée, affichant seulement durée et nom (dépliable au tap).
+
+## Correction noms (28 décembre 2026, soir)
+- Confusion clarifiée : tendances sportives (polyvalence, endurance, musculation...) en haut, programmes en dessous. Groupes planètes (Orbite Basse etc.) oubliés.
+- Planètes jugées pas assez parlantes. Univers retenu : mythologie nordique, noms connus du grand public.
+- Programmes : Valkyrie (récupération), Freya (mobilité/équilibre), Asgard (endurance fondamentale), Bifrost (volume long), Midgard (cardio-training général), Loki (HIIT), Fenrir (endurance musculaire EMOM), Valhalla (hypertrophie), Thor (force pure), Ragnarök (intensité maximale).
+- Bibliothèque : manque de padding entre le nom du groupe et la description.
+- Programme sauvegardé : l'icône de sauvegarde affiche un check (ticket) à côté quand c'est enregistré.
+- Série à côté de la flamme : texte en blanc.
+- Vidéos d'exercices : ne marchent pas chez Gary (0.7 installée).
+- Pendant les séances : aligner à gauche le cycle et les exercices.
+- Encadré « Prochaine séance » : pas clair (précision Gary en attente).
+- Encadré « Prochaine séance » trop fouillis : simplifier (nom + date + durée, rien d'autre par défaut).
+- Adaptation selon ressenti : pas de vraie différence d'évolution entre facile et très facile, pareil côté difficile ; accentuer l'écart entre les 5 niveaux.
+- Calendrier, jour d'aujourd'hui : ajouter un bouton « Préparer la séance » (actuellement obligé de retourner manuellement sur l'accueil).
+- Statistiques : bascule graphe/chiffres exclusive (les chiffres disparaissent en mode graphe et inversement). Libellé « Chiffres » à renommer. Graphe = courbe avec axes abscisse/ordonnée et points reliés.
+- Sound design : compte à rebours sonore 3, 2, 1 au lancement des exercices.

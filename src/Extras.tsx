@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Trash2,
   Save,
+  Check,
 } from 'lucide-react'
 import { zones, type Exercise } from './catalog'
 import {
@@ -37,7 +38,6 @@ import {
 } from './ui'
 import { workoutFor } from './programs'
 import { ExerciseList } from './Library'
-import { enableSound } from './native'
 
 type Props = Context & {
   options: Options
@@ -64,7 +64,7 @@ export function Prepare({
   const [slot, select] = useState<number>()
   const [stage, move] = useState(0),
     [pain, answer] = useState(0)
-  const custom = !!o.program || (o.free && !o.planet)
+  const custom = !!o.program || (o.free && !o.trackId)
   const [c, build] = useState<Circuit>(() => {
     if (!options.program) return empty
     const { items, rest, cycles, between } = options.program
@@ -76,14 +76,14 @@ export function Prepare({
   })
   const profile = { ...p, ...settings }
   const [screen, show] = useState<'circuit' | 'picker' | 'name'>('circuit')
-  const [saved, confirm] = useState(false)
+  const [saved, confirm] = useState(!!options.program)
   const plan = circuitPlan(profile, o, c)
   const steps = custom ? plan.steps : generate(profile, o, draft ?? swaps)
   const cycles = steps.filter((s) => s.kind === 'work' && s.slot === 0).length
   const first = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
   const item = first.find((s) => s.slot === slot)?.ex
   const available = plan.available.filter((ex) =>
-    compatibleVariant(o.planet, ex),
+    compatibleVariant(o.trackId, ex),
   )
   const title = o.free
     ? t('Séance libre', 'Free workout')
@@ -121,7 +121,6 @@ export function Prepare({
   useBack(back)
   function play() {
     if (!steps.length) return
-    enableSound()
     start({
       steps,
       options: { ...o, name: programName },
@@ -417,6 +416,7 @@ export function Prepare({
                   }}
                 >
                   <Save size={18} />
+                  {saved && <Check size={16} aria-hidden="true" />}
                   {saveLabel}
                 </button>
                 {submit(t('Commencer', 'Start'), play, !steps.length)}
