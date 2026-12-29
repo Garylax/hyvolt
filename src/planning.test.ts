@@ -75,6 +75,20 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(read().calibrationDue).toBe('2027-01-25')
   expect(document.body.textContent).not.toContain('Recalibrer mon niveau')
   tap('Programme')
+  expect(
+    Array.from(
+      document.querySelectorAll('.segments button'),
+      (b) => b.textContent,
+    ),
+  ).toEqual(['Semaine', 'Calendrier', 'À venir'])
+  tap('Modifier mon rythme')
+  expect(document.querySelector('h1')?.textContent).toBe('Mon rythme')
+  tap('+5 min')
+  tap('Sauvegarder')
+  expect(read().profile.schedule.duration).toBe(25)
+  tap('Modifier mon rythme')
+  tap('−5 min')
+  tap('Sauvegarder')
   click('.week .current')
   expect(document.querySelector('.day-workout .line')).toBeNull()
   click('.day-workout .workout-row > button')
@@ -98,13 +112,16 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(today()?.minutes).toBe(21)
   back()
   expect(document.querySelector('.day-workout')).toBeNull()
-  tap('Séances')
+  tap('Calendrier')
   expect(document.querySelector('.totals')).toBeNull()
   expect(document.querySelector('.calendar')).toBeTruthy()
-  tap('Liste')
+  tap('À venir')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
     '21 min',
   )
+  expect(document.querySelectorAll('.upcoming-workout')).toHaveLength(3)
+  tap('Voir plus de séances')
+  expect(document.querySelectorAll('.upcoming-workout')).toHaveLength(8)
   tap('Calendrier')
   click('.calendar .current')
   expect(document.querySelector('.day-workout')?.textContent).toContain(
@@ -119,8 +136,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   expect(document.querySelector('.day-workout .primary')).toBeNull()
   back()
   expect(document.querySelector('.calendar')).toBeTruthy()
-  tap('Liste')
-  back()
+  tap('Semaine')
   expect(document.querySelector('.week')).toBeTruthy()
   back()
   expect(document.querySelector('.hero b')?.textContent).toBe('21 min')
@@ -131,7 +147,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   back()
   back()
   expect(read().run?.paused).toBe(true)
-  tap('Séances')
+  tap('Calendrier')
   click('.calendar .current')
   click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .primary')).toBeNull()
@@ -242,10 +258,10 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   await act(async () => {
     await import('./main')
   })
-  tap('Séances')
+  tap('Calendrier')
   click('.complete')
   expect(document.querySelector('dl')).toBeNull()
-  click('.content > .workout-row > button')
+  click('.day-workout > .workout-row > button')
   tap('Supprimer de l’historique')
   expect(document.querySelector('dialog')?.textContent).toContain('Matin')
   back()
@@ -253,18 +269,19 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   tap('Supprimer de l’historique')
   tap('Supprimer')
   expect(read().history.map((e) => e.name)).toEqual(['Soir'])
-  click('.content > .workout-row > button')
-  expect(document.querySelector('dl')?.textContent).toContain('Soir')
+  click('.day-workout > .workout-row > button')
+  expect(document.querySelector('dl')?.textContent).toContain('18:00')
+  expect(document.querySelector('.workout-row')?.textContent).toContain('Soir')
   back()
   tap('Mon profil')
   expect(
     [...document.querySelectorAll('.totals b')].map((e) => e.textContent),
   ).toEqual(['10:00', '1'])
   back()
-  tap('Liste')
+  tap('À venir')
   tap('Historique')
   click('.entry:not(.upcoming-workout)')
-  click('.content > .workout-row > button')
+  click('.day-workout > .workout-row > button')
   tap('Supprimer de l’historique')
   tap('Supprimer')
   expect(read().history).toHaveLength(0)
@@ -316,6 +333,7 @@ it('résume le premier créneau du lundi suivant sur l’accueil du samedi', asy
   click('.day-workout .anchor button')
   tap('Tempo')
   tap('Sauvegarder')
+  back()
   tap('Aujourd’hui')
   act(() => {
     vi.setSystemTime(new Date(2026, 11, 26, 9))
@@ -323,7 +341,7 @@ it('résume le premier créneau du lundi suivant sur l’accueil du samedi', asy
   })
   const card = document.querySelector('.next-workout')!
   expect(card.querySelector('time')?.textContent).toBe('lundi 28 décembre')
-  expect(card.textContent).toContain('Midgard')
+  expect(card.textContent).toContain('Cardio-training')
   expect(card.textContent).not.toMatch(/Tempo|Demain|Polyvalence/)
 })
 
@@ -336,10 +354,13 @@ it('prépare depuis le calendrier le créneau choisi du jour et conserve son ide
   tap('Tempo')
   tap('Sauvegarder')
   const slot = read().profile.schedule.overrides!['2026-12-25'].extra![0]
-  tap('Séances')
+  back()
+  tap('Calendrier')
   click('.calendar .current')
+  click('.day-workout .workout-row:first-child > button')
+  click('.day-workout .workout-row:nth-child(2) > button')
   expect(document.querySelectorAll('.day-workout .primary')).toHaveLength(2)
-  click('.day-workout .primary:last-child')
+  click('.day-workout .workout-row:nth-child(2) .primary')
   expect(document.querySelector('h1')?.textContent).toBe('Durée de la séance')
   expect(document.querySelector('h2')?.textContent).toBe('Tempo')
   tap('Suivant')
@@ -354,19 +375,20 @@ it('prépare depuis le calendrier le créneau choisi du jour et conserve son ide
   })
 })
 
-it('ajoute et replie les séances, enregistre le test Ragnarök et garde la séance initiale disponible', async () => {
+it('ajoute et replie les séances, enregistre le test Intensité maximale et garde la séance initiale disponible', async () => {
   await startWithPrograms()
   tap('Programme')
   click('.week .current')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
-  tap('Ragnarök')
+  tap('Intensité maximale')
   tap('Sauvegarder')
   const extra = read().profile.schedule.overrides?.['2026-12-25'].extra
   expect(extra).toMatchObject([{ minutes: 5, trackId: 'ragnarok' }])
   expect(
     document.querySelectorAll('.day-workout [aria-expanded=false]'),
   ).toHaveLength(2)
+  tap('Retour')
   tap('Aujourd’hui')
   expect(
     document.querySelectorAll('.scheduled [aria-expanded=false]'),
@@ -384,9 +406,11 @@ it('ajoute et replie les séances, enregistre le test Ragnarök et garde la séa
   tap('Suivant')
   tap('Suivant')
   tap('Commencer')
-  act(() => {
-    vi.advanceTimersByTime(33000)
-  })
+  act(() => vi.advanceTimersByTime(3000))
+  expect(
+    document.querySelector('img.player-animation')?.getAttribute('src'),
+  ).toBe('/animations/knee-push-ups.webp')
+  act(() => vi.advanceTimersByTime(30000))
   const score = document.querySelector('input[inputmode=numeric]')!
   act(() => {
     Object.getOwnPropertyDescriptor(
@@ -407,17 +431,20 @@ it('ajoute et replie les séances, enregistre le test Ragnarök et garde la séa
   ).toHaveLength(2)
   click('.calendar .complete')
   expect(document.querySelectorAll('.workout-row')).toHaveLength(2)
+  click('.day-workout .workout-row:nth-child(2) > button')
   expect(document.querySelectorAll('.day-workout .primary')).toHaveLength(1)
   expect(document.querySelector('.day-workout .primary')?.textContent).toBe(
-    'Préparer la séance',
+    'Préparer ma séance',
   )
   back()
-  tap('Liste')
+  tap('À venir')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
-    'Midgard',
+    'Cardio-training',
   )
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Midgard')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Cardio-training',
+  )
 })
 
 it('planifie une copie du circuit, supprime le modèle et joue encore la copie après suppression de la première séance', async () => {
@@ -431,6 +458,7 @@ it('planifie une copie du circuit, supprime le modèle et joue encore la copie a
   click('.workout-row > button')
   tap('Supprimer la séance')
   click('dialog .danger')
+  back()
   tap('Bibliothèque')
   tap('Programmes')
   tap('Supprimer Tempo')
@@ -458,7 +486,12 @@ it('planifie une copie du circuit, supprime le modèle et joue encore la copie a
 it('ouvre les programmes bilingues depuis Library et lance un programme sans remplacer le programme principal', async () => {
   await startWithPrograms(1)
   tap('Library')
-  expect(document.querySelector('.exercise')).toBeTruthy()
+  expect(document.querySelectorAll('.exercise img')).toHaveLength(14)
+  click('.exercise:has(img[src="/animations/plank.webp"])')
+  expect(document.querySelector('.subpage img')?.getAttribute('src')).toBe(
+    '/animations/plank.webp',
+  )
+  tap('Back')
   tap('Programs')
   expect(
     Array.from(
@@ -472,7 +505,7 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
     'Get back in shape',
   ])
   expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
-  tap('Loki')
+  tap('HIIT')
   expect(document.querySelector('.track-details small')?.textContent).toContain(
     'Discovery · 1/12',
   )
@@ -497,7 +530,7 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
   expect(read().run?.options).toMatchObject({
     free: true,
     trackId: 'loki',
-    name: 'Loki · High knees and jumps',
+    name: 'HIIT · High knees and jumps',
     sessionIndex: 1,
     rotation: 1,
   })
@@ -507,26 +540,28 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
 it('sépare la progression libre du programme principal et protège la séance en pause', async () => {
   await startWithPrograms()
   tap('Programme')
-  click('.content > .dropdown .anchor button')
+  click('.track .dropdown .anchor button')
   expect(
     Array.from(
       document.querySelectorAll('.options small'),
       (el) => el.textContent,
     ),
   ).toEqual(['Polyvalence', 'Muscle', 'Endurance', 'Remise en forme'])
-  tap('Valkyrie')
+  tap('Récupération active')
   expect(read().profile).toMatchObject({ goal: 0, trackId: 'valkyrie' })
-  expect(document.querySelector('.track small')?.textContent).toBe(
+  expect(document.querySelector('.track small')?.textContent).toContain(
     'Remise en forme',
   )
   tap('Aujourd’hui')
   expect(document.querySelector('.scheduled small')?.textContent).toBe(
     'Remise en forme',
   )
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Valkyrie')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Récupération active',
+  )
   tap('Séance libre')
   tap('Lancer un programme existant')
-  tap('Ragnarök')
+  tap('Intensité maximale')
   tap('Préparer · 5 min')
   tap('Suivant')
   tap('Suivant')
@@ -537,10 +572,12 @@ it('sépare la progression libre du programme principal et protège la séance e
   tap('Terminer')
   expect(read().history[0]).toMatchObject({ free: true, trackId: 'ragnarok' })
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Valkyrie')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Récupération active',
+  )
   tap('Bibliothèque')
   tap('Programmes')
-  tap('Ragnarök')
+  tap('Intensité maximale')
   expect(
     document.querySelector('.program-sessions [aria-pressed=true] strong')
       ?.textContent,
@@ -552,10 +589,12 @@ it('sépare la progression libre du programme principal et protège la séance e
   tap('Commencer')
   back()
   back()
-  expect(document.body.textContent).toContain('Valkyrie · Mobilité debout')
+  expect(document.body.textContent).toContain(
+    'Récupération active · Mobilité debout',
+  )
   tap('Bibliothèque')
   tap('Programmes')
-  tap('Ragnarök')
+  tap('Intensité maximale')
   expect(
     document.querySelector<HTMLButtonElement>('.track-details .primary')
       ?.disabled,
@@ -582,7 +621,7 @@ it('déplie et replie toutes les catégories ou une seule dans les deux onglets'
     document.querySelectorAll('.category h2 [aria-expanded=true]'),
   ).toHaveLength(6)
   tap('Programmes')
-  tap('Midgard')
+  tap('Cardio-training')
   expect(document.querySelectorAll('.program-sessions button')).toHaveLength(3)
   tap('Polyvalence')
   expect(document.querySelector('.track-details')).toBeNull()
@@ -624,8 +663,11 @@ it('annule immédiatement la création ou les modifications sans écrire le brou
 
 it('ouvre le même historique depuis le calendrier et la liste en anglais', async () => {
   await startWithPrograms(1)
-  tap('Workouts')
-  for (const selector of ['.calendar', '.upcoming-workout']) {
+  expect(
+    Array.from(document.querySelectorAll('nav button'), (b) => b.textContent),
+  ).toEqual(['Today', 'Plan', 'Library'])
+  tap('Plan')
+  for (const selector of ['.week', '.calendar', '.upcoming-workout']) {
     const previous = document.querySelector(selector)!
     const button = document.querySelector('.history-toggle')!
     expect(
@@ -637,7 +679,8 @@ it('ouvre le même historique depuis le calendrier et la liste en anglais', asyn
     expect(document.body.textContent).toContain('No workouts yet.')
     back()
     expect(button.getAttribute('aria-expanded')).toBe('false')
-    if (selector === '.calendar') tap('List')
+    if (selector === '.week') tap('Calendar')
+    if (selector === '.calendar') tap('Upcoming')
   }
   tap('Library')
   tap('Programs')

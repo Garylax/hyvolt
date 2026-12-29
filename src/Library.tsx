@@ -11,12 +11,11 @@ import {
   SlidersHorizontal,
   LayoutGrid,
   List,
-  Dumbbell,
   Search,
   ChevronRight,
 } from 'lucide-react'
 import { catalog, gear, gearIds, zones, type Exercise } from './catalog'
-import { ExerciseVideo, videoFor } from './videos'
+import { ExerciseAnimation } from './animations'
 import {
   type Context,
   toggle,
@@ -133,9 +132,7 @@ export function ExerciseList({
     <div className={grid ? 'tiles' : 'stack library'}>
       {exercises.map((e, i) => (
         <button className="exercise" key={i} onClick={() => choose(e)}>
-          <span className="placeholder">
-            <Dumbbell />
-          </span>
+          <ExerciseAnimation ex={e} thumbnail />
           <span>
             <strong>{e.name[l]}</strong>
             <span>{equipment(e, ctx)}</span>
@@ -526,13 +523,7 @@ export function Library(props: ProgramProps) {
           ) : (
             <>
               <h1>{page.name[l]}</h1>
-              {videoFor(page) ? (
-                <ExerciseVideo ex={page} />
-              ) : (
-                <div className="placeholder media">
-                  <Dumbbell size={64} />
-                </div>
-              )}
+              <ExerciseAnimation ex={page} />
               <section className="stack">
                 <strong>{zones[page.zone][l]}</strong>
                 <p>

@@ -5,7 +5,6 @@ import {
   CalendarDays,
   LibraryBig,
   Settings,
-  CalendarClock,
   ArrowRight,
   Sun,
   Moon,
@@ -14,7 +13,6 @@ import {
 import { Setup, type Editor } from './Setup'
 import { Prepare } from './Extras'
 import { Library, FreeWorkout } from './Library'
-import { History } from './History'
 import { Avatar, Account } from './Account'
 import { useBack } from './navigation'
 import {
@@ -38,7 +36,13 @@ import {
   slotId,
   type Slot,
 } from './schedule'
-import { ScheduledRows, WeekView, Streak, RestDay } from './Planning'
+import {
+  ScheduledRows,
+  ProgramView,
+  type PlanView,
+  Streak,
+  RestDay,
+} from './Planning'
 import { useAndroidUpdate } from './Update'
 import { SettingsMenu, Reminders } from './Settings'
 import { enableSound, remind } from './native'
@@ -59,6 +63,7 @@ function App() {
   const day = planned(p.schedule, today)
   const todo = pending(day, today, history)
   const d = todo[0]
+  const [planView, setPlanView] = useState<PlanView>('week')
   const [detail, showDay] = useState('')
   const [parent, setParent] = useState('')
   const [reminderError, report] = useState(false)
@@ -86,15 +91,16 @@ function App() {
     setParent('')
     select(0)
   }
-  function go(s = '') {
-    showDay('')
+  function go(s = '', day = '') {
+    showDay(day)
     open(s)
     window.scrollTo(0, 0)
   }
-  function select(i: number) {
+  function select(i: number, view?: PlanView, day = '') {
+    if (view) setPlanView(view)
     const previous = trail.indexOf(i)
     navigate(previous < 0 ? [...trail, i] : trail.slice(0, previous + 1))
-    go()
+    go('', day)
   }
   function back() {
     if (detail) go(page)
@@ -178,7 +184,6 @@ function App() {
   const tabs = [
     t('Aujourd’hui', 'Today'),
     t('Programme', 'Plan'),
-    t('Séances', 'Workouts'),
     t('Bibliothèque', 'Library'),
   ]
 
@@ -203,7 +208,7 @@ function App() {
   function launch(slot: Slot, free = false, rotation?: number) {
     if (run) return
     prepare({ ...optionsFor(p, today, slot, free), rotation })
-    go('prepare')
+    go('prepare', detail)
   }
   const programs = {
     programs: data.programs,
@@ -259,7 +264,7 @@ function App() {
       },
       run: undefined,
     })
-    select(2)
+    select(1, 'calendar')
   }
   const settings = t('Réglages', 'Settings')
   const profileTitle = t('Mon profil', 'My profile')
@@ -301,7 +306,7 @@ function App() {
         <Prepare
           {...ctx}
           options={options}
-          leave={() => go(options.free && tab === 0 ? 'free' : '')}
+          leave={() => go(options.free && tab === 0 ? 'free' : '', detail)}
           programs={data.programs}
           save={(programs) => change({ programs })}
           start={(r) => {
@@ -431,40 +436,26 @@ function App() {
                     go('settings')
                   }}
                 />
-              ) : tab === 2 ? (
-                <History
+              ) : tab === 1 ? (
+                <ProgramView
                   {...ctx}
+                  view={planView}
+                  setView={setPlanView}
                   dates={dates}
+                  programs={data.programs}
                   launch={run ? undefined : launch}
                   past={data.past}
                   history={history}
+                  savePast={(past) => change({ past })}
+                  editSchedule={() => configure('week')}
                   remove={(entry) =>
                     change({ history: history.filter((e) => e !== entry) })
                   }
                   day={detail}
-                  detail={(day) => {
-                    showDay(day)
-                    window.scrollTo(0, 0)
-                  }}
+                  detail={(day) => go('', day)}
                 />
-              ) : tab === 3 ? (
+              ) : tab === 2 ? (
                 <Library {...ctx} {...programs} />
-              ) : tab === 1 ? (
-                <>
-                  <h1>{tabs[1]}</h1>
-                  <WeekView
-                    {...ctx}
-                    completed={dates}
-                    programs={data.programs}
-                    launch={run ? undefined : launch}
-                    past={data.past}
-                    history={history}
-                    savePast={(past) => change({ past })}
-                  />
-                  <button onClick={() => configure('week')}>
-                    {t('Modifier mon rythme', 'Edit schedule')}
-                  </button>
-                </>
               ) : (
                 <>
                   <small>
@@ -476,7 +467,11 @@ function App() {
                   </small>
                   <div className="row between">
                     <h1>{tabs[0]}</h1>
-                    <Streak dates={dates} t={t} open={() => select(2)} />
+                    <Streak
+                      dates={dates}
+                      t={t}
+                      open={() => select(1, 'calendar')}
+                    />
                   </div>
                   {today >= data.calibrationDue && (
                     <section className="stack">
@@ -562,7 +557,11 @@ function App() {
                           <h2>{t('Séance terminée', 'Workout complete')}</h2>
                         </section>
                       ) : (
-                        <RestDay {...ctx} today={today} />
+                        <RestDay
+                          {...ctx}
+                          today={today}
+                          open={(date) => select(1, 'upcoming', date)}
+                        />
                       )}
                       <button
                         className={scheduled ? '' : 'primary'}
@@ -579,12 +578,12 @@ function App() {
           {!setup && !page && !detail && (
             <nav>
               {tabs.map((name, i) => {
-                const Icon = [Zap, CalendarDays, CalendarClock, LibraryBig][i]
+                const Icon = [Zap, CalendarDays, LibraryBig][i]
                 return (
                   <button
                     key={i}
                     aria-current={tab === i ? 'page' : undefined}
-                    onClick={() => select(i)}
+                    onClick={() => select(i, i === 1 ? 'week' : undefined)}
                   >
                     <Icon />
                     {name}

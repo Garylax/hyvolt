@@ -15,11 +15,11 @@ const options = (trackId: string, rotation = 0) => ({
 })
 
 it('publie les mêmes numéros de version côté web, npm et Android', () => {
-  expect(version).toBe('0.8.0-alpha.8')
+  expect(version).toBe('0.9.0-alpha.9')
   const manifest = JSON.parse(lock)
   expect(manifest.version).toBe(version)
   expect(manifest.packages[''].version).toBe(version)
-  expect(gradle).toMatch(/^\s*versionCode 13$/m)
+  expect(gradle).toMatch(/^\s*versionCode 14$/m)
   expect(gradle).toContain('versionName "' + version + '"')
 })
 
@@ -30,14 +30,26 @@ it('regroupe les dix programmes et localise chaque séance et consigne', () => {
     'Endurance',
     'Remise en forme',
   ])
-  for (const l of [0, 1]) {
-    expect(tracksByGoal.map((list) => list.map((x) => x.name[l]))).toEqual([
-      ['Loki', 'Midgard', 'Ragnarök'],
-      ['Fenrir', 'Valhalla', 'Thor'],
-      ['Asgard', 'Bifrost'],
-      ['Valkyrie', 'Freya'],
-    ])
-  }
+  expect(tracksByGoal.map((list) => list.map((x) => x.name))).toEqual([
+    [
+      ['HIIT', 'HIIT'],
+      ['Cardio-training', 'Cardio training'],
+      ['Intensité maximale', 'Max intensity'],
+    ],
+    [
+      ['Endurance musculaire', 'Muscular endurance'],
+      ['Hypertrophie', 'Hypertrophy'],
+      ['Force', 'Strength'],
+    ],
+    [
+      ['Endurance fondamentale', 'Aerobic base'],
+      ['Volume long', 'Long volume'],
+    ],
+    [
+      ['Récupération active', 'Active recovery'],
+      ['Mobilité & gainage', 'Mobility & core'],
+    ],
+  ])
   expect(
     goals.map((_, goal) => workoutFor({ ...profile, goal }).track.id),
   ).toEqual(['midgard', 'valhalla', 'asgard', 'valkyrie'])
@@ -49,6 +61,9 @@ it('regroupe les dix programmes et localise chaque séance et consigne', () => {
       track.description,
       ...track.sessions.flatMap((s) => [s.name, s.cue]),
     ]) {
+      expect(pair.join(' ')).not.toMatch(
+        /valkyrie|freya|asgard|bifrost|midgard|loki|fenrir|valhalla|\bthor\b|ragnar[oö]k/i,
+      )
       expect(pair).toHaveLength(2)
       expect(pair.every((s) => s.trim().length > 0)).toBe(true)
     }
@@ -102,7 +117,7 @@ it('distingue endurance continue, intervalles courts, force lestée et tests chr
   }
 })
 
-it('garde un départ chaque minute sur Fenrir, même en validant un effort en avance', () => {
+it('garde un départ chaque minute en endurance musculaire, même en validant un effort en avance', () => {
   const o = options('fenrir')
   const steps = generate(profile, o)
   expect(steps[0].interval).toBe('emom')

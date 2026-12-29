@@ -42,60 +42,72 @@ it('migre une sauvegarde v4 avec les dix programmes, les créneaux, les records 
       'moon',
       'Lune · Pas de brume',
       'valkyrie',
-      'Valkyrie · Mobilité debout',
+      'Récupération active · Mobilité debout',
       0,
     ],
-    ['uranus', 'Uranus · Diagonals', 'freya', 'Freya · Hanches et gainage', 1],
+    [
+      'uranus',
+      'Uranus · Diagonals',
+      'freya',
+      'Mobilité & gainage · Hanches et gainage',
+      1,
+    ],
     [
       'neptune',
       'Neptune · Courant calme',
       'asgard',
-      'Asgard · Cardio sans saut',
+      'Endurance fondamentale · Cardio sans saut',
       0,
     ],
     [
       'mars',
       'Mars · Traversée',
       'bifrost',
-      'Bifrost · Circuit corps entier',
+      'Volume long · Circuit corps entier',
       2,
     ],
     [
       'earth',
       'Earth · Northern arc',
       'midgard',
-      'Midgard · Corps entier et cardio',
+      'Cardio-training · Corps entier et cardio',
       0,
     ],
     [
       'mercury',
       'Mercure · Appuis rapides',
       'loki',
-      'Loki · Genoux et sauts',
+      'HIIT · Genoux et sauts',
       1,
     ],
     [
       'venus',
       'Venus · Furnace',
       'fenrir',
-      'Fenrir · Gainage et renforcement',
+      'Endurance musculaire · Gainage et renforcement',
       2,
     ],
     [
       'saturn',
       'Saturne · Socle ardent',
       'valhalla',
-      'Valhalla · Bas du corps',
+      'Hypertrophie · Bas du corps',
       1,
     ],
     [
       'jupiter',
       'Jupiter · Attraction',
       'thor',
-      'Thor · Dos, bras et hanches',
+      'Force · Dos, bras et hanches',
       1,
     ],
-    ['sun', 'Sun · Zenith', 'ragnarok', 'Ragnarök · Test de squats', 1],
+    [
+      'sun',
+      'Sun · Zenith',
+      'ragnarok',
+      'Intensité maximale · Test de squats',
+      1,
+    ],
   ] as const
   const schedule = data.profile.schedule
   const options = optionsFor(data.profile, today, slot, true)
@@ -204,7 +216,7 @@ it('migre une sauvegarde v4 avec les dix programmes, les créneaux, les records 
     options: {
       ...options,
       trackId: 'fenrir',
-      name: 'Fenrir · Haut du corps',
+      name: 'Endurance musculaire · Haut du corps',
       sessionIndex: 0,
     },
   })
@@ -371,10 +383,10 @@ it('relit les anciens circuits, créneaux et chronos sans perdre les séries eff
   expect(d.profile.custom[0].gear).toEqual([7])
   expect(d.history[0]).toEqual({
     ...previous.history[0],
-    name: 'Bifrost · Full-body circuit',
+    name: 'Long volume · Full-body circuit',
     sessionIndex: 2,
   })
-  expect(savedName(d.history[0], 0)).toBe('Bifrost · Circuit corps entier')
+  expect(savedName(d.history[0], 0)).toBe('Volume long · Circuit corps entier')
   expect(d.run).toMatchObject({
     paused: true,
     index: 1,
@@ -444,7 +456,60 @@ it('distingue les anciens titres automatiques des noms identiques choisis pour d
     'Mobilité debout',
     entry.name,
     entry.name,
-    'Valkyrie · Jambes et dos',
+    'Récupération active · Jambes et dos',
   ])
-  expect(savedName(migrated[3], 1)).toBe('Valkyrie · Legs and back')
+  expect(savedName(migrated[3], 1)).toBe('Active recovery · Legs and back')
+})
+
+it('actualise les titres de la 0.8 avec ou sans index, sans toucher au planning, aux records ni aux circuits personnels', () => {
+  const data = read()
+  const today = dateKey()
+  const slot = { minutes: 5, place: 0, trackId: 'ragnarok' }
+  data.profile.trackId = 'thor'
+  data.profile.schedule.overrides = { [today]: slot }
+  const entry = {
+    date: today,
+    time: '09:00',
+    elapsed: 30,
+    early: false,
+    free: false,
+    difficulty: 3,
+    fatigue: 0,
+    adjust: 0,
+    pain: [],
+    sets: [{ name: ['Squats', 'Squats'] }],
+    name: 'Ragnarök · Test de squats',
+  }
+  const record = { key: 'Squats', reps: 14, seconds: 30 }
+  data.history = [
+    { ...entry, record, trackId: 'ragnarok', sessionIndex: 1, slot: 'base' },
+    {
+      ...entry,
+      name: 'Thor · Press, legs and back',
+      trackId: 'thor',
+      free: true,
+    },
+    entry,
+    { ...entry, free: true },
+    { ...entry, slot: 'custom' },
+  ]
+  let stored = JSON.stringify(data)
+  vi.stubGlobal('localStorage', { getItem: () => stored })
+  const migrated = read()
+  expect(migrated.profile).toEqual(data.profile)
+  expect(migrated.history[0]).toEqual({
+    ...data.history[0],
+    name: 'Intensité maximale · Test de squats',
+  })
+  expect(migrated.history[1].sessionIndex).toBe(2)
+  expect(migrated.history.slice(3)).toEqual(data.history.slice(3))
+  for (const history of [data.history, migrated.history]) {
+    expect(savedName(history[0], 1)).toBe('Max intensity · Squat test')
+    expect(savedName(history[1], 0)).toBe('Force · Poussée, jambes et dos')
+    expect(savedName(history[2], 0)).toBe('Intensité maximale · Test de squats')
+    expect(savedName(history[3], 0)).toBe(entry.name)
+    expect(savedName(history[4], 1)).toBe(entry.name)
+  }
+  stored = JSON.stringify(migrated)
+  expect(read()).toEqual(migrated)
 })

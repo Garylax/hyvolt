@@ -1,3 +1,4 @@
+import { History, Upcoming, EntryDetails } from './History'
 import { ProgramSessions } from './ProgramSessions'
 import { generate, optionsFor } from './engine'
 import {
@@ -33,6 +34,7 @@ import {
   Modal,
   Multi,
   Select,
+  Segments,
   Wheel,
   weekdays,
   two,
@@ -270,45 +272,37 @@ export function Rhythm(ctx: Context) {
   )
 }
 type PreviewProps = Pick<Context, 'p' | 'l' | 't'>
-export function WorkoutPreview({
+function WorkoutPreview({
   p,
   t,
   l,
   day,
   date,
 }: PreviewProps & { day: Slot; date: string }) {
-  if (!day.minutes)
-    return <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
-  const { session, track, phase, index, length } = workoutFor(p, date, day)
+  if (date < dateKey()) return <p>{t('Séance manquée', 'Missed workout')}</p>
+  const { phase, index, length } = workoutFor(p, date, day)
   const options = optionsFor(p, date, day)
   const program = day.program
-  const steps =
-    date < dateKey()
-      ? []
-      : program
-        ? circuitPlan(
-            { ...p, warm: program.warm, stretch: program.stretch },
-            options,
-            program,
-          ).steps
-        : generate(p, options)
+  const steps = program
+    ? circuitPlan(
+        { ...p, warm: program.warm, stretch: program.stretch },
+        options,
+        program,
+      ).steps
+    : generate(p, options)
   const work = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
   const cycles = steps.filter((s) => s.kind === 'work' && s.slot === 0).length
   return (
     <>
-      <strong>
-        {t('Séance prévue', 'Planned workout')} · {day.minutes} min
-      </strong>
       {p.places.length > 1 && p.places[day.place] && (
         <p>{p.places[day.place].name}</p>
       )}
       {!!work.length && (
         <div>
-          <h3>{program?.name ?? session.name[l]}</h3>
           <small>
             {!program && (
               <>
-                {track.name[l]} · {phase.name[l]} {index + 1}/{length} ·{' '}
+                {phase.name[l]} {index + 1}/{length} ·{' '}
               </>
             )}
             {cycles} {cycles === 1 ? 'cycle' : 'cycles'}
@@ -321,7 +315,7 @@ export function WorkoutPreview({
           ))}
         </div>
       )}
-      {!work.length && date >= dateKey() && (
+      {!work.length && (
         <p>
           {t(
             'Aucune séance compatible avec tes réglages.',
@@ -333,7 +327,13 @@ export function WorkoutPreview({
   )
 }
 
-export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
+export function RestDay({
+  p,
+  t,
+  l,
+  today,
+  open,
+}: PreviewProps & { today: string; open: (date: string) => void }) {
   const tomorrow = dateKey(offset(today, 1))
   const dates = upcoming(p.schedule, tomorrow, 7)
   const end = dateKey(offset(today, 7))
@@ -357,11 +357,12 @@ export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
         </strong>
       </section>
       {slot && (
-        <section className="stack next-workout">
-          <h2>
+        <button className="stack next-workout" onClick={() => open(next)}>
+          <span className="row">
             <CalendarClock />
             {t('Prochaine séance', 'Next workout')}
-          </h2>
+            <ChevronRight size={18} />
+          </span>
           <strong>{slotName(p, next, slot, l)}</strong>
           <small>
             <time dateTime={next}>
@@ -379,7 +380,7 @@ export function RestDay({ p, t, l, today }: PreviewProps & { today: string }) {
             </time>{' '}
             · {slot.minutes} min
           </small>
-        </section>
+        </button>
       )}
     </>
   )
@@ -424,7 +425,7 @@ export function ScheduledRows({
   ))
 }
 
-export function WorkoutRow({
+function WorkoutRow({
   name,
   duration,
   children,
@@ -459,6 +460,7 @@ function DayWorkout({
   day,
   date,
   history,
+  remove,
   save,
   programs,
   launch,
@@ -467,6 +469,7 @@ function DayWorkout({
   day: Day
   date: string
   history: Entry[]
+  remove: (entry: Entry) => void
   programs: Program[]
   launch?: (s: Slot) => void
   save: (day: Day) => void
@@ -490,18 +493,7 @@ function DayWorkout({
     ? tracks.length + choices.indexOf(draft.program) + 1
     : tracks.findIndex((x) => x.id === draft?.trackId) + 1
   return (
-    <section
-      className="stack day-workout"
-      key={draft ? 'edit' : 'show'}
-      ref={reveal}
-    >
-      <h2>
-        {offset(date).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        })}
-      </h2>
+    <section className="stack day-workout" key={draft ? 'edit' : 'show'}>
       {draft ? (
         <>
           <Select
@@ -572,13 +564,11 @@ function DayWorkout({
         <>
           {entries.map((entry, i) => (
             <WorkoutRow
-              key={i}
+              key={entry.time + entry.name + i}
               name={savedName(entry, l)}
               duration={clock(entry.elapsed)}
             >
-              <p>
-                {entry.time} · {entry.sets.length} {t('séries', 'sets')}
-              </p>
+              <EntryDetails l={l} t={t} entry={entry} remove={remove} />
             </WorkoutRow>
           ))}
           {!entries.length && !todo.length && (
@@ -658,50 +648,124 @@ function DayWorkout({
     </section>
   )
 }
-export function WeekView(
-  ctx: Context & {
+const views = ['week', 'calendar', 'upcoming'] as const
+export type PlanView = (typeof views)[number]
+type Agenda = Context & {
+  dates: Set<string>
+  past: Record<string, Day>
+  history: Entry[]
+  detail: (date: string) => void
+}
+
+export function ProgramView(
+  ctx: Agenda & {
+    view: PlanView
+    setView: (view: PlanView) => void
+    day: string
     programs: Program[]
-    launch?: (s: Slot) => void
-    completed: Set<string>
-    past: Record<string, Day>
-    history: Entry[]
+    launch?: (slot: Slot) => void
     savePast: (past: Record<string, Day>) => void
+    remove: (entry: Entry) => void
+    editSchedule: () => void
   },
 ) {
-  const { p, l, t, completed, past } = ctx,
-    s = p.schedule
+  const { p, l, t, day, view, detail, past, history } = ctx
+  const schedule = p.schedule
+  const today = dateKey()
+  function save(value: Day) {
+    if (day < today) ctx.savePast({ ...past, [day]: value })
+    else
+      ctx.patch({
+        schedule: {
+          ...schedule,
+          overrides: { ...schedule.overrides, [day]: value },
+        },
+      })
+  }
+  return (
+    <>
+      <div hidden={!!day} className="stack">
+        <h1>{t('Programme', 'Plan')}</h1>
+        <Segments
+          items={[
+            t('Semaine', 'Week'),
+            t('Calendrier', 'Calendar'),
+            t('À venir', 'Upcoming'),
+          ]}
+          value={views.indexOf(view)}
+          set={(i) => ctx.setView(views[i])}
+        />
+        {view === 'week' ? (
+          <WeekView {...ctx} />
+        ) : view === 'calendar' ? (
+          <Calendar
+            t={t}
+            l={l}
+            schedule={schedule}
+            dates={ctx.dates}
+            history={history}
+            past={past}
+            open={detail}
+          />
+        ) : (
+          <Upcoming {...ctx} />
+        )}
+        <History key={view} {...ctx} active={!day} />
+      </div>
+      {day && (
+        <>
+          <h1>
+            {offset(day).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
+          </h1>
+          <DayWorkout
+            key={day}
+            ctx={ctx}
+            date={day}
+            day={
+              day < today
+                ? (past[day] ?? { minutes: 0, place: 0 })
+                : planned(schedule, day)
+            }
+            history={history}
+            save={save}
+            programs={ctx.programs}
+            launch={ctx.launch}
+            remove={(entry) => {
+              ctx.remove(entry)
+              if (!history.some((e) => e !== entry && e.date === day))
+                detail('')
+            }}
+          />
+        </>
+      )}
+    </>
+  )
+}
+
+function WeekView(ctx: Agenda & { editSchedule: () => void }) {
+  const { p, l, t, dates, past } = ctx
   const today = dateKey()
   const { track, length } = workoutFor(p, today)
   const [about, explain] = useState(false)
   const [week, move] = useState(0)
-  const [selected, show] = useState('')
   const monday = offset(today, 7 * week - weekday(offset(today)))
   const locale = l ? 'en-GB' : 'fr-FR'
-  const getDay = (key: string) =>
-    key < today ? (past[key] ?? { minutes: 0, place: 0 }) : planned(s, key)
-  function save(day: Day) {
-    if (selected < today) ctx.savePast({ ...past, [selected]: day })
-    else
-      ctx.patch({
-        schedule: { ...s, overrides: { ...s.overrides, [selected]: day } },
-      })
-  }
-  useBack(() => show(''), 1, !!selected)
-  function page(n: number) {
-    show('')
-    move(n)
-  }
   return (
     <>
       <div className="track">
         <div className="row between">
-          <div>
-            <small>{goals[track.goal].name[l]}</small>
-            <h2>{track.name[l]}</h2>
-            <small>
-              {length} {t('séances', 'workouts')}
-            </small>
-          </div>
+          <Select
+            label={t('Programme principal', 'Main program')}
+            items={tracks.map((x) => x.name[l])}
+            groups={trackGroups(l)}
+            value={tracks.indexOf(track)}
+            set={(i) => ctx.patch({ trackId: tracks[i].id })}
+          />
           <button
             className="icon"
             aria-label={t('Détails du programme', 'Program details')}
@@ -710,6 +774,9 @@ export function WeekView(
             <Info />
           </button>
         </div>
+        <small>
+          {goals[track.goal].name[l]} · {length} {t('séances', 'workouts')}
+        </small>
         <p>{track.theme[l]}</p>
         {about && (
           <Modal title={track.name[l]} close={() => explain(false)}>
@@ -727,17 +794,10 @@ export function WeekView(
           </p>
         )}
       </div>
-      <Select
-        label={t('Programme principal', 'Main program')}
-        items={tracks.map((x) => x.name[l])}
-        groups={trackGroups(l)}
-        value={tracks.indexOf(track)}
-        set={(i) => ctx.patch({ trackId: tracks[i].id })}
-      />
       <div className="pager">
         <button
           aria-label={t('Semaine précédente', 'Previous week')}
-          onClick={() => page(week - 1)}
+          onClick={() => move(week - 1)}
         >
           <ChevronLeft />
         </button>
@@ -750,7 +810,7 @@ export function WeekView(
         </strong>
         <button
           aria-label={t('Semaine suivante', 'Next week')}
-          onClick={() => page(week + 1)}
+          onClick={() => move(week + 1)}
         >
           <ChevronRight />
         </button>
@@ -759,7 +819,10 @@ export function WeekView(
         {weekdays[l].split(' ').map((name, i) => {
           const day = offset(dateKey(monday), i),
             key = dateKey(day)
-          const d = getDay(key)
+          const d =
+            key < today
+              ? (past[key] ?? { minutes: 0, place: 0 })
+              : planned(p.schedule, key)
           const label = name + ' ' + day.getDate()
           const todo = pending(d, key, ctx.history)
           const info = todo.length
@@ -770,15 +833,14 @@ export function WeekView(
                   : '') +
                 todo.reduce((n, s) => n + s.minutes, 0) +
                 ' min'
-            : completed.has(key)
+            : dates.has(key)
               ? t('Terminée', 'Done')
               : t('Repos', 'Rest')
           return (
             <button
               key={key}
-              aria-pressed={key === selected}
               aria-current={key === today ? 'date' : undefined}
-              onClick={() => show(key === selected ? '' : key)}
+              onClick={() => ctx.detail(key)}
               className={'line ' + (key === today ? 'current' : '')}
             >
               <strong>
@@ -786,7 +848,7 @@ export function WeekView(
                 {key >= today && !!todo.length && (
                   <em>
                     {todo.length === 1
-                      ? slotName(p, key, todo[0], l)
+                      ? slotName(p, key, todo[0], l, track.id)
                       : todo.length + t(' séances', ' workouts')}
                   </em>
                 )}
@@ -796,18 +858,9 @@ export function WeekView(
           )
         })}
       </section>
-      {selected && (
-        <DayWorkout
-          key={selected}
-          ctx={ctx}
-          date={selected}
-          day={getDay(selected)}
-          history={ctx.history}
-          save={save}
-          programs={ctx.programs}
-          launch={ctx.launch}
-        />
-      )}
+      <button onClick={ctx.editSchedule}>
+        {t('Modifier mon rythme', 'Edit schedule')}
+      </button>
     </>
   )
 }
@@ -826,7 +879,7 @@ export function Streak({ dates, t, open }: Dates & { open: () => void }) {
     </button>
   )
 }
-export function Calendar({
+function Calendar({
   dates,
   history,
   schedule,
@@ -885,7 +938,6 @@ export function Calendar({
           return (
             <button
               key={key}
-              disabled={key > today && !due}
               onClick={() => open(key)}
               aria-label={[key, ok && complete, miss && missed, due && future]
                 .filter(Boolean)

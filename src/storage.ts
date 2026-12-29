@@ -1,5 +1,5 @@
 import { initial, done, type Profile, type Run } from './engine'
-import { savedName, trackById } from './programs'
+import { savedName, savedTrack, trackById } from './programs'
 import type { Result } from './Player'
 import type { Program } from './circuit'
 import type { Reminder } from './native'
@@ -260,38 +260,26 @@ function migrate(d: Legacy): Data {
     },
   }
 }
-// Alpha 0.7 stored the built-in ID as "planet" in v4. Only rename labels
-// attached to that ID, since users can give their own circuits the same names.
-const planets = new Map<string, [string, string, string]>([
-  ['moon', ['valkyrie', 'Lune', 'Moon']],
-  ['uranus', ['freya', 'Uranus', 'Uranus']],
-  ['neptune', ['asgard', 'Neptune', 'Neptune']],
-  ['mars', ['bifrost', 'Mars', 'Mars']],
-  ['earth', ['midgard', 'Terre', 'Earth']],
-  ['mercury', ['loki', 'Mercure', 'Mercury']],
-  ['venus', ['fenrir', 'Vénus', 'Venus']],
-  ['saturn', ['valhalla', 'Saturne', 'Saturn']],
-  ['jupiter', ['thor', 'Jupiter', 'Jupiter']],
-  ['sun', ['ragnarok', 'Soleil', 'Sun']],
+// Alpha 0.7 stored the built-in ID as "planet" in v4.
+const planets = new Map([
+  ['moon', 'valkyrie'],
+  ['uranus', 'freya'],
+  ['neptune', 'asgard'],
+  ['mars', 'bifrost'],
+  ['earth', 'midgard'],
+  ['mercury', 'loki'],
+  ['venus', 'fenrir'],
+  ['saturn', 'valhalla'],
+  ['jupiter', 'thor'],
+  ['sun', 'ragnarok'],
 ])
 
-function migrateTrack(ref: {
-  planet?: string
-  trackId?: string
-  name?: string
-}) {
+function migrateTrack(ref: { planet?: string; trackId?: string }) {
   if (!ref.planet) return
-  const legacy = planets.get(ref.planet)
-  if (!legacy) return
-  const [id, fr, en] = legacy
+  const id = planets.get(ref.planet)
+  if (!id) return
   ref.trackId = id
   delete ref.planet
-  if (typeof ref.name !== 'string') return
-  const name = ref.name
-  const old = [fr, en].find(
-    (label) => name === label || name.startsWith(label + ' · '),
-  )
-  if (old) ref.name = trackById.get(id)!.name[0] + name.slice(old.length)
 }
 
 // Before 0.8, the session position was stored only in the localized title.
@@ -350,18 +338,21 @@ const oldSessions: Record<string, Pair[]> = {
 
 function migrateName(ref: Entry | Run['options'], l: number) {
   migrateTrack(ref)
-  if (!ref.name || ref.sessionIndex != null) return
-  const track = trackById.get(ref.trackId ?? '')
+  if (!ref.name) return
+  const track = savedTrack(ref)
   if (track) {
-    const prefix = track.name[0] + ' · '
-    const label = ref.name.startsWith(prefix)
-      ? ref.name.slice(prefix.length)
-      : ref.name
-    const index = oldSessions[track.id].findIndex((pair) =>
-      pair.includes(label),
-    )
-    if (index < 0) return
-    ref.sessionIndex = index
+    ref.trackId = track.id
+    // A built-in title may have been saved in either language, under an
+    // earlier program name. Its session is independent of today's schedule.
+    if (ref.sessionIndex == null) {
+      const label = ref.name.split(' · ').at(-1)!
+      const index = track.sessions.findIndex(
+        (session, i) =>
+          session.name.includes(label) ||
+          oldSessions[track.id][i].includes(label),
+      )
+      if (index >= 0) ref.sessionIndex = index
+    }
     ref.name = savedName(ref, l)
     return
   }

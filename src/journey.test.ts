@@ -119,8 +119,10 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().profile.maxima).toEqual([null, null, null, null])
   expect(
     [...document.querySelectorAll('nav button')].map((b) => b.textContent),
-  ).toEqual(['Aujourd’hui', 'Programme', 'Séances', 'Bibliothèque'])
-  expect(document.querySelector('.scheduled h2')?.textContent).toBe('Midgard')
+  ).toEqual(['Aujourd’hui', 'Programme', 'Bibliothèque'])
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Cardio-training',
+  )
   expect(document.body.textContent).not.toContain('Mon historique')
   tap('Préparer ma séance')
   tap('+5 min')
@@ -196,7 +198,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Valider l’adaptation')
   expect(document.querySelector('.calendar .complete')).toBeTruthy()
   expect(document.querySelector('nav [aria-current]')?.textContent).toBe(
-    'Séances',
+    'Programme',
   )
   expect(state().profile.progress).toBe(-1)
   expect(state().profile.injuries).toEqual({ 2: '2027-01-02' })
@@ -205,15 +207,15 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().run).toBeUndefined()
   expect(state().history[0]).toMatchObject({
     time: '09:00',
-    name: 'Midgard · Corps entier et cardio',
+    name: 'Cardio-training · Corps entier et cardio',
     difficulty: 4,
   })
   click('.calendar .complete')
   expect(document.querySelector('.content > h1')?.textContent).toContain(
-    '25/12/26',
+    '25 décembre 2026',
   )
   click('.workout-row > button')
-  expect(document.querySelector('dl')?.textContent).toContain(
+  expect(document.querySelector('.workout-row')?.textContent).toContain(
     'Corps entier et cardio',
   )
   tap('Supprimer de l’historique')
@@ -355,7 +357,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector('.content')?.textContent).not.toMatch(
     /Aujourd’hui|Mon historique/,
   )
-  expect(document.querySelector('.track')?.textContent).toContain('Midgard')
+  expect(document.querySelector('.track')?.textContent).toContain(
+    'Cardio-training',
+  )
   expect(document.querySelector('summary')).toBeNull()
   tap('Détails du programme')
   expect(
@@ -457,7 +461,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     '4 séances prévues · 80 min',
   )
   expect(document.querySelector('.next-workout strong')?.textContent).toContain(
-    'Midgard',
+    'Cardio-training',
   )
   expect(document.querySelector('.next-workout small')?.textContent).toBe(
     'Demain · 20 min',
@@ -465,12 +469,20 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(
     document.querySelector('.next-workout time')?.getAttribute('datetime'),
   ).toBe('2026-12-29')
+  click('.next-workout')
+  expect(document.querySelector('.content > h1')?.textContent).toContain(
+    '29 décembre 2026',
+  )
+  expect(document.querySelector('.day-workout')?.textContent).toContain(
+    'Cardio-training',
+  )
+  tap('Retour')
+  expect(document.querySelector('nav [aria-current]')?.textContent).toBe(
+    'Programme',
+  )
   expect(
-    document.querySelector('.next-workout button, .next-workout .line'),
-  ).toBeNull()
-  tap('Séances')
-  expect(document.querySelector('.calendar')).toBeTruthy()
-  tap('Liste')
+    document.querySelector('.segments [aria-pressed=true]')?.textContent,
+  ).toBe('À venir')
   expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
     'mardi 29 décembre',
   )
@@ -485,13 +497,13 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Aujourd’hui')
   tap('Calendrier')
   expect(document.querySelector('nav [aria-current]')?.textContent).toBe(
-    'Séances',
+    'Programme',
   )
   expect(document.querySelector('.missed')?.textContent).toBe('27')
   expect(document.querySelector('.complete')?.textContent).toBe('25')
   click('.complete')
   click('.workout-row > button')
-  expect(document.querySelector('dl')?.textContent).toContain(
+  expect(document.querySelector('.workout-row')?.textContent).toContain(
     'Corps entier et cardio',
   )
   back()

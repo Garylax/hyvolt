@@ -567,20 +567,6 @@ input[type='checkbox']:checked::after {
 .tiles .exercise {
   display: block;
 }
-.placeholder {
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  width: 44px;
-  height: 44px;
-  flex: none;
-}
-.tiles .placeholder {
-  width: 100%;
-  margin-bottom: 12px;
-}
 .streak {
   display: flex;
   align-items: center;
@@ -1160,12 +1146,6 @@ section.calibration {
   margin-left: auto;
   color: var(--text-muted);
 }
-.media {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16/9;
-  background: var(--surface);
-}
 .slot {
   padding: 8px 12px;
 }
@@ -1403,9 +1383,6 @@ dd {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
 }
-.week [aria-pressed='true'] {
-  border-color: var(--accent);
-}
 .week strong {
   font-size: 16px;
   text-align: left;
@@ -1503,7 +1480,18 @@ dd {
   width: 18px;
 }
 .next-workout {
+  align-items: stretch;
+  text-align: left;
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 20px;
   gap: 8px;
+}
+.next-workout .row {
+  font: 800 28px/1.06 'Barlow Condensed', sans-serif;
+}
+.next-workout .row svg:last-child {
+  margin-left: auto;
 }
 .rest-day small {
   margin-top: 8px;
@@ -1619,9 +1607,21 @@ body.light .avatar {
   stroke: var(--surface);
   stroke-width: 1.5;
 }
-.track h2 {
+.track .row {
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+.track .dropdown {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.track .anchor {
+  width: 100%;
+}
+.track .anchor > button {
   color: var(--accent);
-  margin-bottom: 4px;
+  font-size: 17px;
 }
 .week em {
   display: block;
@@ -1639,7 +1639,7 @@ body.light .avatar {
   font-weight: 600;
 }
 
-.exercise-video {
+.exercise-animation {
   width: 100%;
   aspect-ratio: 4/3;
   object-fit: contain;
@@ -1647,18 +1647,32 @@ body.light .avatar {
   background: #2a2a2a;
   display: block;
 }
-.exercise-video.fallback {
+.exercise-animation.fallback {
   display: grid;
   place-items: center;
   color: #c7c7cb;
 }
-.player-video {
+.exercise .exercise-animation {
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.exercise .exercise-animation.fallback {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.tiles .exercise-animation {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.player-animation {
   min-height: 0;
   max-height: 34vh;
   margin: 8px 0;
 }
 @media (max-height: 760px) {
-  .player-video {
+  .player-animation {
     margin: 0;
   }
   button.focus {
@@ -1758,7 +1772,6 @@ body.light .avatar {
 .track-list section > button strong {
   display: block;
   font-size: 21px;
-  color: var(--accent);
   padding-bottom: 8px;
 }
 .track-list section > .ghost {
@@ -1766,8 +1779,13 @@ body.light .avatar {
   line-height: 1.4;
 }
 
-nav button:last-child {
-  flex: 1.18;
+.track-list section > button strong,
+.program-sessions strong {
+  color: #fff;
+}
+.light .track-list section > button strong,
+.light .program-sessions strong {
+  color: var(--text);
 }
 
 .calendar button svg:has(+ svg) {

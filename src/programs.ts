@@ -76,12 +76,15 @@ const programs: Track[] = [
   {
     id: 'valkyrie',
     goal: 3,
-    name: ['Valkyrie', 'Valkyrie'],
+    name: ['Récupération active', 'Active recovery'],
     minutes: 10,
-    theme: ['Récupération active', 'Active recovery'],
+    theme: [
+      'Mobilité douce et renforcement léger',
+      'Gentle mobility and light strength work',
+    ],
     description: [
-      'Délie tes articulations avec des mouvements doux.',
-      'Loosen up with gentle mobility exercises.',
+      'Mobilise tes articulations en douceur entre deux séances.',
+      'Move your joints gently between workouts.',
     ],
     sessions: [
       {
@@ -132,12 +135,12 @@ const programs: Track[] = [
   {
     id: 'asgard',
     goal: 2,
-    name: ['Asgard', 'Asgard'],
+    name: ['Endurance fondamentale', 'Aerobic base'],
     minutes: 35,
-    theme: ['Endurance fondamentale (zone 2)', 'Aerobic base (Zone 2)'],
+    theme: ['Cardio continu en zone 2', 'Steady Zone 2 cardio'],
     description: [
-      'Travaille ton souffle à une allure qui te permet de parler.',
-      'Build stamina at a pace that lets you talk.',
+      'Maintiens une allure qui te permet de parler.',
+      'Keep a pace that lets you talk comfortably.',
     ],
     sessions: [
       {
@@ -178,12 +181,12 @@ const programs: Track[] = [
   {
     id: 'loki',
     goal: 0,
-    name: ['Loki', 'Loki'],
+    name: ['HIIT', 'HIIT'],
     minutes: 12,
-    theme: ['HIIT / Fractionné court', 'HIIT / Short intervals'],
+    theme: ['Fractionné court', 'Short intervals'],
     description: [
-      'Alterne efforts explosifs et pauses courtes.',
-      'Alternate explosive efforts with short breaks.',
+      'Enchaîne des efforts intenses avec de brèves pauses.',
+      'Mix intense bursts with short rests.',
     ],
     sessions: [
       {
@@ -224,12 +227,12 @@ const programs: Track[] = [
   {
     id: 'freya',
     goal: 3,
-    name: ['Freya', 'Freya'],
+    name: ['Mobilité & gainage', 'Mobility & core'],
     minutes: 15,
-    theme: ['Mobilité / Gainage / Équilibre', 'Mobility / Core / Balance'],
+    theme: ['Équilibre et stabilité', 'Balance and stability'],
     description: [
-      'Renforce ton équilibre en stabilisant le tronc.',
-      'Build balance by keeping your core steady.',
+      'Stabilise ton tronc en variant les appuis.',
+      'Keep your core steady as you shift your weight.',
     ],
     sessions: [
       {
@@ -280,15 +283,15 @@ const programs: Track[] = [
   {
     id: 'midgard',
     goal: 0,
-    name: ['Midgard', 'Midgard'],
+    name: ['Cardio-training', 'Cardio training'],
     minutes: 20,
     theme: [
-      'Cardio-training général / Reprise',
-      'General cardio / Return to training',
+      'Cardio et renforcement du corps entier',
+      'Cardio and full-body strength',
     ],
     description: [
-      'Reprends le sport avec du cardio et du renforcement léger.',
-      'Ease back into training with cardio and light strength work.',
+      'Alterne cardio et exercices de renforcement.',
+      'Alternate cardio with strength exercises.',
     ],
     sessions: [
       {
@@ -343,12 +346,12 @@ const programs: Track[] = [
   {
     id: 'bifrost',
     goal: 2,
-    name: ['Bifrost', 'Bifrost'],
+    name: ['Volume long', 'Long volume'],
     minutes: 50,
-    theme: ['Circuits longs / Volume', 'Long circuits / Training volume'],
+    theme: ['Circuits prolongés', 'Extended circuits'],
     description: [
-      'Développe ton endurance sur des circuits longs.',
-      'Build endurance with long circuits.',
+      'Enchaîne les tours à un rythme régulier.',
+      'Keep a steady pace through longer circuits.',
     ],
     sessions: [
       {
@@ -389,12 +392,12 @@ const programs: Track[] = [
   {
     id: 'fenrir',
     goal: 1,
-    name: ['Fenrir', 'Fenrir'],
+    name: ['Endurance musculaire', 'Muscular endurance'],
     minutes: 18,
-    theme: ['Endurance musculaire / EMOM', 'Muscular endurance / EMOM'],
+    theme: ['Un départ par minute (EMOM)', 'Every minute on the minute (EMOM)'],
     description: [
-      'Commence un exercice à chaque minute et récupère le temps restant.',
-      'Start a move every minute and rest for the remaining seconds.',
+      'Commence chaque minute par une série, puis récupère.',
+      'Start each minute with a set, then rest.',
     ],
     sessions: [
       {
@@ -435,12 +438,12 @@ const programs: Track[] = [
   {
     id: 'valhalla',
     goal: 1,
-    name: ['Valhalla', 'Valhalla'],
+    name: ['Hypertrophie', 'Hypertrophy'],
     minutes: 30,
-    theme: ['Hypertrophie structurée', 'Structured hypertrophy'],
+    theme: ['Séries à tempo contrôlé', 'Controlled repetitions'],
     description: [
-      'Développe tes muscles avec des répétitions contrôlées.',
-      'Build muscle with controlled reps.',
+      'Développe tes muscles en contrôlant chaque mouvement.',
+      'Build muscle by controlling each movement.',
     ],
     sessions: [
       {
@@ -499,12 +502,12 @@ const programs: Track[] = [
   {
     id: 'thor',
     goal: 1,
-    name: ['Thor', 'Thor'],
+    name: ['Force', 'Strength'],
     minutes: 35,
-    theme: ['Force pure', 'Pure strength'],
+    theme: ['Séries courtes et repos longs', 'Short sets and long rests'],
     description: [
-      'Gagne en force avec des séries courtes et de longs repos.',
-      'Build strength with short sets and long rests.',
+      'Récupère longtemps entre les séries pour garder ta force.',
+      'Take longer rests to maintain strength across sets.',
     ],
     sessions: [
       {
@@ -545,15 +548,12 @@ const programs: Track[] = [
   {
     id: 'ragnarok',
     goal: 0,
-    name: ['Ragnarök', 'Ragnarök'],
+    name: ['Intensité maximale', 'Max intensity'],
     minutes: 5,
-    theme: [
-      'Intensité maximale / Tests de records (PR)',
-      'Peak intensity / Personal record tests (PR)',
-    ],
+    theme: ['Tests de records personnels', 'Personal record tests'],
     description: [
-      'Bats ton record de répétitions sur un effort chronométré.',
-      'Beat your rep record in a single timed effort.',
+      'Réalise un maximum de répétitions avant la fin du chrono.',
+      'Complete as many reps as you can before time runs out.',
     ],
     sessions: [
       {
@@ -662,22 +662,46 @@ export function workoutFor(
   return { track, session, phase, index, length }
 }
 
-export function slotName(p: Profile, date: string, slot: Slot, l: number) {
+export function slotName(
+  p: Profile,
+  date: string,
+  slot: Slot,
+  l: number,
+  shownTrackId?: string,
+) {
   if (slot.program) return slot.program.name
   const { track, session } = workoutFor(p, date, slot)
-  return track.name[l] + ' · ' + session.name[l]
+  return track.id === shownTrackId
+    ? session.name[l]
+    : track.name[l] + ' · ' + session.name[l]
+}
+
+type SavedWorkout = {
+  trackId?: string
+  sessionIndex?: number
+  name?: string
+  free?: boolean
+}
+
+export function savedTrack(ref: SavedWorkout) {
+  if (ref.trackId) return trackById.get(ref.trackId)
+  // Only unmarked, scheduled titles can be inferred safely. A user circuit
+  // may have the same name, either as a free workout or in a saved slot.
+  if (!ref.name || ref.free || 'slot' in ref || 'program' in ref) return
+  const prefix = ref.name.split(' · ')[0]
+  return trackById.get(prefix.toLowerCase().replace('ö', 'o'))
 }
 
 // A completed workout keeps its own position, even after schedule changes.
-export function savedName(
-  ref: { trackId?: string; sessionIndex?: number; name?: string },
-  l: number,
-) {
-  const track = ref.trackId && trackById.get(ref.trackId)
-  const session = track && track.sessions[ref.sessionIndex ?? -1]
-  return track && session
-    ? track.name[l] + ' · ' + session.name[l]
-    : (ref.name ?? '')
+export function savedName(ref: SavedWorkout, l: number) {
+  const track = savedTrack(ref)
+  if (!track) return ref.name ?? ''
+  const label = ref.name?.split(' · ').at(-1)
+  const session =
+    track.sessions[ref.sessionIndex ?? -1] ??
+    (label && track.sessions.find((s) => s.name.includes(label)))
+  if (session) return track.name[l] + ' · ' + session.name[l]
+  return track.name[l] + (ref.name?.includes(' · ') ? ' · ' + label : '')
 }
 
 const builtins = new Map(catalog.map((ex) => [ex.name[0], ex]))
