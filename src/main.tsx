@@ -29,7 +29,8 @@ import {
 import { optionsFor, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
 import { PageHeader, clock, two } from './ui'
-import { trackLabel, savedName, trackById, workoutFor } from './programs'
+import { goals, trackLabel, savedName, trackById, workoutFor } from './programs'
+import { zones } from './catalog'
 import {
   dateKey,
   nextMonth,
@@ -44,6 +45,7 @@ import {
   type PlanView,
   Streak,
   RestDay,
+  NextWorkout,
 } from './Planning'
 import { useAndroidUpdate } from './Update'
 import { SettingsMenu, Reminders } from './Settings'
@@ -194,6 +196,7 @@ function App() {
   ]
 
   const setup = !ready || !!editor
+  const home = ready && tab === 0 && !page
   const activeTrack = run?.options.trackId
     ? trackById.get(run.options.trackId)
     : undefined
@@ -347,11 +350,13 @@ function App() {
         />
       ) : (
         <>
-          {(!ready || (tab === 0 && !page)) && (
+          {(!ready || home) && (
             <header className="masthead">
-              <div className="brand">
-                HY<span>V</span>OLT
-              </div>
+              {home && (
+                <div className="brand">
+                  HY<span>V</span>OLT
+                </div>
+              )}
               {!ready ? (
                 <div className="row">
                   <button
@@ -420,7 +425,10 @@ function App() {
               }}
             />
           ) : (
-            <div className="stack content" key={page + tab}>
+            <div
+              className={`stack content ${home ? 'today' : page === 'settings' ? 'settings' : ''}`}
+              key={page + tab}
+            >
               {reminderError && (
                 <p role="alert">
                   {t(
@@ -500,14 +508,14 @@ function App() {
               ) : (
                 <>
                   <small>
-                    {new Date().toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+                    {offset(today).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
                       weekday: 'long',
                       day: 'numeric',
                       month: 'long',
                     })}
                   </small>
-                  <div className="row between">
-                    <h1>{tabs[0]}</h1>
+                  <div className="row between today-heading">
+                    <h1 className="tab-title">{tabs[0]}</h1>
                     <Streak
                       dates={dates}
                       t={t}
@@ -583,16 +591,21 @@ function App() {
                         </section>
                       ) : scheduled ? (
                         <section className="hero scheduled">
-                          {p.places.length > 1 && (
+                          {p.places[d.place]?.name && (
                             <small>{p.places[d.place].name}</small>
                           )}
                           {single && (
                             <span className="track-label">
-                              {trackLabel(single.track, l)}
+                              {goals[single.track.goal].name[l]}
                             </span>
                           )}
                           <h2>{d.program?.name ?? single?.track.name[l]}</h2>
-                          {single && <span>{single.session.name[l]}</span>}
+                          <span>
+                            {d.program
+                              ? (zones[d.program.zone]?.[l] ??
+                                t('Corps entier', 'Full body'))
+                              : single?.session.name[l]}
+                          </span>
                           <b>{d.minutes} min</b>
                           {prepareButton(d)}
                         </section>
@@ -602,11 +615,7 @@ function App() {
                           <h2>{t('Séance terminée', 'Workout complete')}</h2>
                         </section>
                       ) : (
-                        <RestDay
-                          {...ctx}
-                          today={today}
-                          open={(date) => select(1, 'calendar', date)}
-                        />
+                        <RestDay {...ctx} today={today} />
                       )}
                       <button
                         className={scheduled ? '' : 'primary'}
@@ -614,6 +623,11 @@ function App() {
                       >
                         {t('Séance libre', 'Free workout')}
                       </button>
+                      <NextWorkout
+                        {...ctx}
+                        today={today}
+                        open={(date) => select(1, 'calendar', date)}
+                      />
                     </>
                   )}
                 </>

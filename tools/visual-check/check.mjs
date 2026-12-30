@@ -89,7 +89,7 @@ async function run(browser, url, theme) {
   const tap = (name) => button(name).click()
   const top = (locator) =>
     locator.evaluate((el) => el.scrollIntoView({ block: 'start' }))
-  async function shot(name) {
+  async function shot(name, fullPage = false) {
     await page.evaluate(async () => {
       await document.fonts.ready
       // Measure the title and back button after the same entry transition.
@@ -109,7 +109,7 @@ async function run(browser, url, theme) {
       )
     })
     const logo = page.locator('.brand')
-    const branded = /^(00|01(?:-|[bc]-))/.test(name)
+    const branded = /^01(?:-|[bcjk]-)/.test(name)
     assert.equal(await logo.count(), Number(branded), name + ' logo')
     if (branded) {
       const box = await logo.boundingBox()
@@ -140,6 +140,7 @@ async function run(browser, url, theme) {
     await page.screenshot({
       path: join(dir, name + '.png'),
       animations: 'disabled',
+      fullPage,
     })
     const problems = await page.evaluate(() => {
       const issues = []
@@ -160,7 +161,7 @@ async function run(browser, url, theme) {
           if (!el.getClientRects().length || el.closest('.brand')) continue
           const style = getComputedStyle(el)
           const [r, g, b] = style.color.match(/\d+/g).map(Number)
-          if (g > r && g > b && !el.closest('.track-label, .finished'))
+          if (g > r && g > b && !el.closest('.agenda .track-label, .finished'))
             issues.push([el.tagName, style.color])
           const [red, green, blue, alpha] =
             style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
@@ -173,13 +174,37 @@ async function run(browser, url, theme) {
             issues.push([el.tagName, el.className, style.backgroundColor])
         }
       }
-      const card = document.querySelector('.agenda:not([hidden]) .today-plan')
-      if (card) {
+      for (const card of document.querySelectorAll(
+        '.agenda:not([hidden]) .today-plan, .calendar .current',
+      )) {
         const [r, g, b] = getComputedStyle(card)
           .backgroundColor.match(/\d+/g)
           .map(Number)
         if (g <= r || g <= b) issues.push('jour actif sans fond volt')
       }
+      for (const control of document.querySelectorAll(
+        '.today .primary, .new-exercise, .review .primary, .chips [aria-pressed=true], :is(.catalog,.feedback,.settings) .segments [aria-pressed=true]',
+      )) {
+        if (!control.getClientRects().length || control.disabled) continue
+        if (getComputedStyle(control).backgroundColor !== 'rgb(193, 237, 50)')
+          issues.push(['fond volt absent', control.textContent])
+        for (const el of [control, ...control.querySelectorAll('svg')]) {
+          if (
+            getComputedStyle(el)
+              .color.match(/\d+/g)
+              .some((n) => +n > 30)
+          )
+            issues.push(['contraste sur volt', control.textContent])
+        }
+      }
+      const add = document
+        .querySelector('.new-exercise')
+        ?.getBoundingClientRect()
+      if (
+        add?.width &&
+        add.bottom > document.querySelector('nav').getBoundingClientRect().top
+      )
+        issues.push('création masquée par la navigation')
       const player = document.querySelector('.player')
       if (player && player.scrollHeight > player.clientHeight)
         issues.push('lecteur tronqué')
@@ -230,6 +255,9 @@ async function run(browser, url, theme) {
   assert.equal(await page.locator('body.light').count(), 1 - theme)
   assert.equal(await page.locator('[role=alert], [role=status]').count(), 0)
   await shot('01-aujourdhui')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await shot('01j-accueil-compact')
+  await page.setViewportSize({ width: 390, height: 844 })
   const initial = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('hyvolt.v4')),
   )
@@ -387,6 +415,22 @@ async function run(browser, url, theme) {
     ),
   )
   await shot('06-exercices')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await shot('06d-exercices-compact')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Tout replier')
+  await shot('06e-categories')
+  await tap('Tout déplier')
+  await page.getByRole('searchbox').fill('pompes')
+  await shot('06f-recherche')
+  await page.getByRole('searchbox').fill('')
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await shot('06g-fin')
+  const last = await page.locator('.exercise').last().boundingBox()
+  assert.ok(
+    last.y + last.height <=
+      (await page.locator('.library-actions').boundingBox()).y,
+  )
   await tap('Nouvel exercice')
   await shot('06b-nouvel-exercice')
   await tap('Retour')
@@ -420,6 +464,12 @@ async function run(browser, url, theme) {
 
   await tap('Réglages')
   await shot('12-reglages')
+  await shot('12c-reglages-complets', true)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.getByRole('switch', { name: 'Bips de séance' }).click()
+  await shot('12d-reglages-compact', true)
+  await page.getByRole('switch', { name: 'Bips de séance' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
   const original = theme ? 'dark' : 'light'
   const opposite = theme ? 'light' : 'dark'
   await page.emulateMedia({ colorScheme: opposite })
@@ -577,8 +627,25 @@ async function run(browser, url, theme) {
   await page.setViewportSize({ width: 390, height: 844 })
   await tap('Arrêter et faire le bilan')
   await shot('24-bilan')
+  await shot('24c-bilan-complet', true)
+  assert.deepEqual(
+    await page
+      .locator('.stats b')
+      .allTextContents()
+      .then((values) => values.slice(1)),
+    ['1', '6'],
+  )
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('24b-bilan-suite')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await tap('Très dur')
+  await tap('Forte')
+  await page.getByRole('switch').click()
+  assert.ok(await button('Valider l’adaptation').isDisabled())
+  await tap('Jambes et fessiers')
+  assert.ok(await button('Valider l’adaptation').isEnabled())
+  await shot('24d-douleur-compact', true)
+  await page.setViewportSize({ width: 390, height: 844 })
   await tap('Retour')
   await tap('Programme')
   await shot('02l-bilan-attente')
@@ -587,6 +654,22 @@ async function run(browser, url, theme) {
     /Bilan à compléter/,
   )
   assert.equal(await page.locator('.start-workout').count(), 0)
+  // Simuler une fin normale du même circuit, au terme de toutes ses étapes.
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('hyvolt.v4'))
+    const { run } = data
+    run.early = run.paused = false
+    delete run.completed
+    run.elapsed = run.steps.reduce((sum, s) => sum + s.seconds, 0)
+    localStorage.setItem('hyvolt.v4', JSON.stringify(data))
+  })
+  await page.reload()
+  await tap('Faire le bilan')
+  await shot('24e-terminee', true)
+  assert.equal(await button('Reprendre la séance').count(), 0)
+  await tap('Valider')
+  await tap('Aujourd’hui')
+  await shot('01k-terminee')
   await page.evaluate((data) => {
     data.history.unshift({
       ...data.history[0],

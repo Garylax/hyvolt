@@ -114,7 +114,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(state().reminder.time).toBe('23:59')
   expect(state().profile.personal).toEqual(['', '175', '70'])
   expect(state().calibrationDue).toBe('2027-01-25')
-  expect(document.body.textContent).not.toContain('Maison')
+  expect(document.querySelector('.scheduled small')?.textContent).toBe('Maison')
   expect(state().profile.maxima).toEqual([null, null, null, null])
   expect(
     [...document.querySelectorAll('nav button')].map((b) => b.textContent),
@@ -271,11 +271,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         ok: true,
         json: async () => [
           {
-            tag_name: 'v0.9.4',
+            tag_name: 'v0.9.5',
             assets: [
               {
                 browser_download_url:
-                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.4/hyvolt.apk',
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.5/hyvolt.apk',
               },
             ],
           },
@@ -294,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.4/hyvolt.apk',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.5/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)

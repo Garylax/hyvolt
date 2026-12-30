@@ -315,62 +315,63 @@ function WorkoutPreview({
   )
 }
 
-export function RestDay({
+type TodayProps = PreviewProps & { today: string }
+export function RestDay({ p, t, today }: TodayProps) {
+  const week = Array.from({ length: 7 }, (_, i) =>
+    planned(p.schedule, dateKey(offset(today, i + 1))),
+  ).flatMap(sessions)
+  const minutes = week.reduce((total, slot) => total + slot.minutes, 0)
+  return (
+    <section className="hero rest-day">
+      <h2>{t('Jour de repos', 'Rest day')}</h2>
+      <small>{t('7 prochains jours', 'Next 7 days')}</small>
+      <strong>
+        {week.length}{' '}
+        {week.length === 1
+          ? t('séance prévue', 'planned workout')
+          : t('séances prévues', 'planned workouts')}{' '}
+        · {minutes} min
+      </strong>
+    </section>
+  )
+}
+
+export function NextWorkout({
   p,
   t,
   l,
   today,
   open,
-}: PreviewProps & { today: string; open: (date: string) => void }) {
+}: TodayProps & { open: (date: string) => void }) {
   const tomorrow = dateKey(offset(today, 1))
-  const dates = upcoming(p.schedule, tomorrow, 7)
-  const end = dateKey(offset(today, 7))
-  const week = dates
-    .filter((date) => date <= end)
-    .flatMap((date) => sessions(planned(p.schedule, date)))
-  const minutes = week.reduce((total, slot) => total + slot.minutes, 0)
-  const next = dates[0]
-  const slot = next && planned(p.schedule, next)
+  const [next] = upcoming(p.schedule, tomorrow, 1)
+  if (!next) return null
+  const slot = planned(p.schedule, next)
   return (
-    <>
-      <section className="hero rest-day">
-        <h2>{t('Jour de repos', 'Rest day')}</h2>
-        <small>{t('7 prochains jours', 'Next 7 days')}</small>
-        <strong>
-          {week.length}{' '}
-          {week.length === 1
-            ? t('séance prévue', 'planned workout')
-            : t('séances prévues', 'planned workouts')}{' '}
-          · {minutes} min
-        </strong>
-      </section>
-      {slot && (
-        <button className="stack next-workout" onClick={() => open(next)}>
-          <span className="row">
-            <CalendarClock />
-            {t('Prochaine séance', 'Next workout')}
-            <ChevronRight size={18} />
-          </span>
-          <strong>{slotName(p, next, slot, l)}</strong>
-          <small>
-            <time dateTime={next}>
-              {next === tomorrow
-                ? t('Demain', 'Tomorrow')
-                : offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                    year:
-                      next.slice(0, 4) !== today.slice(0, 4)
-                        ? 'numeric'
-                        : undefined,
-                  })}
-            </time>{' '}
-            · {slot.minutes} min
-          </small>
-        </button>
-      )}
-    </>
+    <button className="next-workout" onClick={() => open(next)}>
+      <span className="row">
+        <CalendarClock size={20} />
+        {t('Prochaine séance', 'Next workout')}
+        <ChevronRight size={18} />
+      </span>
+      <strong>{slotName(p, next, slot, l)}</strong>
+      <small>
+        <time dateTime={next}>
+          {next === tomorrow
+            ? t('Demain', 'Tomorrow')
+            : offset(next).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year:
+                  next.slice(0, 4) !== today.slice(0, 4)
+                    ? 'numeric'
+                    : undefined,
+              })}
+        </time>{' '}
+        · {slot.minutes} min
+      </small>
+    </button>
   )
 }
 

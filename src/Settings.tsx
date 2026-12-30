@@ -131,16 +131,19 @@ export function SettingsMenu({
           value={l}
           set={language}
         />
-        <small>{t('Thème', 'Theme')}</small>
-        <Segments
-          items={[
-            t('Clair', 'Light'),
-            t('Sombre', 'Dark'),
-            t('Système', 'System'),
-          ]}
-          value={theme}
-          set={appearance}
-        />
+        <div className="stack">
+          <small>{t('Thème', 'Theme')}</small>
+          <Segments
+            label={t('Thème', 'Theme')}
+            items={[
+              t('Clair', 'Light'),
+              t('Sombre', 'Dark'),
+              t('Système', 'System'),
+            ]}
+            value={theme}
+            set={appearance}
+          />
+        </div>
         <Switch
           label={t('Bips de séance', 'Workout sounds')}
           on={sounds}

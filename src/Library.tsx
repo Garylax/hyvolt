@@ -44,6 +44,7 @@ function equipment(e: Exercise, { l, t }: Text) {
 type Category = {
   id: number
   title: string
+  count: number
   content: React.ReactNode
 }
 
@@ -68,19 +69,24 @@ function Categories({
           ? t('Tout déplier', 'Expand all')
           : t('Tout replier', 'Collapse all')}
       </button>
-      {groups.map(({ id, title, content }) => {
+      {groups.map(({ id, title, count, content }) => {
         const expanded = !closed.includes(id)
         return (
           <div key={id} className="stack category">
             <h2>
               <button
                 className="ghost between"
+                aria-label={title}
+                aria-describedby={`zone-count-${id}`}
                 aria-expanded={expanded}
                 onClick={() => {
                   setClosed(toggle(closed, id))
                 }}
               >
-                {title}
+                <span>{title}</span>
+                <span className="count" id={`zone-count-${id}`}>
+                  {count}
+                </span>
                 <ChevronRight size={20} />
               </button>
             </h2>
@@ -166,7 +172,14 @@ export function ExerciseList({
           groups={zones.flatMap((zone, id) => {
             const matches = results.filter((ex) => ex.zone === id)
             return matches.length
-              ? [{ id, title: zone[l], content: cards(matches) }]
+              ? [
+                  {
+                    id,
+                    title: zone[l],
+                    count: matches.length,
+                    content: cards(matches),
+                  },
+                ]
               : []
           })}
         />
@@ -523,7 +536,7 @@ export function Library(props: ProgramProps) {
           )}
         </div>
       )}
-      <div className="stack" hidden={!!page}>
+      <div className="stack catalog" hidden={!!page}>
         <h1 className="tab-title">{t('Bibliothèque', 'Library')}</h1>
         <Segments
           items={[t('Exercices', 'Exercises'), t('Programmes', 'Programs')]}
@@ -534,13 +547,6 @@ export function Library(props: ProgramProps) {
           <ProgramList {...props} />
         ) : (
           <>
-            <div className="row between">
-              <h2>{t('Exercices', 'Exercises')}</h2>
-              <button className="new-exercise" onClick={() => go('new')}>
-                <Plus size={18} />
-                {t('Nouvel exercice', 'New exercise')}
-              </button>
-            </div>
             <ExerciseList
               grouped
               key={revision}
@@ -596,6 +602,12 @@ export function Library(props: ProgramProps) {
                 </>
               }
             />
+            <footer className="library-actions">
+              <button className="new-exercise" onClick={() => go('new')}>
+                <Plus size={18} />
+                {t('Nouvel exercice', 'New exercise')}
+              </button>
+            </footer>
           </>
         )}
       </div>

@@ -433,16 +433,22 @@ export function Modal({
   )
 }
 export function Segments({
+  label,
   items,
   value,
   set,
 }: {
+  label?: string
   items: string[]
   value: number
   set: (n: number) => void
 }) {
   return (
-    <div className="segments">
+    <div
+      className="segments"
+      role={label ? 'group' : undefined}
+      aria-label={label}
+    >
       {items.map((x, i) => (
         <button key={i} aria-pressed={i === value} onClick={() => set(i)}>
           {x}

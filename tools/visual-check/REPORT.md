@@ -1,83 +1,49 @@
-# HYVOLT 0.9.4-alpha.9 · Contrôle du 30 décembre 2026
+# HYVOLT 0.9.5-alpha.9 · Contrôle du 30 décembre 2026
 
-**versionCode 18 · 89 tests réussis dans 16 fichiers · Build web et synchronisation Capacitor réussis**
+**versionCode 19 · 92 tests réussis dans 16 fichiers · Build web et synchronisation Android réussis**
 
 [Procédure](README.md) · [Script](check.mjs) · [Captures claires](shots/clair/) · [Captures sombres](shots/sombre/)
 
-## Résultat
+## Comparaison des écrans
 
-Les numéros de version concordent dans le manifeste npm, les deux entrées du verrou et Gradle. La suite `npm test` inclut les parcours React en français et anglais, la récupération des sauvegardes, le contrôle des mises à jour et la vérification Java des empreintes SHA-256. Les cinq nouveaux tests couvrent le second créneau, la pause, le week-end, la suppression avec recalcul de la progression, les bilans vides, les doublons et les cycles de quatre semaines.
+Le tableau relie les quatre maquettes de 407 px aux captures de 390 px. Les vues longues montrent la totalité des réglages et du bilan. Les fichiers PNG sont locaux, dans le dossier ignoré par Git `tools/visual-check/shots/`.
 
-`npm run sync` a exécuté `npm run build` (TypeScript et Vite) puis `cap sync android`. Après un premier refus d’écriture sur le manifeste Cordova généré, la copie et la mise à jour des plugins ont réussi. La comparaison des fichiers locaux confirme que les 14 WebP sont identiques dans les sources, le build et les ressources Android synchronisées. Les fichiers compilés de `dist/assets` et leur copie Android sont également identiques. Aucun APK assemblé, aucun essai sur appareil et aucune publication.
+| Écran | Référence | Clair | Sombre |
+| --- | --- | --- | --- |
+| Aujourd’hui | [Maquette 1](../../docs/samples/ecrans-corriges-1.png) | [Accueil](shots/clair/01-aujourdhui.png) | [Accueil](shots/sombre/01-aujourdhui.png) |
+| Bibliothèque | [Maquette 2](../../docs/samples/ecrans-corriges-2.png) | [Exercices](shots/clair/06-exercices.png) | [Exercices](shots/sombre/06-exercices.png) |
+| Réglages | [Maquette 3](../../docs/samples/ecrans-corriges-3.png) | [Page entière](shots/clair/12c-reglages-complets.png) | [Page entière](shots/sombre/12c-reglages-complets.png) |
+| Bilan | [Maquette 4](../../docs/samples/ecrans-corriges-4.png) | [Séance écourtée](shots/clair/24c-bilan-complet.png) | [Séance écourtée](shots/sombre/24c-bilan-complet.png) |
+| Bilan terminé | | [Fin normale](shots/clair/24e-terminee.png) | [Fin normale](shots/sombre/24e-terminee.png) |
+| Programme | [Clair](../../docs/samples/maquette-programme-claude-clair.png) · [Sombre](../../docs/samples/maquette-programme-claude-sombre.png) | [Semaine](shots/clair/02-semaine.png) | [Semaine](shots/sombre/02-semaine.png) |
 
-## Comparaison avec les deux maquettes
+### Choix et écarts
 
-Chromium 158.0.8127.0 et Playwright Core 1.66.1, en émulation mobile tactile à Paris. Les deux références de 529 × 1 143 px ont été ramenées à 390 px de large pour la comparaison. Le script vérifie la position verticale et la hauteur des éléments ci-dessous avec une tolérance de 3 px. La lecture visuelle porte également sur les proportions, les contrastes et les retours à la ligne.
+- **Aujourd’hui** porte seul le cartouche. L’inscription conserve la langue et le thème. La séance affiche le lieu même s’il est unique. L’étiquette correspond à la tendance du programme. Un circuit personnel conserve son nom et sa zone, sans tendance fictive. La carte « Prochaine séance » des jours de repos est aussi accessible les jours actifs ou terminés si un créneau futur existe. Elle ouvre la date dans Programme. La pause et le bilan en attente restent prioritaires.
+- **Bibliothèque** conserve les icônes HYVOLT, les deux vues et les trois filtres. Le matériel est sur la ligne de l’exercice et les muscles dans le titre de catégorie. Le compteur tient compte de la recherche et des filtres. Le catalogue de test propose huit exercices de poussée, dont quatre correspondent à « pompes ». Les exercices dépourvus de WebP conservent l’haltère. « Nouvel exercice » ouvre l’éditeur existant.
+- **Réglages** conserve les quatre groupes, la sélection de langue, les trois thèmes, les interrupteurs, les éditeurs et la confirmation avant effacement. Le navigateur indique que les notifications sont réservées à Android. La version affichée provient du paquet npm.
+- **Bilan** utilise l’état réel comme titre, avec Retour en dessous à gauche. « Reprendre la séance » apparaît uniquement pour un arrêt réversible et compatible avec les exclusions. Le temps, les cycles complets et les séries viennent du lecteur. Le premier cycle de la capture dure 05:47 pour six séries, contre 05:25 sur la maquette. La fin normale simulée donne trois cycles et dix-huit séries. L’adaptation, les records et les jours de repos utilisent les règles existantes. « Garder l’intensité » et « Valider l’adaptation » apparaissent en cas de changement proposé. Sinon, « Valider » termine le bilan.
+- Les boutons pilule, les icônes et la navigation restent ceux de l’application. Aucun contrôle factice ni nouvelle fonction de maquette. Le titre d’état remplace le doublon « Mon bilan » et la coche décorative.
 
-| Repère de la maquette | Haut en px CSS | Hauteur en px CSS |
-| --- | ---: | ---: |
-| Titre et historique | 24 | 44 |
-| Programme actif | 80 | 132 |
-| Semaine et Calendrier | 228 | 50 |
-| Carte du mercredi | 422 | 151 |
-| Commencer la séance | 510 | 48 |
-| Barre des trois onglets | 767 | 77 |
+### Défauts corrigés et contrôles
 
-Les marges latérales sont de 20 px. Le titre mesure 35 px, le nom du programme 27 px, les jours 14 px et le bouton de départ 16 px. Le rayon de la carte programme est de 22 px, celui de la carte du jour de 16 px. Les icônes des trois onglets restent celles de HYVOLT. En clair, le libellé du jour reste noir. Seuls l’étiquette et « Faite » emploient du texte vert.
+Les premières lectures ont révélé une flèche ton sur ton dans le bouton sombre de préparation, un titre de catégorie renvoyant le seul mot « triceps » à la ligne, un séparateur isolé devant le nom de la séance et des jours sélectionnés gris dans Mon rythme. Les captures ont été refaites après correction. Les actions du bilan suivent maintenant le formulaire pour laisser l’adaptation, la fatigue et la douleur lisibles pendant le défilement.
 
-Dans les captures de référence de l’application, l’ancre du planning est le 23 décembre. Le 30 décembre se trouve en deuxième semaine et un créneau sur trois est validé. Le second segment est donc rempli au tiers. Le lundi, le titre enregistré « Dos, hanches et fentes » prend deux lignes avec la durée. Le mercredi et le vendredi correspondent aux séances effectivement prévues. Les titres proviennent du catalogue et de l’historique.
+Chromium 158.0.8127.0 avec Playwright Core 1.66.1, émulation mobile tactile à Paris, 390 × 844, 360 × 640 et 320 × 568 px. Les 204 PNG comprennent 102 vues par thème. La relecture visuelle a porté sur les quatre écrans, leurs variantes et les parcours principaux, dont Programme, calendrier, historique, profil, recadrage, statistiques, préparation, lecteur et pause.
 
-| Vue | Clair | Sombre |
+Le script vérifie le logo, les retours alignés, le contraste sur volt, le défilement de la bibliothèque jusqu’au dernier exercice, les débordements, le décodage des 14 WebP 854 × 480 et leur affichage 16:9. Il contrôle également le mode Système du navigateur, sa persistance, le passage à janvier et la navigation en anglais. La vue Semaine conserve les six repères de la 0.9.4 à 3 px près, avec les quatre segments de progression et le jour actif teinté volt. Le calendrier marque aussi le jour courant en volt.
+
+| Variante | Clair | Sombre |
 | --- | --- | --- |
-| Référence Claude | [PNG](../../docs/samples/maquette-programme-claude-clair.png) | [PNG](../../docs/samples/maquette-programme-claude-sombre.png) |
-| Semaine | [PNG](shots/clair/02-semaine.png) | [PNG](shots/sombre/02-semaine.png) |
-| Plusieurs séances | [PNG](shots/clair/02d-multiple.png) | [PNG](shots/sombre/02d-multiple.png) |
-| Calendrier | [PNG](shots/clair/03-calendrier.png) | [PNG](shots/sombre/03-calendrier.png) |
-| Historique | [PNG](shots/clair/05-historique.png) | [PNG](shots/sombre/05-historique.png) |
+| Repos | [Accueil](shots/clair/01b-repos.png) | [Accueil](shots/sombre/01b-repos.png) |
+| Plusieurs séances | [Accueil](shots/clair/01c-plusieurs-seances.png) | [Accueil](shots/sombre/01c-plusieurs-seances.png) |
+| Recherche | [Pompes](shots/clair/06f-recherche.png) | [Pompes](shots/sombre/06f-recherche.png) |
+| Fin de la liste | [Dernier exercice](shots/clair/06g-fin.png) | [Dernier exercice](shots/sombre/06g-fin.png) |
+| Rythme | [Jours actifs](shots/clair/13d-rythme.png) | [Jours actifs](shots/sombre/13d-rythme.png) |
+| Douleur et fatigue | [Bilan compact](shots/clair/24d-douleur-compact.png) | [Bilan compact](shots/sombre/24d-douleur-compact.png) |
 
-## Accès et règles de calcul
+## Vérifications techniques et limites
 
-- Les icônes de profil et de réglages restent dans Aujourd’hui. Les onglets Programme et Bibliothèque commencent par leur titre. Les sous-écrans ont un retour sous le titre à gauche. Pendant l’exercice, le chronomètre et Pause restent accessibles. Retour depuis la pause ou le bilan laisse la séance disponible sur Aujourd’hui.
-- La carte du programme ouvre le sélecteur, le détail des séances, l’adaptation éventuelle et « Modifier mon rythme ». Le rythme reste accessible sous Calendrier et dans Réglages. Bibliothèque et Séance libre présentent les programmes directement, avec une étiquette de tendance. « Tout déplier » et « Tout replier » agissent sur les séances des programmes.
-- Toucher la plage de dates pour avancer, reculer ou revenir à la semaine en cours. Une ligne ouvre le détail du jour. Le week-end groupé propose les deux dates. Si une séance est prévue ou réalisée, les deux jours restent distincts.
-- La date ou le nom d’une séance du jour ouvre le détail. Chaque créneau restant dispose de son propre départ par la préparation habituelle. Aucun nouveau départ pendant une pause ou un bilan, ni sur une journée de repos ou entièrement terminée.
-- L’icône Historique ouvre la liste depuis les deux vues. Ouvrir la date, déplier la séance, puis confirmer sa suppression. Le retour conserve la vue d’origine.
-- La progression affichée suit des semaines du lundi au dimanche à partir de la semaine de départ du planning. Les segments précédents représentent le temps écoulé. Le segment actif compte les créneaux prévus validés une fois par date et identifiant, avec au moins une série, tous programmes planifiés compris. Les séances libres restent visibles sans augmenter ce compteur. La rotation des exercices reste indépendante de cet affichage.
-
-## Défauts corrigés et relecture
-
-- Une durée se coupait entre le nombre et « min ». L’espace est désormais insécable. Les noms longs peuvent passer à la ligne sans empiéter sur le statut.
-- Les tons quasi noirs de la maquette tiraient légèrement sur le vert. Les neutres ont été corrigés en mode clair. Le fond de la carte du jour reste teinté volt.
-- Les flèches du mois touchaient le sélecteur. Une marge de 16 px sépare les commandes. Le sélecteur de programme utilise toute la largeur disponible.
-- L’année du détail du jour restait seule sur une ligne et le dernier caractère de « Sauvegarder » passait à la ligne. Le titre de date s’adapte à la largeur. Les boutons disposent de largeurs distinctes et s’empilent sur petit écran.
-- Le message de pause débordait derrière la navigation à 360 px. La pause et le bilan ont maintenant chacun un libellé court.
-- Les mesures de titre et de retour pouvaient tomber à deux instants différents de l’animation d’entrée. Le script attend sa fin avant de mesurer.
-
-J’ai relu les 182 captures locales, 91 en clair et 91 en sombre. Le script a terminé sans erreur JavaScript, débordement horizontal, troncature du lecteur ni anomalie de format des images. Les séries 00 à 24 couvrent l’accueil, les dix étapes d’inscription, la création de circuit, les vues du programme, les détails, la bibliothèque, les réglages et leurs éditeurs, le profil, les statistiques, la préparation, le lecteur, la pause et le bilan. Les variantes incluent le passage à janvier 2027, l’anglais, la semaine vide, le week-end actif ou au repos, les séances multiples, la suppression et les écrans de 320 × 568 et 360 × 640 px.
-
-## À vérifier sur téléphone
-
-1. Tester les marges système, la taille du texte, la navigation gestuelle et le retour Android dans les sous-écrans, les listes et les fenêtres de confirmation.
-2. Vérifier le mode Système natif au lancement, lors du changement de mode nuit et à la reprise. Vérifier aussi les deux thèmes forcés.
-3. Tester le refus de la caméra, la galerie, une prise de vue portrait et paysage, le recadrage au doigt, l’annulation et la persistance après relance.
-4. Tester en mode avion le démarrage, les animations WebP 16:9 dans la bibliothèque et le lecteur, les sons et les rappels. Sur appareil de test connecté, vérifier l’installation d’une mise à jour autorisée et la conservation des données.
-
-Les captures et le navigateur local sont ignorés par Git. Le contrôle web ne démontre pas le fonctionnement des permissions, des notifications ou de l’installateur Android. La clé de signature de l’alpha reste publique, limite déjà documentée dans le [README](../../README.md).
-
-## Fichiers de cette intervention
-
-| Périmètre | Fichiers |
-| --- | --- |
-| Version et environnement | `package.json`, `package-lock.json`, `android/app/build.gradle`, `.gitignore` |
-| Programme, historique et catalogue | `src/Planning.tsx`, `src/Week.tsx` (nouveau), `src/History.tsx`, `src/Library.tsx`, `src/programs.ts` |
-| Navigation, préparation et apparence | `src/main.tsx`, `src/ui.tsx`, `src/Account.tsx`, `src/Settings.tsx`, `src/Setup.tsx`, `src/Extras.tsx`, `src/Player.tsx`, `src/style.css` |
-| Tests | `src/alpha3.test.ts`, `src/alpha5.test.ts`, `src/alpha7.test.ts`, `src/journey.test.ts`, `src/planning.test.ts`, `src/week.test.ts` (nouveau) |
-| Documentation et contrôle | `README.md`, `tools/visual-check/README.md`, `tools/visual-check/check.mjs`, `tools/visual-check/REPORT.md` |
-
-Les modifications déjà indexées et les fichiers de cadrage préexistants sont conservés. Les sorties de compilation et de synchronisation sont locales. Pour reproduire ce contrôle dans cet environnement, le navigateur Chromium fourni par `@sparticuz/chromium@158.0.1` a servi après l’interruption du téléchargement Playwright.
-
-```sh
-export TMPDIR="$PWD/tools/visual-check/shots/runtime"
-export CHROMIUM_PATH="$TMPDIR/chromium"
-node tools/visual-check/check.mjs
-```
+- `npm test` avec JDK 21 inclut la vérification Java des empreintes APK, les sauvegardes, les parcours React et les ponts natifs simulés. Les nouveaux tests vérifient l’actualisation de la prochaine séance après suppression, les réglages en anglais et la conservation du ressenti et de la fatigue sans changement d’intensité.
+- `npm run build` vérifie TypeScript et compile avec Vite. Après un refus d’écriture sur le manifeste Cordova généré, `cap sync android` a réussi. Les ressources compilées concordent avec la copie Android. Les 14 WebP sont identiques dans les sources, le build et cette copie.
+- Aucun assemblage d’APK, essai sur appareil, push ou publication. Sur téléphone, vérifier le retour Android, les marges système, la caméra et ses permissions, le suivi du thème natif, les rappels, les animations hors ligne et la mise à jour en ligne. La limite de signature de l’alpha est documentée dans le [README](../../README.md).

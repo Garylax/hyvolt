@@ -377,6 +377,31 @@ it('résume le premier créneau du lundi suivant sur l’accueil du samedi', asy
   expect(card.textContent).not.toMatch(/Tempo|Demain|Polyvalence/)
 })
 
+it('ouvre le prochain créneau depuis un jour actif et actualise la carte après sa suppression', async () => {
+  await startWithPrograms()
+  expect(document.querySelector('.scheduled .track-label')?.textContent).toBe(
+    'Polyvalence',
+  )
+  expect(
+    document.querySelector('.next-workout time')?.getAttribute('datetime'),
+  ).toBe('2026-12-28')
+  click('.next-workout')
+  expect(document.querySelector('h1')?.textContent).toContain(
+    '28 décembre 2026',
+  )
+  click('.day-workout .workout-row > button')
+  tap('Supprimer la séance')
+  click('dialog .danger')
+  tap('Retour')
+  tap('Aujourd’hui')
+  expect(
+    document.querySelector('.next-workout time')?.getAttribute('datetime'),
+  ).toBe('2026-12-30')
+  expect(document.querySelector('.scheduled h2')?.textContent).toBe(
+    'Cardio-training',
+  )
+})
+
 it('prépare depuis le calendrier le créneau choisi du jour et conserve son identité', async () => {
   await startWithPrograms()
   tap('Programme')
@@ -451,7 +476,7 @@ it('ajoute et replie les séances, enregistre le test Intensité maximale et gar
     )!.set!.call(score, '14')
     score.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  tap('Terminer')
+  tap('Valider')
   expect(read().history[0]).toMatchObject({
     free: false,
     trackId: 'ragnarok',
@@ -589,7 +614,7 @@ it('sépare la progression libre du programme principal et protège la séance e
   act(() => {
     vi.advanceTimersByTime(33000)
   })
-  tap('Terminer')
+  tap('Valider')
   expect(read().history[0]).toMatchObject({ free: true, trackId: 'ragnarok' })
   tap('Aujourd’hui')
   expect(document.querySelector('.scheduled h2')?.textContent).toBe(
@@ -632,6 +657,10 @@ it('déplie et replie les catégories d’exercices et les programmes sans nivea
   expect(document.querySelector('.exercise')).toBeNull()
   tap('Cardio · souffle')
   expect(document.querySelectorAll('.exercise')).toHaveLength(4)
+  expect(
+    document.querySelector('.category [aria-expanded=true] .count')
+      ?.textContent,
+  ).toBe('4')
   expect(document.querySelector('.collapse-all')?.textContent).toBe(
     'Tout replier',
   )
@@ -651,6 +680,56 @@ it('déplie et replie les catégories d’exercices et les programmes sans nivea
   expect(document.querySelectorAll('.track-details')).toHaveLength(0)
   expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
   expect(document.body.textContent).toContain('Tempo')
+})
+
+it('conserve les quatre groupes de réglages et leurs actions en anglais', async () => {
+  await startWithPrograms(1)
+  tap('Settings')
+  expect(
+    Array.from(
+      document.querySelectorAll('.settings section h2'),
+      (el) => el.textContent,
+    ),
+  ).toEqual(['My profile', 'My preferences', 'My plan', 'My notifications'])
+  tap('System')
+  expect(read().theme).toBe(2)
+  tap('Reset everything')
+  tap('Cancel')
+  expect(read().ready).toBe(true)
+  tap('Back')
+  expect(document.querySelector('.brand')).toBeTruthy()
+})
+
+it('montre le bilan écourté et garde l’intensité sans perdre le ressenti ni la fatigue', async () => {
+  await startWithPrograms()
+  tap('Préparer ma séance')
+  tap('Suivant')
+  tap('Suivant')
+  tap('Commencer')
+  act(() => vi.advanceTimersByTime(3000))
+  click('.focus')
+  tap('Pause')
+  tap('Arrêter et faire le bilan')
+  expect(document.querySelector('h1')?.textContent).toBe('Séance écourtée')
+  expect(
+    Array.from(document.querySelectorAll('.stats b'), (el) => el.textContent),
+  ).toEqual(['00:00', '0', '1'])
+  tap('Très dur')
+  tap('Forte')
+  expect(document.querySelector('.adaptation')?.textContent).toContain(
+    'Fatigue forte',
+  )
+  expect(document.querySelector('.adaptation')?.textContent).toContain(
+    '−3 rép.',
+  )
+  tap('Garder l’intensité')
+  expect(read().history[0]).toMatchObject({
+    early: true,
+    adjust: 0,
+    difficulty: 5,
+    fatigue: 1,
+  })
+  expect(read().profile.progress).toBe(0)
 })
 
 it('annule immédiatement la création ou les modifications sans écrire le brouillon', async () => {

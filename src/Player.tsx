@@ -1,4 +1,4 @@
-import { savedName } from './programs'
+import { savedName, savedTrack } from './programs'
 import type { Entry } from './storage'
 import { exerciseKey } from './circuit'
 import { useBack } from './navigation'
@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Pause,
   Pointer,
-  CircleCheckBig,
   Timer,
   Layers,
   Dumbbell,
@@ -341,6 +340,14 @@ function Feedback({
   history,
 }: Props) {
   const [score, enter] = useState('')
+  const track = savedTrack(r.options)
+  const session = track?.sessions[r.options.sessionIndex ?? -1]
+  const name = track && session ? track.name[l] : savedName(r.options, l)
+  const origin = r.options.free
+    ? t('Séance libre', 'Free workout')
+    : t('Programme', 'Program')
+  const feeling = t('Ton ressenti', 'How did it feel?')
+  const labels = ratings(t)
   const [difficulty, diff] = useState(3),
     [injury, report] = useState(false),
     [fatigue, fat] = useState(0),
@@ -418,8 +425,16 @@ function Feedback({
       ...(pain.length ? { restDays: days } : {}),
     })
   return (
-    <div className="stack content">
-      <PageHeader t={t} title={t('Mon bilan', 'My review')} back={leave} />
+    <div className="stack content feedback">
+      <PageHeader
+        t={t}
+        title={
+          r.early
+            ? t('Séance écourtée', 'Shortened workout')
+            : t('Séance terminée', 'Workout complete')
+        }
+        back={leave}
+      />
       {!blocked && r.paused && r.completed !== undefined && (
         <button
           onClick={() => {
@@ -436,17 +451,17 @@ function Feedback({
           {t('Reprendre la séance', 'Resume workout')}
         </button>
       )}
-      <div className="celebrate">
-        <CircleCheckBig size={46} />
-        <h2>
-          {r.early
-            ? t('Séance écourtée', 'Shortened workout')
-            : t('Bien joué !', 'Nicely done!')}
-        </h2>
-        <p>
-          {t('Programme', 'Program')} · {savedName(r.options, l)}
-        </p>
-      </div>
+      <p>
+        {name && !name.startsWith(origin + ' · ')
+          ? origin + ' · ' + name
+          : name || origin}
+        {session && (
+          <>
+            <br />
+            {session.name[l]}
+          </>
+        )}
+      </p>
       <section className="stats">
         <div>
           <Timer />
@@ -465,10 +480,10 @@ function Feedback({
         </div>
       </section>
       <h2>
-        {t('Ton ressenti', 'How did it feel?')} · {ratings(t)[difficulty - 1]}
+        {feeling} · {labels[difficulty - 1]}
       </h2>
-      <div className="ratings">
-        {ratings(t).map((label, i) => (
+      <div className="ratings" role="group" aria-label={feeling}>
+        {labels.map((label, i) => (
           <button
             aria-label={label}
             key={i}
@@ -512,6 +527,7 @@ function Feedback({
       </section>
       <h3>{t('Fatigue', 'Fatigue')}</h3>
       <Segments
+        label="Fatigue"
         items={[t('Normale', 'Normal'), t('Forte', 'High')]}
         value={fatigue}
         set={fat}
@@ -553,7 +569,7 @@ function Feedback({
         >
           {adjust
             ? t('Valider l’adaptation', 'Apply change')
-            : t('Terminer', 'Finish')}
+            : t('Valider', 'Confirm')}
         </button>
       </footer>
     </div>
