@@ -5,3 +5,4 @@ android/app/build/
 .DS_Store
 .npm-cache/
 android/local.properties
+tools/visual-check/shots/

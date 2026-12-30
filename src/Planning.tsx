@@ -875,7 +875,7 @@ export function Streak({ dates, t, open }: Dates & { open: () => void }) {
     >
       <Flame />
       {t('Série', 'Streak')} · {n}{' '}
-      {n === 1 ? t('jour', 'day') : t('jours', 'days')}
+      {t(n > 1 ? 'jours' : 'jour', n === 1 ? 'day' : 'days')}
     </button>
   )
 }

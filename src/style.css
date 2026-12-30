@@ -559,13 +559,17 @@ input[type='checkbox']:checked::after {
 .search input {
   margin: 0;
 }
+.search input::placeholder {
+  color: var(--text-muted);
+}
 .tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
 .tiles .exercise {
-  display: block;
+  flex-direction: column;
+  align-items: stretch;
 }
 .streak {
   display: flex;
@@ -598,6 +602,7 @@ body:has(.player) {
 }
 .player {
   position: fixed;
+  container-type: inline-size;
   inset: 0;
   margin: auto;
   width: 100%;
@@ -1641,7 +1646,7 @@ body.light .avatar {
 
 .exercise-animation {
   width: 100%;
-  aspect-ratio: 4/3;
+  aspect-ratio: 16/9;
   object-fit: contain;
   border-radius: 16px;
   background: #2a2a2a;
@@ -1653,9 +1658,8 @@ body.light .avatar {
   color: #c7c7cb;
 }
 .exercise .exercise-animation {
-  border-radius: 12px;
-  width: 44px;
-  height: 44px;
+  border-radius: 8px;
+  width: 64px;
   flex: none;
 }
 .exercise .exercise-animation.fallback {
@@ -1664,11 +1668,14 @@ body.light .avatar {
 }
 .tiles .exercise-animation {
   width: 100%;
-  margin-bottom: 12px;
 }
 .player-animation {
+  align-self: center;
+  width: auto;
+  /* 9/16 de la largeur utile, réductible si le bandeau de cycle apparaît. */
+  height: min(56.25cqw, 34dvh);
   min-height: 0;
-  max-height: 34vh;
+  max-width: 100%;
   margin: 8px 0;
 }
 @media (max-height: 760px) {

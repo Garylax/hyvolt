@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('associe 14 WebP animés en boucle infinie aux exercices correspondants', () => {
+it('associe 14 WebP animés 854×480 en boucle infinie aux exercices correspondants', () => {
   const files = Object.keys(import.meta.glob('/public/animations/*.webp'))
   expect(files).toHaveLength(14)
   expect(catalog.map(animationFor).filter(Boolean).sort()).toEqual(
@@ -37,6 +37,10 @@ it('associe 14 WebP animés en boucle infinie aux exercices correspondants', () 
     )
     const bytes = readFileSync('public' + src)
     expect(bytes.toString('ascii', 8, 12)).toBe('WEBP')
+    // VP8X encode la largeur et la hauteur moins un sur 24 bits chacune.
+    expect(bytes.toString('ascii', 12, 16), src).toBe('VP8X')
+    expect(bytes.readUIntLE(24, 3) + 1, src).toBe(854)
+    expect(bytes.readUIntLE(27, 3) + 1, src).toBe(480)
     let frames = 0
     let loops
     for (let i = 12; i < bytes.length;) {

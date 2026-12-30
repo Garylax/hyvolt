@@ -2,7 +2,7 @@ import { Dumbbell } from 'lucide-react'
 import { useState } from 'react'
 import type { Exercise } from './catalog'
 
-// Animations 4:3 dans public/animations/<slug>.webp, clé = nom anglais du catalogue.
+// Animations 16:9 (854×480) dans public/animations/<slug>.webp, clé = nom anglais du catalogue.
 const slugs: Record<string, string> = {
   'Push-ups': 'push-ups',
   'Knee push-ups': 'knee-push-ups',

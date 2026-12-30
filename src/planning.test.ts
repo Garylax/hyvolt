@@ -287,7 +287,7 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   expect(read().history).toHaveLength(0)
   expect(document.querySelector('.entry:not(.upcoming-workout)')).toBeNull()
   tap('Aujourd’hui')
-  expect(document.querySelector('.streak')?.textContent).toContain('0 jours')
+  expect(document.querySelector('.streak')?.textContent).toBe('Série · 0 jour')
 })
 
 async function startWithPrograms(l = 0) {

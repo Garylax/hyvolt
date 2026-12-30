@@ -271,11 +271,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         ok: true,
         json: async () => [
           {
-            tag_name: 'v0.9.1',
+            tag_name: 'v0.9.2',
             assets: [
               {
                 browser_download_url:
-                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.1/hyvolt.apk',
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.2/hyvolt.apk',
               },
             ],
           },
@@ -294,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.1/hyvolt.apk',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.2/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
