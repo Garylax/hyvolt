@@ -7,3 +7,21 @@
 
 ## Retour 0.9.1 (Gary, 30 décembre 2026)
 - Animations WebP : cropées et de mauvaise qualité sur son téléphone (capture Pompes). Cause : sources 16:9 recadrées en 4:3 480×360 à 10 fps. Correction proposée : cadre 16:9 sans crop, résolution et qualité supérieures, échantillon pompes à valider avant de reconvertir les 14.
+- Onglet Programme : retirer le segment « À venir », doublon avec Semaine et Calendrier (demandé par Gary le 30/12).
+- Process : si Muse trouve un choix de Gary peu pertinent, en discuter avec lui avant de lancer le dev (posé par Gary le 30/12).
+- Animation pompes sur genoux : personnage pieds nus, incohérent avec les autres animations en chaussures (relevé par Gary le 30/12). À régénérer ou corriger.
+- Même animation : cuisses disproportionnées (Gary, 30/12). Retake avec proportions réalistes et chaussures.
+- Référence personnage pour la suite des animations : le mec du pont fessier (proportions, gabarit), image de référence dans docs/samples/reference-pont-fessier.png (Gary, 30/12).
+- Chaussures partout sur les animations (Gary, 30/12) : régénérer celles où le personnage est pieds nus, en gardant le gabarit du pont fessier comme référence.
+- Animations pieds nus à régénérer avec chaussures (vérifié sur planche contact des 14) : dead bug, pont fessier, pompes sur genoux, planche. Les 10 autres sont déjà en chaussures.
+- Mode clair : problème signalé par Gary le 30/12, capture accueil à l'appui (fond à lignes diagonales très présentes). À préciser/corriger.
+- Précision Gary 30/12 : en mode clair, certains éléments restent en mode sombre (carte séance noire, pastille Série noire sur l'accueil). Tout doit passer en clair.
+- Profil en mode clair : chiffres en vert volt illisibles/laids, doivent être noirs (Gary, 30/12).
+- Photo de profil : boutons « Changer la photo » / « Retirer la photo » trop gros ; pouvoir recadrer la photo choisie et prendre une photo directement avec l'appareil (Gary, 30/12).
+- Google Flow validé par Gary le 30/12 pour les animations (test pompes sur genoux, 12 crédits, modèle Omni 1.2 Flash), à condition que ça boucle proprement.
+- Logo HYVOLT mal adapté au mode clair (Gary, 30/12). Gary demande un PDF complet DA + UX/UI de l'app, niveau vraie entreprise.
+- Mode « Système » pour la couleur d'interface semble ne pas fonctionner sur le téléphone de Gary (30/12). À diagnostiquer sur appareil réel (prefers-color-scheme WebView).
+- CORRECTION Gary 30/12 : les chiffres du profil n'ont pas à passer en noir. Le problème est le vert olive terne du mode clair : le remplacer par un vrai bon vert lisible, dans toute l'app. Remplace la note précédente « chiffres en noir ».
+- Boucle propre Flow validée en méthode : image début=fin (position de départ de l'exercice, chaussures), type Images, 12 crédits par vidéo 4 s 720p Omni 1.2 Flash. Pas de fondu (Gary).
+- Figma abandonné par Gary le 30/12 (« on oublie le figma »), commentaires non lus. Vert light : plus électrique que #5C9A00 demandé.
+- DA light validée par Gary le 30/12 : mono noir pour texte/icônes, volt uniquement en fonds et sur noir, aucun vert texte alternatif. Logo en cartouche noir avec logo dark dedans, ensemble en angle (sticker penché), position fixe identique sur toute l'app (ne se balade plus gauche/droite), un peu plus petit.

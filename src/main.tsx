@@ -14,6 +14,7 @@ import { Setup, type Editor } from './Setup'
 import { Prepare } from './Extras'
 import { Library, FreeWorkout } from './Library'
 import { Avatar, Account } from './Account'
+import { useTheme } from './theme'
 import { useBack } from './navigation'
 import {
   load,
@@ -70,7 +71,7 @@ function App() {
   const [detail, showDay] = useState('')
   const [parent, setParent] = useState('')
   const [reminderError, report] = useState(false)
-  const light = theme === 0
+  const light = useTheme(theme)
   const dates = new Set(history.filter((e) => e.sets.length).map((e) => e.date))
   const editor = ['profile', 'locations', 'week', 'calibration'].includes(page)
     ? (page as Editor)
@@ -140,16 +141,7 @@ function App() {
   }, [data, startup])
   useEffect(() => {
     document.documentElement.lang = l ? 'en' : 'fr'
-    const media = window.matchMedia?.('(prefers-color-scheme: light)')
-    const apply = () =>
-      document.body.classList.toggle(
-        'light',
-        light || (theme === 2 && !!media?.matches),
-      )
-    apply()
-    media?.addEventListener('change', apply)
-    return () => media?.removeEventListener('change', apply)
-  }, [l, theme])
+  }, [l])
   useEffect(() => {
     if (!ready || data.since >= today) return
     const past = { ...data.past }
@@ -281,11 +273,6 @@ function App() {
   }
   const settings = t('Réglages', 'Settings')
   const profileTitle = t('Mon profil', 'My profile')
-  const brand = (
-    <div className="brand">
-      HY<span>V</span>OLT
-    </div>
-  )
   if (screen) return screen
   return (
     <main>
@@ -354,7 +341,7 @@ function App() {
       ) : (
         <>
           <header>
-            {page || detail ? <Back t={t} onClick={back} /> : brand}
+            {(page || detail) && <Back t={t} onClick={back} />}
             {!ready ? (
               <div className="row">
                 <button
@@ -368,25 +355,26 @@ function App() {
                   {l ? 'FR' : 'EN'}
                 </button>
               </div>
-            ) : page || detail ? (
-              brand
             ) : (
-              <div className="row">
-                <button
-                  className="ghost"
-                  aria-label={profileTitle}
-                  onClick={() => go('account')}
-                >
-                  <Avatar photo={photo} />
-                </button>
-                <button
-                  className="ghost"
-                  aria-label={settings}
-                  onClick={() => go('settings')}
-                >
-                  <Settings />
-                </button>
-              </div>
+              !page &&
+              !detail && (
+                <div className="row">
+                  <button
+                    className="ghost"
+                    aria-label={profileTitle}
+                    onClick={() => go('account')}
+                  >
+                    <Avatar photo={photo} />
+                  </button>
+                  <button
+                    className="ghost"
+                    aria-label={settings}
+                    onClick={() => go('settings')}
+                  >
+                    <Settings />
+                  </button>
+                </div>
+              )
             )}
           </header>
           {setup ? (
@@ -589,7 +577,7 @@ function App() {
                         <RestDay
                           {...ctx}
                           today={today}
-                          open={(date) => select(1, 'upcoming', date)}
+                          open={(date) => select(1, 'calendar', date)}
                         />
                       )}
                       <button
@@ -626,4 +614,13 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <>
+    <div className="masthead">
+      <div className="brand">
+        HY<span>V</span>OLT
+      </div>
+    </div>
+    <App />
+  </>,
+)

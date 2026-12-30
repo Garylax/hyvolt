@@ -54,7 +54,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const tag = 'v0.9.2-alpha.10'
+const tag = 'v0.9.3-alpha.10'
 const url =
   'https://github.com/Garylax/hyvolt/releases/download/' +
   tag +
@@ -331,6 +331,10 @@ it('recadre la photo sélectionnée, la retrouve dans le profil et permet de la 
   await act(async () => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
+  expect(readPhoto()).toBe('')
+  expect(drawImage).not.toHaveBeenCalled()
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+  await act(async () => container.querySelector<HTMLButtonElement>('dialog .primary')!.click())
   expect(drawImage).toHaveBeenCalledWith(
     expect.anything(),
     200,

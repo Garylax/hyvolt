@@ -505,7 +505,9 @@ export function Library(props: ProgramProps) {
     <>
       {page && (
         <div className="stack subpage">
-          <Back t={t} onClick={() => go()} />
+          <header>
+            <Back t={t} onClick={() => go()} />
+          </header>
           {page === 'new' ? (
             <NewExercise
               l={l}

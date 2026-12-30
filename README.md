@@ -4,6 +4,12 @@ Application de fitness Android hors ligne. React, TypeScript et Vite sont embarq
 
 Si la sauvegarde est illisible, HYVOLT affiche un avertissement et fonctionne en mémoire sans écraser les données. Relancer l’application pour retenter la lecture. En cas de récupération partielle, HYVOLT isole les entrées invalides et conserve une copie de l’original sous `hyvolt.v4.recovery` avant d’enregistrer les modifications. Si la copie échoue, l’original reste en place. La réinitialisation complète efface également cette copie.
 
+## Apparence et photo de profil
+
+Dans Réglages, « Système » suit le mode nuit Android au lancement, lors d’un changement de configuration et à la reprise. Le navigateur utilise `prefers-color-scheme`. Les choix Clair et Sombre restent prioritaires tant qu’ils sont sélectionnés.
+
+Dans Mon profil, choisir une photo de la galerie ou en prendre une. Sur Android, HYVOLT demande la permission caméra uniquement pour la prise de vue. En cas de refus, la galerie reste disponible. Sur le web, le sélecteur de fichier peut proposer l’appareil photo selon le navigateur. Déplacer la photo au doigt ou avec les flèches et ajuster le zoom avant de valider. Seule la miniature recadrée est conservée dans le profil. Annuler ou revenir en arrière conserve la photo précédente.
+
 ## Développement
 
 Utiliser Node.js 22.12+ ou 24 et npm. Depuis la racine du projet, lancer
@@ -66,7 +72,7 @@ L’accueil et la bibliothèque regroupent les programmes par tendance. L’obje
 | Endurance | Endurance fondamentale | Volume long |
 | Remise en forme | Récupération active | Mobilité & gainage |
 
-L’alpha 0.9 affiche les noms des programmes et le contenu des séances en français ou en anglais, y compris dans l’historique. Programme regroupe les vues Semaine, Calendrier et À venir. Le bouton Historique figure sous chaque vue. Les circuits personnels gardent leur nom. Dans les anciens circuits, leurs copies planifiées et les étapes restant à jouer, les pas latéraux remplacent la marche active, le vélo stationnaire et la course à pied à durée égale. L’historique conserve les exercices effectués.
+L’alpha 0.9 affiche les noms des programmes et le contenu des séances en français ou en anglais, y compris dans l’historique. Programme regroupe les vues Semaine et Calendrier. Depuis un jour de repos, « Prochaine séance » ouvre le détail de la date prévue et le retour affiche son mois. Le bouton Historique figure sous chaque vue. Les circuits personnels gardent leur nom. Dans les anciens circuits, leurs copies planifiées et les étapes restant à jouer, les pas latéraux remplacent la marche active, le vélo stationnaire et la course à pied à durée égale. L’historique conserve les exercices effectués.
 
 - Chaque programme alterne trois séances sur quatre phases (Découverte, Volume, Densité et Récupération). Les ajouts et retraits décalent la rotation du programme concerné.
 - Une date peut accueillir plusieurs séances. Dans Programme, toucher le jour puis « Ajouter une séance » pour choisir un programme ou un circuit enregistré. Les séances se déplient séparément. Chaque séance terminée libère la place à la suivante sur l’accueil. Les rappels gardent un horaire commun pour la journée.

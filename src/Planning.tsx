@@ -1,4 +1,4 @@
-import { History, Upcoming, EntryDetails } from './History'
+import { History, EntryDetails } from './History'
 import { ProgramSessions } from './ProgramSessions'
 import { generate, optionsFor } from './engine'
 import {
@@ -648,7 +648,7 @@ function DayWorkout({
     </section>
   )
 }
-const views = ['week', 'calendar', 'upcoming'] as const
+const views = ['week', 'calendar'] as const
 export type PlanView = (typeof views)[number]
 type Agenda = Context & {
   dates: Set<string>
@@ -687,17 +687,13 @@ export function ProgramView(
       <div hidden={!!day} className="stack">
         <h1>{t('Programme', 'Plan')}</h1>
         <Segments
-          items={[
-            t('Semaine', 'Week'),
-            t('Calendrier', 'Calendar'),
-            t('À venir', 'Upcoming'),
-          ]}
+          items={[t('Semaine', 'Week'), t('Calendrier', 'Calendar')]}
           value={views.indexOf(view)}
           set={(i) => ctx.setView(views[i])}
         />
         {view === 'week' ? (
           <WeekView {...ctx} />
-        ) : view === 'calendar' ? (
+        ) : (
           <Calendar
             t={t}
             l={l}
@@ -705,10 +701,9 @@ export function ProgramView(
             dates={ctx.dates}
             history={history}
             past={past}
+            initialDay={day}
             open={detail}
           />
-        ) : (
-          <Upcoming {...ctx} />
         )}
         <History key={view} {...ctx} active={!day} />
       </div>
@@ -880,6 +875,7 @@ export function Streak({ dates, t, open }: Dates & { open: () => void }) {
   )
 }
 function Calendar({
+  initialDay,
   dates,
   history,
   schedule,
@@ -892,13 +888,22 @@ function Calendar({
   history: Entry[]
   schedule: Schedule
   l: number
+  initialDay: string
   open: (day: string) => void
 } & Dates) {
-  const [month, move] = useState(0)
-  const now = new Date(),
-    first = new Date(now.getFullYear(), now.getMonth() + month, 1)
+  const now = new Date()
+  const [month, move] = useState(() => {
+    if (!initialDay) return 0
+    const date = offset(initialDay)
+    return (
+      (date.getFullYear() - now.getFullYear()) * 12 +
+      date.getMonth() -
+      now.getMonth()
+    )
+  })
+  const first = new Date(now.getFullYear(), now.getMonth() + month, 1)
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
-  const future = t('À venir', 'Upcoming')
+  const future = t('Prévue', 'Planned')
   const today = dateKey(now)
   const missed = t('Manquée', 'Missed'),
     complete = t('Terminée', 'Done')

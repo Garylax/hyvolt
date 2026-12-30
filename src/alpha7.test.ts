@@ -15,11 +15,11 @@ const options = (trackId: string, rotation = 0) => ({
 })
 
 it('publie les mêmes numéros de version côté web, npm et Android', () => {
-  expect(version).toBe('0.9.2-alpha.9')
+  expect(version).toBe('0.9.3-alpha.9')
   const manifest = JSON.parse(lock)
   expect(manifest.version).toBe(version)
   expect(manifest.packages[''].version).toBe(version)
-  expect(gradle).toMatch(/^\s*versionCode 16$/m)
+  expect(gradle).toMatch(/^\s*versionCode 17$/m)
   expect(gradle).toContain('versionName "' + version + '"')
 })
 

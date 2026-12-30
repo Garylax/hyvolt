@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { preview } from 'vite'
 
 const { chromium } = createRequire(import.meta.url)('playwright-core')
+let brandBox
 const shots = join(import.meta.dirname, 'shots')
 
 // Partir d'une sauvegarde vierge de l'application, dans un contexte isolé.
@@ -100,6 +101,13 @@ async function run(browser, url, theme) {
           .map((img) => img.decode()),
       )
     })
+    const logo = page.locator('.brand')
+    assert.equal(await logo.count(), 1)
+    const box = await logo.boundingBox()
+    assert.ok(box && box.x >= 0 && box.y >= 0 && box.y < 32 && box.width < 115)
+    brandBox ??= box
+    assert.deepEqual(box, brandBox, name + ' position du logo')
+    assert.equal(await page.locator('body.light').count(), 1 - theme)
     await page.screenshot({
       path: join(dir, name + '.png'),
       animations: 'disabled',
@@ -108,6 +116,33 @@ async function run(browser, url, theme) {
       const issues = []
       if (document.documentElement.scrollWidth > innerWidth)
         issues.push('débordement horizontal')
+      const light = document.body.classList.contains('light')
+      for (const el of document.querySelectorAll(
+        '.scheduled, .streak, .scheduled .workout-row > button',
+      )) {
+        const rgb = getComputedStyle(el)
+          .backgroundColor.match(/\d+/g)
+          .map(Number)
+        if (rgb.slice(0, 3).some((c) => (light ? c < 220 : c > 60)))
+          issues.push(['surface hors thème', el.className, rgb])
+      }
+      if (light) {
+        for (const el of document.querySelectorAll('body *')) {
+          if (!el.getClientRects().length || el.closest('.brand')) continue
+          const style = getComputedStyle(el)
+          const [r, g, b] = style.color.match(/\d+/g).map(Number)
+          if (g > r && g > b) issues.push([el.tagName, style.color])
+          const [red, green, blue, alpha] =
+            style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
+          if (
+            (alpha ?? 1) > 0.5 &&
+            Math.max(red, green, blue) <
+              (style.backgroundColor.startsWith('color(srgb') ? 0.4 : 100) &&
+            !el.matches('i, .pills span, .update-progress span')
+          )
+            issues.push([el.tagName, el.className, style.backgroundColor])
+        }
+      }
       const player = document.querySelector('.player')
       if (player && player.scrollHeight > player.clientHeight)
         issues.push('lecteur tronqué')
@@ -132,21 +167,66 @@ async function run(browser, url, theme) {
   await page.clock.setFixedTime(new Date('2026-12-30T09:30:00Z'))
   await page.goto(url)
   await page.waitForFunction(() => localStorage.getItem('hyvolt.v4'))
+  if (!theme) await tap('Thème')
+  await shot('00-bienvenue')
+  await tap('Commencer')
+  await shot('00b-inscription')
   await page.evaluate(seed, theme)
   await page.reload()
   await button('Préparer ma séance').waitFor()
   assert.equal(await page.locator('body.light').count(), 1 - theme)
   assert.equal(await page.locator('[role=alert], [role=status]').count(), 0)
   await shot('01-aujourdhui')
+  const initial = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('hyvolt.v4')),
+  )
+  async function plan(day) {
+    await page.evaluate(
+      ({ initial, day }) => {
+        if (day) initial.profile.schedule.overrides = { '2026-12-30': day }
+        localStorage.setItem('hyvolt.v4', JSON.stringify(initial))
+      },
+      { initial, day },
+    )
+    await page.reload()
+    await button('Séance libre').waitFor()
+  }
+  await plan({ minutes: 0, place: 0 })
+  await shot('01b-repos')
+  await page.locator('.next-workout').click()
+  await tap('Retour')
+  assert.match(await page.locator('.pager').textContent(), /janvier 2027/)
+  await plan({
+    minutes: 20,
+    place: 0,
+    extra: [
+      { id: 'second', minutes: 12, place: 1, program: initial.programs[0] },
+    ],
+  })
+  await page.locator('.scheduled .workout-row > button').last().click()
+  await shot('01c-plusieurs-seances')
+  await plan()
+  await tap('Séance libre')
+  await shot('01d-libre')
+  await tap('Créer ma séance')
+  await shot('01e-creation')
+  await tap('Annuler')
+  await tap('Retour')
   await tap('Programme')
+  assert.deepEqual(await page.locator('.segments button').allTextContents(), [
+    'Semaine',
+    'Calendrier',
+  ])
   await shot('02-semaine')
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('02b-semaine-suite')
   await page.evaluate(() => window.scrollTo(0, 0))
   await tap('Calendrier')
   await shot('03-calendrier')
-  await tap('À venir')
-  await shot('04-a-venir')
+  await page.locator('.calendar .current').click()
+  await page.locator('.day-workout .workout-row > button').click()
+  await shot('04-detail-jour')
+  await tap('Retour')
   await tap('Historique')
   await top(button('Historique'))
   await shot('05-historique')
@@ -177,6 +257,10 @@ async function run(browser, url, theme) {
     await shot(file)
     await tap('Retour')
   }
+  await page.getByText('Pompes inclinées', { exact: true }).click()
+  await page.locator('.subpage .exercise-animation.fallback').waitFor()
+  await shot('09b-sans-animation')
+  await tap('Retour')
   await tap('Programmes')
   await page.evaluate(() => window.scrollTo(0, 0))
   await shot('10-programmes')
@@ -186,11 +270,100 @@ async function run(browser, url, theme) {
 
   await tap('Réglages')
   await shot('12-reglages')
+  const original = theme ? 'dark' : 'light'
+  const opposite = theme ? 'light' : 'dark'
+  await page.emulateMedia({ colorScheme: opposite })
+  assert.equal(await page.locator('body.light').count(), 1 - theme)
+  await tap('Système')
+  const follows = (scheme) =>
+    page.waitForFunction(
+      (light) => document.body.classList.contains('light') === light,
+      scheme === 'light',
+    )
+  await follows(opposite)
+  await page.emulateMedia({ colorScheme: original })
+  await follows(original)
+  await shot('12b-systeme')
+  await page.reload()
+  await tap('Réglages')
+  assert.equal(await button('Système').getAttribute('aria-pressed'), 'true')
+  await tap(theme ? 'Sombre' : 'Clair')
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('13-reglages-suite')
+  for (const [action, name] of [
+    ['Modifier mon profil', '13b-edition-profil'],
+    ['Mes lieux et mon matériel', '13c-lieux'],
+    ['Mon rythme', '13d-rythme'],
+    ['Calibration de mon niveau', '13e-calibration'],
+    ['Modifier mes rappels', '13f-rappels'],
+  ]) {
+    await tap(action)
+    await shot(name)
+    await tap('Retour')
+  }
   await tap('Retour')
   await tap('Mon profil')
   await shot('14-profil')
+  await tap('Ajouter une photo')
+  await shot('14b-source')
+  // A still from a bundled exercise keeps the test local and free of personal data.
+  const png = await page.evaluate(async () => {
+    const img = new Image()
+    img.src = '/animations/push-ups.webp'
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    canvas.getContext('2d').drawImage(img, 0, 0)
+    return canvas.toDataURL().split(',')[1]
+  })
+  const sample = {
+    name: 'profil.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  }
+  async function upload(action) {
+    const picker = page.waitForEvent('filechooser')
+    await tap(action)
+    await (await picker).setFiles(sample)
+    await page.locator('.crop img').waitFor()
+  }
+  await upload('Choisir dans la galerie')
+  await shot('14c-recadrage')
+  const crop = page.locator('.crop')
+  const range = page.locator('input[type=range]')
+  await range.fill('1.8')
+  const before = await page.locator('.crop img').boundingBox()
+  const { x, y, width } = await crop.boundingBox()
+  await page.mouse.move(x + width / 2, y + width / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 1.52, y + width * 0.78, { steps: 8 })
+  await page.mouse.up()
+  const after = await page.locator('.crop img').boundingBox()
+  assert.ok(after.x > before.x + 100 && after.y > before.y + 5)
+  await shot('14d-zoom')
+  const photo = () => page.evaluate(() => localStorage.getItem('hyvolt.photo'))
+  assert.equal(await photo(), null)
+  await tap('Valider')
+  const saved = await photo()
+  assert.match(saved, /^data:image\/jpeg;base64,/)
+  await shot('14e-photo')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await shot('14f-photo-compact')
+  assert.equal(
+    await page
+      .locator('.avatar img')
+      .evaluate((el) => el.naturalWidth === 256 && el.naturalHeight === 256),
+    true,
+  )
+  await tap('Changer la photo')
+  await upload('Prendre une photo')
+  await shot('14g-cadrage-compact')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Annuler')
+  assert.equal(await photo(), saved)
+  await tap('Retirer la photo')
+  assert.equal(await photo(), null)
   await tap('Période · Semaine')
   await tap('Mois')
   await page.locator('.records summary').click()
@@ -235,6 +408,13 @@ async function run(browser, url, theme) {
   await tap('Reprendre')
   await page.locator('.player .transition').waitFor()
   await shot('22-lecteur-cycle')
+  await tap('Pause')
+  await shot('23-pause')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Arrêter et faire le bilan')
+  await shot('24-bilan')
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await shot('24b-bilan-suite')
   await page.close()
 }
 

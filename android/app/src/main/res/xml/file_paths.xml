@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path name="pictures" path="Pictures/" />
+    <cache-path name="profile" path="profile/" />
     <cache-path name="updates" path="updates/" />
 </paths>

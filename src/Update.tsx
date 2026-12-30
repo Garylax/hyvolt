@@ -115,9 +115,6 @@ export function useAndroidUpdate(t: Context['t']) {
   }, [])
   const screen = installing && (
     <main className="update-screen stack">
-      <div className="brand">
-        HY<span>V</span>OLT
-      </div>
       <h1 role="status">{t('Mise à jour en cours', 'Update in progress')}</h1>
       <small className="row">
         <Download size={18} />

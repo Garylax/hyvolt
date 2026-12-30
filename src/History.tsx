@@ -2,11 +2,10 @@ import { ChevronRight, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ratings } from './Player'
 import { zones } from './catalog'
-import { dateKey, offset, upcoming, planned, slotId } from './schedule'
 import { clock, Modal, loadChange, type Context } from './ui'
 import { useBack } from './navigation'
-import { savedName, slotName } from './programs'
-import { pending, type Entry } from './storage'
+import { savedName } from './programs'
+import type { Entry } from './storage'
 function short(date: string) {
   const [y, m, d] = date.split('-')
   return [d, m, y.slice(2)].join('/')
@@ -19,60 +18,6 @@ type ListProps = Pick<Context, 't' | 'l'> & {
 
 function feeling(e: Entry, t: Context['t']) {
   return e.difficulty + '/5 · ' + ratings(t)[e.difficulty - 1]
-}
-
-export function Upcoming({
-  p,
-  l,
-  t,
-  history,
-  detail,
-}: ListProps & Pick<Context, 'p'>) {
-  const today = dateKey()
-  const [limit, show] = useState(3)
-  const future = upcoming(p.schedule, today, limit + 2).flatMap((date) =>
-    pending(planned(p.schedule, date), date, history).map((slot) => ({
-      date,
-      slot,
-    })),
-  )
-  return (
-    <>
-      {future.slice(0, limit).map(({ date, slot: day }) => {
-        return (
-          <button
-            key={date + slotId(day)}
-            className="entry upcoming-workout"
-            onClick={() => detail(date)}
-          >
-            <small>
-              {date === dateKey(offset(today, 1)) &&
-                t('Demain · ', 'Tomorrow · ')}
-              {offset(date).toLocaleDateString(l ? 'en-GB' : 'fr-FR', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </small>
-            <strong>
-              {slotName(p, date, day, l)} · {day.minutes} min
-            </strong>
-            {p.places.length > 1 && <span>{p.places[day.place].name}</span>}
-            <ChevronRight />
-          </button>
-        )
-      })}
-      {!future.length && (
-        <p>{t('Aucune séance prévue.', 'No workout scheduled.')}</p>
-      )}
-      {future.length > limit && (
-        <button onClick={() => show(limit + 5)}>
-          {t('Voir plus de séances', 'Show more workouts')}
-        </button>
-      )}
-    </>
-  )
 }
 
 export function History({

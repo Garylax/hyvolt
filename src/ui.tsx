@@ -78,7 +78,12 @@ export function Select({
             const dialog = e.currentTarget
               .closest('dialog')
               ?.getBoundingClientRect()
-            const above = rect.top - (dialog?.top ?? 0)
+            const top =
+              dialog?.top ??
+              document.querySelector('.masthead')?.getBoundingClientRect()
+                .bottom ??
+              0
+            const above = rect.top - top
             const below = (dialog?.bottom ?? window.innerHeight) - rect.bottom
             position({
               above: above > below,

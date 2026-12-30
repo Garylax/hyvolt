@@ -386,9 +386,6 @@ export function Setup(
   if (!editor && i < 0)
     return (
       <div className="setup welcome">
-        <div className="brand">
-          HY<span>V</span>OLT
-        </div>
         <h1>
           {t(
             'Muscle et endurance, sans compromis.',

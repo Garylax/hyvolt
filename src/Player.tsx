@@ -188,6 +188,19 @@ export function Player(props: Props) {
     s.kind === 'work' && s.slot === 0 && cycle > 0 && r.inStep < 3
   return (
     <div className="player">
+      <header>
+        <div className="elapsed">
+          <Timer size={21} aria-label={t('Temps total', 'Elapsed time')} />
+          <b>{clock(r.elapsed)}</b>
+        </div>
+        <button
+          className="icon"
+          aria-label="Pause"
+          onClick={() => update((v) => ({ ...v, paused: true }))}
+        >
+          <Pause />
+        </button>
+      </header>
       <div className="pills" style={{ gap: 'min(4px, ' + 30 / cycles + '%)' }}>
         {Array.from({ length: cycles }, (_, i) => (
           <i key={i}>
@@ -200,33 +213,20 @@ export function Player(props: Props) {
           </i>
         ))}
       </div>
-      <div className="row between">
-        <small>
-          {s.kind === 'warm' || s.kind === 'stretch' ? (
-            savedName(r.options, l)
-          ) : (
-            <>
-              <span>
-                Cycle {cycle + 1} / {cycles}
-              </span>
-              <span>
-                {t('Exercice', 'Exercise')} {(s.slot ?? 0) + 1} / {size}
-              </span>
-            </>
-          )}
-        </small>
-        <div className="elapsed">
-          <Timer size={21} aria-label={t('Temps total', 'Elapsed time')} />
-          <b>{clock(r.elapsed)}</b>
-        </div>
-        <button
-          className="icon"
-          aria-label="Pause"
-          onClick={() => update((v) => ({ ...v, paused: true }))}
-        >
-          <Pause />
-        </button>
-      </div>
+      <small className="phase">
+        {s.kind === 'warm' || s.kind === 'stretch' ? (
+          savedName(r.options, l)
+        ) : (
+          <>
+            <span>
+              Cycle {cycle + 1} / {cycles}
+            </span>
+            <span>
+              {t('Exercice', 'Exercise')} {(s.slot ?? 0) + 1} / {size}
+            </span>
+          </>
+        )}
+      </small>
       {s.kind === 'work' && !countdown && (
         <ExerciseAnimation ex={ex} className="player-animation" />
       )}

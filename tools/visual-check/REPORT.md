@@ -1,44 +1,61 @@
-# Contrôle visuel Hyvolt 0.9.2-alpha.9
+# HYVOLT 0.9.3-alpha.9 · Contrôle du 30 décembre 2026
 
-**30 décembre 2026 · versionCode 16 · 48 captures relues après corrections**
+**Version Android 17 · 84 tests réussis dans 15 fichiers · build TypeScript et Vite réussi · 92 captures locales**
 
-Le contrôle porte sur le build Vite local dans Chromium headless 159.0.8154.112, avec Playwright Core 1.66.1 en émulation mobile tactile. Il couvre les thèmes clair et sombre en français. Aucun défaut bloquant observé sur les vues contrôlées. Le rendu sur le téléphone de Gary reste à confirmer sur appareil.
+La version de `package.json`, les deux entrées du verrou npm et `versionName` sont alignées. Le suffixe de test a été retiré. Les changements locaux antérieurs sont conservés. Aucun envoi sur GitHub et aucune publication.
 
-Le profil de test comporte deux lieux, trois séances par semaine, onze séances passées, une séance manquée et un circuit personnel. La séance du jour commence par des pompes. Pour voir le bandeau du deuxième cycle, le script reprend la séance enregistrée au début de ce cycle.
+## Contrôle visuel
 
-## Relecture des captures
+[Procédure](README.md) · [Script](check.mjs) · [46 PNG clairs](shots/clair/) · [46 PNG sombres](shots/sombre/)
 
-Chaque numéro désigne un PNG dans [shots/clair/](shots/clair/) et son équivalent dans [shots/sombre/](shots/sombre/). Les conclusions valent pour les deux thèmes. Les vues sont en 390×844, sauf les deux derniers contrôles du lecteur. Les captures complémentaires montrent les commandes accessibles après défilement.
+Chromium headless 159.0.8154.112, interface française, contexte mobile tactile isolé par thème, date fixée au 30 décembre 2026. Fenêtre de 390 × 844 pixels CSS, avec essais à 320 × 568 et 360 × 640. Le profil de démonstration comporte deux lieux, trois jours d’entraînement par semaine, onze séances passées et un circuit personnel. Les captures sont ignorées par Git.
 
-| PNG | Écran | Observation et résultat final |
-| --- | --- | --- |
-| 01 | Aujourd’hui | Accord corrigé de « 0 jours » en « 0 jour ». Carte et trois onglets lisibles. |
-| 02, 02b | Programme · Semaine | Aucun défaut. Jour courant, sept lignes et commandes de fin de page lisibles. |
-| 03 | Programme · Calendrier | Aucun défaut. Les symboles des trois états correspondent à la légende. |
-| 04 | Programme · À venir | Aucun défaut. Les intitulés longs passent sur deux lignes sans toucher les chevrons. |
-| 05 | Programme · Historique déplié | Aucun défaut. Date, durée et ressenti restent séparés. |
-| 06 | Bibliothèque · Exercices en liste | Ancien cadre carré remplacé par des miniatures 64×36. Contraste du texte « Rechercher » renforcé dans les deux thèmes. L’haltère de Pompes inclinées est attendu, cet exercice n’a pas de clip. |
-| 07 | Bibliothèque · Grille | Suppression de la hauteur de 44 px héritée de la liste. Images en 16:9 alignées en haut, même quand un nom occupe deux lignes. Même correction sur « Rechercher ». |
-| 08 | Fiche Pompes | Ancien recadrage corrigé. Tête, mains et pieds visibles, image nette dans toute la largeur utile. |
-| 09 | Fiche Pompes serrées | La source 4:3 tient entière entre deux marges latérales gris foncé. Aucun étirement. |
-| 10 | Bibliothèque · Programmes | Aucun défaut. Circuit personnel et catégories distincts, noms classiques lisibles. |
-| 11 | Détail Cardio-training | Aucun défaut. Trois variantes, consigne et bouton Préparer visibles. |
-| 12 | Réglages · Préférences | Aucun défaut. Thème actif identifiable et libellés lisibles. |
-| 13 | Réglages · Suite | Aucun défaut. Programme, rappels, mise à jour, version et réinitialisation accessibles. |
-| 14 | Mon profil | Aucun défaut. L’avatar générique est attendu sans photo. Maximums et unités alignés. |
-| 15 | Statistiques · Résumé mensuel | Aucun défaut. Les durées restent alignées à droite des noms sur deux lignes. |
-| 16 | Statistiques · Graphe mensuel | Aucun défaut. Axes, unités et cinq périodes lisibles sur les deux courbes. |
-| 17 | Préparation · Durée | Aucun défaut. Valeur sélectionnée, lieu, phases et bouton Suivant lisibles. |
-| 18 | Préparation · Douleur | Aucun défaut. Choix actif et commande de poursuite visibles. |
-| 19, 19b | Préparation · Récapitulatif | Aucun défaut. Les six exercices, les repos et l’édition restent accessibles au-dessus de Commencer après défilement. |
-| 20 | Lecteur · Pompes | Cadre 16:9 corrigé. Corps entier visible, compteurs, validation et exercice suivant distincts. |
-| 21 | Lecteur · 320×568 | Aucun défaut après correction. Animation entière, pause, validation et bouton Passer visibles sans défilement. |
-| 22 | Lecteur · 360×640, cycle 2 | Avec le bandeau, le cadre pouvait perdre de la hauteur tout en gardant sa largeur. Il se réduit désormais proportionnellement et reste centré. Aucune commande coupée. |
+| Captures dans chaque dossier | Ce qui a été vérifié |
+| --- | --- |
+| 00, 00b | Bienvenue et inscription. Un seul cartouche, choix actif et progression lisibles. |
+| 01, 01b, 01c | Accueil, repos et plusieurs séances. La correction du soir est appliquée. La carte du jour, les lignes dépliables et Série utilisent des fonds clairs en mode clair. Les trois restent sombres en mode sombre. |
+| 01d, 01e | Séance libre et création. Retour et Annuler côtoient le logo sans le déplacer. |
+| 02, 02b, 03, 04, 05 | Semaine, suite des sept jours, Calendrier, détail déplié et Historique. Seuls Semaine et Calendrier sont proposés. La légende emploie « Prévue ». |
+| 06 à 09b | Bibliothèque en liste et grille, Pompes, Pompes serrées et Pompes inclinées. Le cadre 16:9 reste entier. L’haltère de la fiche sans animation suit le thème. |
+| 10, 11 | Programmes et détail Cardio-training. Les intitulés classiques et les trois variantes sont lisibles. |
+| 12, 12b, 13 | Réglages, sélection Système et version. Le contrôle change le thème émulé dans les deux sens et recharge l’application. |
+| 13b à 13f | Édition du profil, lieux et matériel, rythme, calibration et rappels. Les icônes, cases, chiffres et sélections restent distincts. |
+| 14, 14b à 14g | Avatar vide, sources, cadrage initial, déplacement à 1,8×, miniature validée et vues compactes. Le libellé Zoom et sa valeur tiennent sur une ligne. À 320 px, les deux actions photo passent sur deux lignes. |
+| 15, 16 | Statistiques et graphes. Les chiffres, courbes et points sont noirs sur fond clair. |
+| 17 à 19b | Durée, douleur et préparation avant et après défilement. Les commandes du bas restent accessibles. |
+| 20 à 23 | Lecteur, format compact, deuxième cycle avec bandeau et pause. Logo, temps, commandes et animation restent visibles. |
+| 24, 24b | Bilan et adaptation. Le ressenti sélectionné, les options et la validation restent lisibles. |
 
-## Médias et vérifications
+Le script a terminé sans erreur JavaScript, débordement horizontal, troncature du lecteur ou anomalie de ratio détectée. Il compare les coordonnées et dimensions du logo sur tout le parcours. Le cartouche noir arrondi, incliné à −4°, est fixé en haut à gauche. Son V est volt et les autres lettres sont blanches. Le contrôle du mode clair recherche les textes verts et les fonds sombres hors cartouche et vérifie spécifiquement les fonds de Série et de la séance simple ou multiple. La relecture a aussi porté sur les motifs, les libellés et les commandes, y compris dans les écrans défilants.
 
-- Les 14 sources ont été sondées avant conversion. Huit MP4 sont en 1280×720. Les six MP4 en 960×720 (`calf-raises`, `close-grip-push-ups`, `crunch`, `dead-bug`, `glute-bridge`, `high-knees`) sont réduits à 640×480 puis complétés latéralement en gris `#2a2a2a`.
-- Les 14 WebP font 854×480, soit **4 942 022 octets** au total. Conversion à 12 images/s, débruitage hqdn3d, mise à l’échelle Lanczos, qualité 85 et boucle infinie. Pour la planche quasi immobile, l’encodeur regroupe les images identiques en neuf trames sur environ six secondes.
-- Le fichier Pompes est identique à `docs/samples/push-ups-v2.webp`. Les 14 WebP sont identiques dans `public/animations/` et `dist/animations/`. Contrôle du décodage dans Chromium et vérification visuelle du cadrage des 14 mouvements.
-- Le [script de capture](check.mjs) a terminé sans erreur JavaScript, débordement horizontal, troncature du lecteur ni anomalie de ratio détectée. [Procédure de reproduction](README.md).
-- `npm test` a réussi avec 78 tests dans 14 fichiers. `npm run build` a réussi avec TypeScript et Vite. Aucun APK produit et aucune publication effectuée.
+## Programme
+
+L’ancienne liste réutilisait les créneaux planifiés encore disponibles et ouvrait le détail du jour. Semaine montre la séance, le lieu quand plusieurs lieux existent et la durée. En présence de plusieurs séances, la ligne en indique le nombre et le temps total. Le détail permet de déplier chaque séance pour voir son lieu, ses cycles et ses exercices, la modifier ou la supprimer. Le lancement reste disponible pour le jour courant. Calendrier donne accès aux autres mois et à l’historique, également disponible sous Semaine.
+
+Le raccourci « Prochaine séance » ouvre le jour prévu. Au retour, le calendrier se positionne sur le mois correspondant. Le passage de décembre 2026 à janvier 2027 est couvert par Vitest et le navigateur. La fonction de calcul des prochaines dates reste utilisée pour les jours de repos. « À suivre » dans le lecteur désigne toujours le prochain exercice.
+
+## Photo locale
+
+Le plugin Capacitor du dépôt `ProfileCamera` demande la permission Android au moment de prendre une photo. L’appareil photo écrit dans le cache privé par une URI FileProvider. La WebView lit le fichier local via Capacitor, puis le cache est supprimé après lecture. Aucun envoi de la photo à un serveur. Un refus ou une caméra indisponible laisse le choix de la galerie. Une annulation de prise de vue conserve les choix disponibles. Sur le web, les deux entrées passent par un champ fichier, avec indication de capture pour l’appareil photo.
+
+Le cercle montre la partie visible de la miniature carrée. Le zoom va de 1× à 4× et le déplacement au doigt, à la souris ou au clavier est borné aux dimensions de l’image. Seule la validation écrit un JPEG de 256 × 256 au maximum dans `hyvolt.photo`. Le script utilise une image fixe extraite de Pompes, vérifie le déplacement, l’absence d’écriture avant validation, la taille du JPEG, l’annulation du remplacement puis la suppression. Les tests avec pont simulé couvrent le refus, l’annulation native, la lecture impossible, le nettoyage, le retour Android et la conservation de l’ancienne photo en cas de quota dépassé.
+
+## Diagnostic du mode Système
+
+**Constat dans le code initial.** La préférence 2 activait déjà un écouteur de `matchMedia('(prefers-color-scheme: light)')`. Cette requête était l’unique source du thème. Le manifeste incluait déjà `uiMode` dans `configChanges`. L’activité de lancement utilisait le thème de démarrage. Ensuite, `BridgeActivity.onCreate` appliquait `AppTheme.NoActionBar`, déjà dérivé de DayNight. Le thème de base de l’application était explicitement Light. Il serait donc inexact d’attribuer à ce seul thème de base le symptôme signalé.
+
+**Défaillance isolée.** Une WebView qui continue à annoncer la même préférence ou n’émet aucun changement laisse l’ancienne interface figée. La déclaration `uiMode` permet à l’activité de traiter la configuration sans recréation. L’ancien code ne transmettait pas cette configuration à React. De plus, les couleurs fixes de la carte et de Série persistaient même lorsque la classe claire était bien appliquée. Ce dernier défaut était indépendant de la détection du thème. Aucun relevé du téléphone de Gary ne permet d’établir lequel de ces effets il a observé.
+
+**Correction.** Le thème de base est désormais DayNight. En mode Système, `SystemTheme.current()` lit `Configuration.uiMode & UI_MODE_NIGHT_MASK`. Les callbacks Capacitor de changement de configuration et de reprise émettent `hyvolt-theme`. Le hook [useTheme](../../src/theme.ts) relit alors la valeur Android. Une réponse ancienne ne peut pas écraser une décision plus récente. La racine du document et les icônes des barres système suivent le thème effectif. Les thèmes forcés restent indépendants du téléphone. Sur le web ou si la valeur native est indéfinie, la requête média reste disponible. Les erreurs du pont sont signalées dans la console.
+
+**Niveau de preuve.** Playwright vérifie la bascule sans rechargement, le maintien du choix Système après rechargement et les thèmes imposés. Vitest simule notamment une WebView figée à sombre tandis qu’Android demande le clair, puis un retour au sombre. Les sources Java de l’application ont compilé avec le JDK 21, le SDK 36 et les dépendances locales. AAPT2 a compilé et lié les ressources en vérification séparée. La synchronisation Capacitor a réussi. La tentative Gradle a perdu la communication avec son processus de compilation. Aucun APK de cette version n’a été assemblé. Aucun essai physique n’a été réalisé.
+
+### Vérification restante sur Android
+
+1. Dans Réglages, sélectionner Système. Basculer le mode nuit par le panneau rapide, puis revenir depuis les réglages du téléphone. Vérifier le fond, la carte, Série, la barre d’état et la conservation de l’écran ouvert. Refaire l’essai après relance.
+2. Refaire les bascules en Clair puis en Sombre imposés. Dans ces deux cas, l’interface doit conserver son apparence.
+3. Depuis le profil, refuser la caméra et choisir la galerie. Ensuite, autoriser la caméra, prendre une photo en portrait et en paysage, déplacer, zoomer et valider. Vérifier le résultat après relance et l’annulation par Retour.
+
+## Non-régression
+
+Les 84 tests incluent la récupération des sauvegardes et la protection de l’original, les mises à jour et la vérification Java du SHA-256. L’installation reste conditionnée au réseau, le démarrage hors ligne reste libre et aucun PackageInstaller n’a été ajouté. Les trois onglets et les noms classiques sont conservés. Les 14 WebP de 854 × 480 ont été décodés dans Chromium. Leurs 4 942 022 octets sont identiques dans les sources, le build et les fichiers web synchronisés pour Android.

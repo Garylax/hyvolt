@@ -6,6 +6,8 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: () => 'android' },
+  SystemBars: { setStyle: async () => {} },
+  SystemBarsStyle: { Light: 'LIGHT', Dark: 'DARK' },
   registerPlugin: () => ({ keep: async () => {} }),
 }))
 vi.mock('@capacitor/local-notifications', () => ({
@@ -80,7 +82,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
       document.querySelectorAll('.segments button'),
       (b) => b.textContent,
     ),
-  ).toEqual(['Semaine', 'Calendrier', 'À venir'])
+  ).toEqual(['Semaine', 'Calendrier'])
   tap('Modifier mon rythme')
   expect(document.querySelector('h1')?.textContent).toBe('Mon rythme')
   tap('+5 min')
@@ -115,14 +117,7 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
   tap('Calendrier')
   expect(document.querySelector('.totals')).toBeNull()
   expect(document.querySelector('.calendar')).toBeTruthy()
-  tap('À venir')
-  expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
-    '21 min',
-  )
-  expect(document.querySelectorAll('.upcoming-workout')).toHaveLength(3)
-  tap('Voir plus de séances')
-  expect(document.querySelectorAll('.upcoming-workout')).toHaveLength(8)
-  tap('Calendrier')
+  expect(document.querySelector('.calendar .current.planned')).toBeTruthy()
   click('.calendar .current')
   expect(document.querySelector('.day-workout')?.textContent).toContain(
     '21 min',
@@ -278,16 +273,48 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
     [...document.querySelectorAll('.totals b')].map((e) => e.textContent),
   ).toEqual(['10:00', '1'])
   back()
-  tap('À venir')
+  tap('Semaine')
   tap('Historique')
-  click('.entry:not(.upcoming-workout)')
+  click('.entry')
   click('.day-workout > .workout-row > button')
   tap('Supprimer de l’historique')
   tap('Supprimer')
   expect(read().history).toHaveLength(0)
-  expect(document.querySelector('.entry:not(.upcoming-workout)')).toBeNull()
+  expect(document.querySelector('.entry')).toBeNull()
   tap('Aujourd’hui')
   expect(document.querySelector('.streak')?.textContent).toBe('Série · 0 jour')
+})
+
+it('revient au mois de la prochaine séance même au changement d’année', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 31, 9))
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  const data = read()
+  data.ready = true
+  data.profile.schedule.overrides = {
+    '2026-12-31': { minutes: 0, place: 0 },
+    '2027-01-01': { minutes: 35, place: 0 },
+  }
+  localStorage.setItem(key, JSON.stringify(data))
+  vi.resetModules()
+  document.body.innerHTML = '<div id="root"></div>'
+  await act(async () => {
+    await import('./main')
+  })
+  click('.next-workout')
+  expect(document.querySelector('.day-workout')?.textContent).toContain(
+    '35 min',
+  )
+  tap('Retour')
+  expect(document.querySelector('.pager')?.textContent).toContain(
+    'janvier 2027',
+  )
+  click('.calendar .planned[aria-label^="2027-01-01"]')
+  expect(document.querySelector('.day-workout')?.textContent).toContain(
+    '35 min',
+  )
 })
 
 async function startWithPrograms(l = 0) {
@@ -437,9 +464,9 @@ it('ajoute et replie les séances, enregistre le test Intensité maximale et gar
     'Préparer ma séance',
   )
   back()
-  tap('À venir')
-  expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
-    'Cardio-training',
+  tap('Semaine')
+  expect(document.querySelector('.week .current')?.textContent).toContain(
+    'Corps entier et cardio',
   )
   tap('Aujourd’hui')
   expect(document.querySelector('.scheduled h2')?.textContent).toBe(
@@ -661,13 +688,13 @@ it('annule immédiatement la création ou les modifications sans écrire le brou
   expect(document.querySelector('h1')?.textContent).toBe('Séance libre')
 })
 
-it('ouvre le même historique depuis le calendrier et la liste en anglais', async () => {
+it('ouvre le même historique depuis le calendrier et la semaine en anglais', async () => {
   await startWithPrograms(1)
   expect(
     Array.from(document.querySelectorAll('nav button'), (b) => b.textContent),
   ).toEqual(['Today', 'Plan', 'Library'])
   tap('Plan')
-  for (const selector of ['.week', '.calendar', '.upcoming-workout']) {
+  for (const selector of ['.week', '.calendar']) {
     const previous = document.querySelector(selector)!
     const button = document.querySelector('.history-toggle')!
     expect(
@@ -680,7 +707,6 @@ it('ouvre le même historique depuis le calendrier et la liste en anglais', asyn
     back()
     expect(button.getAttribute('aria-expanded')).toBe('false')
     if (selector === '.week') tap('Calendar')
-    if (selector === '.calendar') tap('Upcoming')
   }
   tap('Library')
   tap('Programs')

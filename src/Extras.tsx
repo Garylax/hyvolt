@@ -223,14 +223,10 @@ export function Prepare({
     <>
       <header>
         <Back t={t} onClick={back} />
-        {custom ? (
+        {custom && (
           <button className="ghost cancel" onClick={leave}>
             {t('Annuler', 'Cancel')}
           </button>
-        ) : (
-          <div className="brand">
-            HY<span>V</span>OLT
-          </div>
         )}
       </header>
       <div

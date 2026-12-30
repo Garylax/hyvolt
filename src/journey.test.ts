@@ -271,11 +271,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         ok: true,
         json: async () => [
           {
-            tag_name: 'v0.9.2',
+            tag_name: 'v0.9.3',
             assets: [
               {
                 browser_download_url:
-                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.2/hyvolt.apk',
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.3/hyvolt.apk',
               },
             ],
           },
@@ -294,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.2/hyvolt.apk',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.3/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
@@ -481,15 +481,12 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   expect(
     document.querySelector('.segments [aria-pressed=true]')?.textContent,
-  ).toBe('À venir')
-  expect(document.querySelector('.upcoming-workout')?.textContent).toContain(
-    'mardi 29 décembre',
-  )
+  ).toBe('Calendrier')
+  const nextDay = '.calendar .planned[aria-label^="2026-12-29"]'
+  expect(document.querySelector(nextDay)?.textContent).toBe('29')
   tap('Historique')
-  expect(
-    document.querySelector('.entry:not(.upcoming-workout)')?.textContent,
-  ).toContain('25/12/26')
-  click('.upcoming-workout')
+  expect(document.querySelector('.entry')?.textContent).toContain('25/12/26')
+  click(nextDay)
   click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()
   back()
