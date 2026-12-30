@@ -21,7 +21,7 @@ function seed(theme) {
     frequency: 3,
     warm: false,
   })
-  data.profile.schedule.anchor = since
+  data.profile.schedule.anchor = '2026-12-23'
   const program = {
     name: 'Circuit express',
     minutes: 12,
@@ -92,6 +92,13 @@ async function run(browser, url, theme) {
   async function shot(name) {
     await page.evaluate(async () => {
       await document.fonts.ready
+      // Measure the title and back button after the same entry transition.
+      await Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((a) => a.animationName === 'enter')
+          .map((a) => a.finished),
+      )
       await Promise.all(
         [...document.images]
           .filter((img) => {
@@ -102,11 +109,33 @@ async function run(browser, url, theme) {
       )
     })
     const logo = page.locator('.brand')
-    assert.equal(await logo.count(), 1)
-    const box = await logo.boundingBox()
-    assert.ok(box && box.x >= 0 && box.y >= 0 && box.y < 32 && box.width < 115)
-    brandBox ??= box
-    assert.deepEqual(box, brandBox, name + ' position du logo')
+    const branded = /^(00|01(?:-|[bc]-))/.test(name)
+    assert.equal(await logo.count(), Number(branded), name + ' logo')
+    if (branded) {
+      const box = await logo.boundingBox()
+      assert.ok(
+        box && box.x >= 0 && box.y >= 0 && box.y < 32 && box.width < 115,
+      )
+      brandBox ??= box
+      assert.deepEqual(box, brandBox, name + ' position du logo')
+    }
+    const back = page.locator('.back:visible')
+    const mainView = await page.locator('nav:visible').count()
+    const player = await page.locator('.player:not(.paused)').count()
+    assert.equal(
+      await back.count(),
+      Number(!mainView && !player && name !== '00-bienvenue'),
+      name + ' retour',
+    )
+    if (await back.count()) {
+      const title = await page.locator('h1:visible').boundingBox()
+      const pos = await back.boundingBox()
+      assert.equal(title.x, 20, name)
+      assert.ok(
+        title.y + title.height <= pos.y + 1 && pos.x === title.x,
+        name + ' alignement retour',
+      )
+    }
     assert.equal(await page.locator('body.light').count(), 1 - theme)
     await page.screenshot({
       path: join(dir, name + '.png'),
@@ -131,7 +160,8 @@ async function run(browser, url, theme) {
           if (!el.getClientRects().length || el.closest('.brand')) continue
           const style = getComputedStyle(el)
           const [r, g, b] = style.color.match(/\d+/g).map(Number)
-          if (g > r && g > b) issues.push([el.tagName, style.color])
+          if (g > r && g > b && !el.closest('.track-label, .finished'))
+            issues.push([el.tagName, style.color])
           const [red, green, blue, alpha] =
             style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? []
           if (
@@ -142,6 +172,13 @@ async function run(browser, url, theme) {
           )
             issues.push([el.tagName, el.className, style.backgroundColor])
         }
+      }
+      const card = document.querySelector('.agenda:not([hidden]) .today-plan')
+      if (card) {
+        const [r, g, b] = getComputedStyle(card)
+          .backgroundColor.match(/\d+/g)
+          .map(Number)
+        if (g <= r || g <= b) issues.push('jour actif sans fond volt')
       }
       const player = document.querySelector('.player')
       if (player && player.scrollHeight > player.clientHeight)
@@ -171,6 +208,22 @@ async function run(browser, url, theme) {
   await shot('00-bienvenue')
   await tap('Commencer')
   await shot('00b-inscription')
+  for (const name of [
+    '00c-frequence',
+    '00d-duree',
+    '00e-lieu',
+    '00f-mode',
+    '00g-rythme',
+    '00h-blessures',
+    '00i-informations',
+    '00j-calibration',
+    '00k-rappels',
+  ]) {
+    await tap('Continuer')
+    if (name === '00e-lieu')
+      await page.getByPlaceholder('Ex. Maison').fill('Maison')
+    await shot(name)
+  }
   await page.evaluate(seed, theme)
   await page.reload()
   await button('Préparer ma séance').waitFor()
@@ -193,6 +246,9 @@ async function run(browser, url, theme) {
   }
   await plan({ minutes: 0, place: 0 })
   await shot('01b-repos')
+  await tap('Programme')
+  await shot('02c-repos')
+  await tap('Aujourd’hui')
   await page.locator('.next-workout').click()
   await tap('Retour')
   assert.match(await page.locator('.pager').textContent(), /janvier 2027/)
@@ -205,12 +261,30 @@ async function run(browser, url, theme) {
   })
   await page.locator('.scheduled .workout-row > button').last().click()
   await shot('01c-plusieurs-seances')
+  await tap('Programme')
+  await shot('02d-multiple')
+  await page.locator('.start-workout').last().click()
+  assert.equal(
+    await page.locator('h2').first().textContent(),
+    'Circuit express',
+  )
+  await shot('02e-preparation-circuit')
   await plan()
   await tap('Séance libre')
   await shot('01d-libre')
   await tap('Créer ma séance')
   await shot('01e-creation')
+  await tap('Suivant')
+  await tap('Suivant')
+  await shot('01f-circuit')
+  await tap('Ajouter un exercice')
+  await shot('01g-ajout')
+  await page.locator('.exercise').first().click()
+  await tap('Sauvegarder')
+  await shot('01h-nom')
   await tap('Annuler')
+  await tap('Lancer un programme existant')
+  await shot('01i-programmes')
   await tap('Retour')
   await tap('Programme')
   assert.deepEqual(await page.locator('.segments button').allTextContents(), [
@@ -218,18 +292,85 @@ async function run(browser, url, theme) {
     'Calendrier',
   ])
   await shot('02-semaine')
+  // Reference PNG scaled from 529 to 390 CSS pixels.
+  for (const [selector, y, height] of [
+    ['.tab-title', 24, 44],
+    ['.track', 80, 132],
+    ['.segments', 228, 50],
+    ['.today-plan', 422, 151],
+    ['.start-workout', 510, 48],
+    ['nav', 767, 77],
+  ]) {
+    const box = await page.locator(selector).boundingBox()
+    assert.ok(
+      Math.abs(box.y - y) <= 3 && Math.abs(box.height - height) <= 3,
+      selector + ' ' + JSON.stringify(box),
+    )
+  }
+  assert.deepEqual(
+    await page
+      .locator('.week-progress i')
+      .evaluateAll((elements) =>
+        elements.map((el) => Math.round(parseFloat(el.style.width))),
+      ),
+    [100, 33, 0, 0],
+  )
+
+  assert.match(
+    await page.locator('.track').textContent(),
+    /Semaine 2 sur 4, 1 séance faite sur 3/,
+  )
+  await page.setViewportSize({ width: 320, height: 568 })
+  await shot('02b-semaine-compact')
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('02b-semaine-suite')
   await page.evaluate(() => window.scrollTo(0, 0))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Détails du programme')
+  await shot('02f-programme')
+  await page.locator('dialog .anchor button').click()
+  await shot('02g-choix')
+  await tap('Cardio-training')
+  await tap('Fermer')
+  await page.locator('.range').click()
+  await shot('02h-semaines')
+  await tap('Semaine suivante')
+  await shot('02i-suite')
+  await page.locator('.range').click()
+  await tap('Cette semaine')
+  await page.locator('.week-row').last().click()
+  await shot('02j-weekend')
+  await tap('Fermer')
+  await tap('Commencer la séance')
+  await shot('02k-preparer')
+  await tap('Retour')
   await tap('Calendrier')
   await shot('03-calendrier')
   await page.locator('.calendar .current').click()
   await page.locator('.day-workout .workout-row > button').click()
   await shot('04-detail-jour')
+  await tap('Modifier la séance')
+  await shot('04b-modifier')
+  await tap('Retour')
+  await tap('Ajouter une séance')
+  await shot('04c-ajouter')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await shot('04d-ajout-compact')
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await shot('04d-ajout-suite')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Retour')
   await tap('Retour')
   await tap('Historique')
-  await top(button('Historique'))
   await shot('05-historique')
+  await page.locator('.entry').first().click()
+  await page.locator('.day-workout .workout-row > button').click()
+  await shot('05b-detail')
+  await tap('Supprimer de l’historique')
+  await shot('05c-suppression')
+  await tap('Annuler')
+  await tap('Retour')
+  await tap('Retour')
 
   await tap('Bibliothèque')
   const images = page.locator('.library img.exercise-animation')
@@ -246,7 +387,15 @@ async function run(browser, url, theme) {
     ),
   )
   await shot('06-exercices')
+  await tap('Nouvel exercice')
+  await shot('06b-nouvel-exercice')
+  await tap('Retour')
+  await tap('Filtres')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await shot('06c-filtres')
+  await tap('Filtres')
   await tap('Grille')
+  await page.evaluate(() => window.scrollTo(0, 0))
   await shot('07-grille')
   for (const [label, file] of [
     ['Pompes', '08-pompes'],
@@ -267,6 +416,7 @@ async function run(browser, url, theme) {
   await tap('Cardio-training')
   await top(page.locator('section:has(.track-details)'))
   await shot('11-detail-programme')
+  await tap('Aujourd’hui')
 
   await tap('Réglages')
   await shot('12-reglages')
@@ -384,6 +534,12 @@ async function run(browser, url, theme) {
   await shot('19-preparation')
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('19b-preparation-suite')
+  await tap('Éditer le programme')
+  await shot('19c-edition')
+  await page.locator('.edit:enabled').first().click()
+  await shot('19d-remplacement')
+  await tap('Retour')
+  await tap('Retour')
   await tap('Commencer')
   await page.locator('.player img[src$="/push-ups.webp"]').waitFor()
   await shot('20-lecteur')
@@ -405,16 +561,88 @@ async function run(browser, url, theme) {
   })
   await page.setViewportSize({ width: 360, height: 640 })
   await page.reload()
+  await tap('Programme')
+  await shot('02p-pause')
+  assert.match(await page.locator('.today-plan').textContent(), /en pause/)
+  assert.equal(await page.locator('.start-workout').count(), 0)
+  await tap('Aujourd’hui')
   await tap('Reprendre')
   await page.locator('.player .transition').waitFor()
   await shot('22-lecteur-cycle')
   await tap('Pause')
   await shot('23-pause')
+  await tap('Abandonner la séance')
+  await shot('23b-abandon')
+  await tap('Retour')
   await page.setViewportSize({ width: 390, height: 844 })
   await tap('Arrêter et faire le bilan')
   await shot('24-bilan')
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await shot('24b-bilan-suite')
+  await tap('Retour')
+  await tap('Programme')
+  await shot('02l-bilan-attente')
+  assert.match(
+    await page.locator('.today-plan').textContent(),
+    /Bilan à compléter/,
+  )
+  assert.equal(await page.locator('.start-workout').count(), 0)
+  await page.evaluate((data) => {
+    data.history.unshift({
+      ...data.history[0],
+      date: '2026-12-30',
+      sessionIndex: 0,
+    })
+    localStorage.setItem('hyvolt.v4', JSON.stringify(data))
+  }, initial)
+  await page.reload()
+  await tap('Programme')
+  await shot('02m-faite')
+  assert.equal(await page.locator('.start-workout').count(), 0)
+  assert.equal(await page.locator('.today-info .finished').count(), 1)
+  await page.evaluate((data) => {
+    data.profile.schedule.overrides = {
+      '2027-01-02': { minutes: 45, place: 0, trackId: 'thor' },
+    }
+    data.l = 1
+    localStorage.setItem('hyvolt.v4', JSON.stringify(data))
+  }, initial)
+  await page.reload()
+  await tap('Plan')
+  await shot('02n-english')
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await shot('02n-english-suite')
+  assert.equal(await page.locator('.week-row').count(), 6)
+  await tap('History')
+  await shot('05d-english')
+  await tap('Back')
+  await tap('Calendar')
+  await shot('03b-english')
+  await plan()
+  await page.clock.setFixedTime(new Date('2027-01-02T09:30:00Z'))
+  await page.reload()
+  await tap('Programme')
+  await shot('02o-samedi')
+  await page.locator('.today-info').click()
+  await tap('Dimanche 3')
+  await shot('04e-repos')
+  await page.evaluate((data) => {
+    data.history = []
+    data.past = {}
+    data.profile.schedule.mode = 'regular'
+    data.profile.schedule.anchor = '2027-02-01'
+    data.profile.schedule.interval = 10
+    localStorage.setItem('hyvolt.v4', JSON.stringify(data))
+  }, initial)
+  await page.reload()
+  await tap('Programme')
+  await shot('02q-vide')
+  assert.match(
+    await page.locator('.track').textContent(),
+    /aucune séance prévue/,
+  )
+  await tap('Historique')
+  await shot('05e-vide')
   await page.close()
 }
 

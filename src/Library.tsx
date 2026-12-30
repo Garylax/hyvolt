@@ -2,7 +2,7 @@ import { ProgramSessions } from './ProgramSessions'
 import type { Program } from './circuit'
 import type { Slot } from './schedule'
 import type { Entry } from './storage'
-import { goals, tracksByGoal, workoutFor, type Track } from './programs'
+import { trackLabel, tracks, workoutFor, type Track } from './programs'
 import { useBack } from './navigation'
 import { useState } from 'react'
 import {
@@ -19,7 +19,7 @@ import { ExerciseAnimation } from './animations'
 import {
   type Context,
   toggle,
-  Back,
+  PageHeader,
   Modal,
   Segments,
   Select,
@@ -44,17 +44,14 @@ function equipment(e: Exercise, { l, t }: Text) {
 type Category = {
   id: number
   title: string
-  description?: string
   content: React.ReactNode
 }
 
 function Categories({
   groups,
   t,
-  onCollapse,
 }: Pick<Text, 't'> & {
   groups: Category[]
-  onCollapse?: (id?: number) => void
 }) {
   const [closed, setClosed] = useState<number[]>([])
   if (!groups.length) return null
@@ -65,41 +62,29 @@ function Categories({
         className="collapse-all"
         onClick={() => {
           setClosed(allClosed ? [] : groups.map(({ id }) => id))
-          if (!allClosed) onCollapse?.()
         }}
       >
         {allClosed
           ? t('Tout déplier', 'Expand all')
           : t('Tout replier', 'Collapse all')}
       </button>
-      {groups.map(({ id, title, description, content }) => {
+      {groups.map(({ id, title, content }) => {
         const expanded = !closed.includes(id)
         return (
-          <div
-            key={id}
-            className={
-              description ? 'stack category track-list' : 'stack category'
-            }
-          >
+          <div key={id} className="stack category">
             <h2>
               <button
                 className="ghost between"
                 aria-expanded={expanded}
                 onClick={() => {
                   setClosed(toggle(closed, id))
-                  if (expanded) onCollapse?.(id)
                 }}
               >
                 {title}
                 <ChevronRight size={20} />
               </button>
             </h2>
-            {expanded && (
-              <>
-                {description && <p>{description}</p>}
-                {content}
-              </>
-            )}
+            {expanded && content}
           </div>
         )
       })}
@@ -200,7 +185,6 @@ function NewExercise({ save, l, t }: Text & { save: (ex: Exercise) => void }) {
     [seconds, set] = useState(30)
   return (
     <>
-      <h1>{t('Nouvel exercice', 'New exercise')}</h1>
       <label>
         {t('Nom', 'Name')}
         <input
@@ -267,7 +251,6 @@ export function FreeWorkout(props: ProgramProps) {
   useBack(() => show(false), 1, browse)
   return (
     <>
-      <h1>{t('Séance libre', 'Free workout')}</h1>
       <button
         className="primary"
         onClick={() => launch?.({ place: 0, minutes: 15 })}
@@ -305,16 +288,13 @@ function TrackDetails({
   const size = track.sessions.length
   const rotation =
     variant != null ? completed - (completed % size) + variant : completed
-  const { session, phase, index, length } = workoutFor(p, undefined, {
+  const { session, index } = workoutFor(p, undefined, {
     trackId: track.id,
     rotation,
   })
   return (
     <div className="stack track-details">
       <p>{track.description[l]}</p>
-      <small>
-        {phase.name[l]} · {index + 1}/{length}
-      </small>
       <ProgramSessions
         p={p}
         l={l}
@@ -354,76 +334,35 @@ function ProgramList({
   launch,
 }: ProgramProps) {
   const [deleting, ask] = useState<Program>()
-  const [open, expand] = useState('')
-  useBack(() => expand(''), 2, !!open)
-
-  const groups: Category[] = goals.map((goal, i) => ({
-    id: i,
-    title: goal.name[l],
-    description: goal.description[l],
-    content: tracksByGoal[i].map((track) => {
-      const active = open === track.id
-      return (
-        <section key={track.id}>
-          <button
-            className="ghost between"
-            aria-expanded={active}
-            aria-label={track.name[l]}
-            onClick={() => expand(active ? '' : track.id)}
-          >
-            <span>
-              <strong>{track.name[l]}</strong>
-              {track.theme[l]}
-            </span>
-            <ChevronRight size={20} />
-          </button>
-          {active && (
-            <TrackDetails
-              track={track}
-              history={history}
-              launch={launch}
-              p={p}
-              l={l}
-              t={t}
-            />
-          )}
-        </section>
-      )
-    }),
-  }))
-  if (programs.length) {
-    groups.unshift({
-      id: -1,
-      title: t('Mes programmes', 'My programs'),
-      content: programs.map((program) => (
-        <div className="row" key={program.name}>
-          <button
-            className="between"
-            disabled={!launch}
-            onClick={() =>
-              launch?.({
-                program,
-                minutes: program.minutes,
-                place: Math.max(
-                  0,
-                  p.places.findIndex((x) => x.name === program.location),
-                ),
-              })
-            }
-          >
-            {program.name} · {program.minutes} min <ChevronRight size={18} />
-          </button>
-          <button
-            className="icon remove"
-            aria-label={t('Supprimer ', 'Delete ') + program.name}
-            onClick={() => ask(program)}
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
-      )),
-    })
-  }
+  const [open, expand] = useState<number[]>([])
+  useBack(() => expand([]), 2, !!open.length)
+  const personal = programs.map((program) => (
+    <div className="row" key={program.name}>
+      <button
+        className="between"
+        disabled={!launch}
+        onClick={() =>
+          launch?.({
+            program,
+            minutes: program.minutes,
+            place: Math.max(
+              0,
+              p.places.findIndex((x) => x.name === program.location),
+            ),
+          })
+        }
+      >
+        {program.name} · {program.minutes} min <ChevronRight size={18} />
+      </button>
+      <button
+        className="icon remove"
+        aria-label={t('Supprimer ', 'Delete ') + program.name}
+        onClick={() => ask(program)}
+      >
+        <Trash2 size={18} />
+      </button>
+    </div>
+  ))
   return (
     <>
       {!launch && (
@@ -460,17 +399,49 @@ function ProgramList({
           </button>
         </Modal>
       )}
-      <Categories
-        t={t}
-        onCollapse={(id) => {
-          if (
-            id === undefined ||
-            tracksByGoal[id]?.some((track) => track.id === open)
-          )
-            expand('')
-        }}
-        groups={groups}
-      />
+      {!!programs.length && (
+        <>
+          <h2>{t('Mes programmes', 'My programs')}</h2>
+          {personal}
+        </>
+      )}
+      <div className="stack track-list">
+        <button
+          className="collapse-all"
+          onClick={() => expand(open.length ? [] : tracks.map((_, i) => i))}
+        >
+          {open.length
+            ? t('Tout replier', 'Collapse all')
+            : t('Tout déplier', 'Expand all')}
+        </button>
+        {tracks.map((track, i) => (
+          <section key={track.id}>
+            <button
+              className="ghost between"
+              aria-expanded={open.includes(i)}
+              aria-label={track.name[l]}
+              onClick={() => expand(toggle(open, i))}
+            >
+              <span>
+                <span className="track-label">{trackLabel(track, l)}</span>
+                <strong>{track.name[l]}</strong>
+                {track.theme[l]}
+              </span>
+              <ChevronRight size={20} />
+            </button>
+            {open.includes(i) && (
+              <TrackDetails
+                track={track}
+                history={history}
+                launch={launch}
+                p={p}
+                l={l}
+                t={t}
+              />
+            )}
+          </section>
+        ))}
+      </div>
     </>
   )
 }
@@ -505,9 +476,15 @@ export function Library(props: ProgramProps) {
     <>
       {page && (
         <div className="stack subpage">
-          <header>
-            <Back t={t} onClick={() => go()} />
-          </header>
+          <PageHeader
+            t={t}
+            back={() => go()}
+            title={
+              page === 'new'
+                ? t('Nouvel exercice', 'New exercise')
+                : page.name[l]
+            }
+          />
           {page === 'new' ? (
             <NewExercise
               l={l}
@@ -524,7 +501,6 @@ export function Library(props: ProgramProps) {
             />
           ) : (
             <>
-              <h1>{page.name[l]}</h1>
               <ExerciseAnimation ex={page} />
               <section className="stack">
                 <strong>{zones[page.zone][l]}</strong>
@@ -548,7 +524,7 @@ export function Library(props: ProgramProps) {
         </div>
       )}
       <div className="stack" hidden={!!page}>
-        <h1>{t('Bibliothèque', 'Library')}</h1>
+        <h1 className="tab-title">{t('Bibliothèque', 'Library')}</h1>
         <Segments
           items={[t('Exercices', 'Exercises'), t('Programmes', 'Programs')]}
           value={view}

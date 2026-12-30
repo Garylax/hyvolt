@@ -83,15 +83,17 @@ it('modifie la semaine, revient par niveaux et affiche le rappel de calibration 
       (b) => b.textContent,
     ),
   ).toEqual(['Semaine', 'Calendrier'])
+  tap('Détails du programme')
   tap('Modifier mon rythme')
   expect(document.querySelector('h1')?.textContent).toBe('Mon rythme')
   tap('+5 min')
   tap('Sauvegarder')
   expect(read().profile.schedule.duration).toBe(25)
+  tap('Détails du programme')
   tap('Modifier mon rythme')
   tap('−5 min')
   tap('Sauvegarder')
-  click('.week .current')
+  click('.week .today-info')
   expect(document.querySelector('.day-workout .line')).toBeNull()
   click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()
@@ -268,12 +270,13 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   expect(document.querySelector('dl')?.textContent).toContain('18:00')
   expect(document.querySelector('.workout-row')?.textContent).toContain('Soir')
   back()
+  tap('Aujourd’hui')
   tap('Mon profil')
   expect(
     [...document.querySelectorAll('.totals b')].map((e) => e.textContent),
   ).toEqual(['10:00', '1'])
   back()
-  tap('Semaine')
+  tap('Programme')
   tap('Historique')
   click('.entry')
   click('.day-workout > .workout-row > button')
@@ -281,6 +284,7 @@ it('supprime uniquement la séance confirmée et recalcule la série et les stat
   tap('Supprimer')
   expect(read().history).toHaveLength(0)
   expect(document.querySelector('.entry')).toBeNull()
+  tap('Retour')
   tap('Aujourd’hui')
   expect(document.querySelector('.streak')?.textContent).toBe('Série · 0 jour')
 })
@@ -354,8 +358,9 @@ async function startWithPrograms(l = 0) {
 it('résume le premier créneau du lundi suivant sur l’accueil du samedi', async () => {
   await startWithPrograms()
   tap('Programme')
+  click('.range')
   tap('Semaine suivante')
-  click('.week .line:first-child')
+  click('.week-row')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
   tap('Tempo')
@@ -375,7 +380,7 @@ it('résume le premier créneau du lundi suivant sur l’accueil du samedi', asy
 it('prépare depuis le calendrier le créneau choisi du jour et conserve son identité', async () => {
   await startWithPrograms()
   tap('Programme')
-  click('.week .current')
+  click('.week .today-info')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
   tap('Tempo')
@@ -405,7 +410,7 @@ it('prépare depuis le calendrier le créneau choisi du jour et conserve son ide
 it('ajoute et replie les séances, enregistre le test Intensité maximale et garde la séance initiale disponible', async () => {
   await startWithPrograms()
   tap('Programme')
-  click('.week .current')
+  click('.week .today-info')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
   tap('Intensité maximale')
@@ -422,10 +427,10 @@ it('ajoute et replie les séances, enregistre le test Intensité maximale et gar
   ).toHaveLength(2)
   expect(
     Array.from(
-      document.querySelectorAll('.scheduled > small'),
+      document.querySelectorAll('.scheduled .track-label'),
       (el) => el.textContent,
     ),
-  ).toEqual(['Polyvalence'])
+  ).toEqual(['Polyvalent', 'Polyvalent'])
   expect(document.querySelector('.workout-body')).toBeNull()
   click('.workout-row:last-child > button')
   expect(document.querySelectorAll('.workout-body')).toHaveLength(1)
@@ -465,7 +470,7 @@ it('ajoute et replie les séances, enregistre le test Intensité maximale et gar
   )
   back()
   tap('Semaine')
-  expect(document.querySelector('.week .current')?.textContent).toContain(
+  expect(document.querySelector('.week .today-plan')?.textContent).toContain(
     'Corps entier et cardio',
   )
   tap('Aujourd’hui')
@@ -477,7 +482,7 @@ it('ajoute et replie les séances, enregistre le test Intensité maximale et gar
 it('planifie une copie du circuit, supprime le modèle et joue encore la copie après suppression de la première séance', async () => {
   await startWithPrograms()
   tap('Programme')
-  click('.week .current')
+  click('.week .today-info')
   tap('Ajouter une séance')
   click('.day-workout .anchor button')
   tap('Tempo')
@@ -520,21 +525,12 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
   )
   tap('Back')
   tap('Programs')
-  expect(
-    Array.from(
-      document.querySelectorAll('.track-list h2'),
-      (el) => el.textContent,
-    ),
-  ).toEqual([
-    'All-round fitness',
-    'Build muscle',
-    'Endurance',
-    'Get back in shape',
-  ])
+  expect(document.querySelector('.track-list h2')).toBeNull()
+  expect(document.querySelectorAll('.track-list .track-label')).toHaveLength(10)
   expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
   tap('HIIT')
-  expect(document.querySelector('.track-details small')?.textContent).toContain(
-    'Discovery · 1/12',
+  expect(document.querySelector('.track-details')?.textContent).not.toMatch(
+    /Discovery|1\/12/,
   )
   const choices = document.querySelectorAll('.program-sessions button')
   expect(
@@ -567,20 +563,17 @@ it('ouvre les programmes bilingues depuis Library et lance un programme sans rem
 it('sépare la progression libre du programme principal et protège la séance en pause', async () => {
   await startWithPrograms()
   tap('Programme')
-  click('.track .dropdown .anchor button')
-  expect(
-    Array.from(
-      document.querySelectorAll('.options small'),
-      (el) => el.textContent,
-    ),
-  ).toEqual(['Polyvalence', 'Muscle', 'Endurance', 'Remise en forme'])
+  tap('Détails du programme')
+  click('dialog .dropdown .anchor button')
+  expect(document.querySelectorAll('.options button')).toHaveLength(10)
   tap('Récupération active')
   expect(read().profile).toMatchObject({ goal: 0, trackId: 'valkyrie' })
-  expect(document.querySelector('.track small')?.textContent).toContain(
+  tap('Fermer')
+  expect(document.querySelector('.track .track-label')?.textContent).toContain(
     'Remise en forme',
   )
   tap('Aujourd’hui')
-  expect(document.querySelector('.scheduled small')?.textContent).toBe(
+  expect(document.querySelector('.scheduled .track-label')?.textContent).toBe(
     'Remise en forme',
   )
   expect(document.querySelector('.scheduled h2')?.textContent).toBe(
@@ -629,7 +622,7 @@ it('sépare la progression libre du programme principal et protège la séance e
   expect(read().run?.options.trackId).toBe('valkyrie')
 })
 
-it('déplie et replie toutes les catégories ou une seule dans les deux onglets', async () => {
+it('déplie et replie les catégories d’exercices et les programmes sans niveau de thème', async () => {
   await startWithPrograms()
   tap('Bibliothèque')
   expect(
@@ -650,13 +643,12 @@ it('déplie et replie toutes les catégories ou une seule dans les deux onglets'
   tap('Programmes')
   tap('Cardio-training')
   expect(document.querySelectorAll('.program-sessions button')).toHaveLength(3)
-  tap('Polyvalence')
+  tap('Cardio-training')
   expect(document.querySelector('.track-details')).toBeNull()
-  expect(document.querySelectorAll('.track-list section')).toHaveLength(7)
-  tap('Tout replier')
-  expect(document.querySelector('.track-list section')).toBeNull()
-  expect(document.body.textContent).not.toContain('Tempo')
   tap('Tout déplier')
+  expect(document.querySelectorAll('.track-details')).toHaveLength(10)
+  tap('Tout replier')
+  expect(document.querySelectorAll('.track-details')).toHaveLength(0)
   expect(document.querySelectorAll('.track-list section')).toHaveLength(10)
   expect(document.body.textContent).toContain('Tempo')
 })
@@ -698,20 +690,20 @@ it('ouvre le même historique depuis le calendrier et la semaine en anglais', as
     const previous = document.querySelector(selector)!
     const button = document.querySelector('.history-toggle')!
     expect(
-      previous.compareDocumentPosition(button) &
+      button.compareDocumentPosition(previous) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(button.classList.contains('primary')).toBe(false)
     tap('History')
     expect(document.body.textContent).toContain('No workouts yet.')
     back()
-    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelector('.subpage')).toBeNull()
     if (selector === '.week') tap('Calendar')
   }
   tap('Library')
   tap('Programs')
-  tap('Collapse all')
   tap('Expand all')
+  tap('Collapse all')
   tap('Tempo · 10 min')
   tap('Cancel')
   expect(read().programs[0].name).toBe('Tempo')
@@ -738,4 +730,112 @@ it('filtre le matériel par identifiant après le retrait du vélo', async () =>
       (el) => el.textContent,
     ),
   ).toEqual(['Dips lestés', 'Tractions lestées'])
+})
+
+it('lance le deuxième créneau depuis Semaine et bloque tout double départ pendant la pause', async () => {
+  await startWithPrograms()
+  expect(document.querySelector('.masthead .brand')).toBeTruthy()
+  tap('Programme')
+  expect(document.querySelector('.brand, .back')).toBeNull()
+  expect(document.querySelector('.week-progress')?.children).toHaveLength(4)
+  expect(document.querySelector('.track')?.textContent).toContain(
+    'Semaine 1 sur 4, 0 séance faite sur 1',
+  )
+  click('.today-info')
+  tap('Ajouter une séance')
+  tap('Retour')
+  expect(document.querySelector('.day-workout .dropdown')).toBeNull()
+  tap('Ajouter une séance')
+  click('.day-workout .anchor button')
+  tap('Tempo')
+  tap('Sauvegarder')
+  tap('Retour')
+  expect(document.querySelectorAll('.start-workout')).toHaveLength(2)
+  expect(document.querySelector('.today-plan')?.textContent).toContain('Tempo')
+  click('.today-slot:last-child .start-workout')
+  expect(document.querySelector('.page-header h1')?.textContent).toBe(
+    'Durée de la séance',
+  )
+  expect(document.querySelector('.brand')).toBeNull()
+  tap('Suivant')
+  tap('Suivant')
+  tap('Commencer')
+  expect(read().run?.options).toMatchObject({
+    name: 'Tempo',
+    minutes: 10,
+    free: false,
+    id: read().profile.schedule.overrides!['2026-12-25'].extra![0].id,
+  })
+  tap('Pause')
+  tap('Retour')
+  tap('Programme')
+  expect(document.querySelector('.start-workout')).toBeNull()
+  expect(document.querySelector('.today-plan')?.textContent).toContain(
+    'Aujourd’hui',
+  )
+})
+
+it('donne accès aux deux jours du week-end groupé et les sépare dès qu’une séance est prévue', async () => {
+  await startWithPrograms(1)
+  tap('Plan')
+  expect(document.querySelector('.week')?.textContent).toContain('Weekend rest')
+  click('.week-row:last-child')
+  tap('Sunday 27')
+  tap('Add workout')
+  tap('Save')
+  tap('Back')
+  expect(document.querySelector('.week')?.textContent).not.toContain(
+    'Weekend rest',
+  )
+  expect(document.querySelector('.week-row:last-child')?.textContent).toContain(
+    'Sun 27',
+  )
+  expect(document.querySelector('.track')?.textContent).toContain(
+    'Week 1 of 4, 0 of 2 workouts done',
+  )
+  act(() => {
+    vi.setSystemTime(new Date(2026, 11, 26, 9))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  expect(document.querySelector('.today-info')?.textContent).toContain(
+    'Today, Saturday 26',
+  )
+  expect(document.querySelector('.today-info')?.textContent).toContain(
+    'Rest day',
+  )
+  expect(document.querySelector('.start-workout')).toBeNull()
+})
+
+it('met à jour le statut, le segment et le départ après une suppression dans l’historique', async () => {
+  await startWithPrograms()
+  tap('Programme')
+  tap('Commencer la séance')
+  tap('Suivant')
+  tap('Suivant')
+  expect(document.body.textContent).not.toMatch(
+    /Découverte|Volume|Densité|Récupération|1\/12/,
+  )
+  tap('Commencer')
+  act(() => vi.advanceTimersByTime(3000))
+  click('.focus')
+  tap('Pause')
+  tap('Arrêter et faire le bilan')
+  tap('Valider l’adaptation')
+  tap('Semaine')
+  expect(document.querySelector('.today-plan .finished')).toBeTruthy()
+  expect(document.querySelector('.start-workout')).toBeNull()
+  const segment = () =>
+    document.querySelector<HTMLElement>('.week-progress i')?.style.width
+  expect(segment()).toBe('100%')
+  tap('Historique')
+  click('.entry')
+  click('.workout-row > button')
+  tap('Supprimer de l’historique')
+  click('dialog .danger')
+  expect(document.querySelector('.page-header h1')?.textContent).toBe(
+    'Historique',
+  )
+  tap('Retour')
+  expect(segment()).toBe('0%')
+  expect(document.querySelector('.start-workout')).toBeTruthy()
 })

@@ -111,7 +111,6 @@ export function SettingsMenu({
   const close = () => ask(false)
   return (
     <>
-      <h1>{t('Réglages', 'Settings')}</h1>
       <section className="stack">
         <h2>
           <UserRound />
@@ -392,7 +391,6 @@ export function Reminders({
   const [r, set] = useState(value)
   return (
     <>
-      <h1>{t('Modifier mes rappels', 'Edit reminders')}</h1>
       <ReminderFields value={r} set={set} t={t} />
       <footer>
         <button

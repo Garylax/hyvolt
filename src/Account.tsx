@@ -29,7 +29,6 @@ export function Account({
 }) {
   return (
     <>
-      <h1>{t('Mon profil', 'My profile')}</h1>
       <section className="stack account">
         <div className="row">
           <Avatar photo={photo} />

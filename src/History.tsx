@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { ratings } from './Player'
 import { zones } from './catalog'
 import { clock, Modal, loadChange, type Context } from './ui'
-import { useBack } from './navigation'
 import { savedName } from './programs'
 import type { Entry } from './storage'
 function short(date: string) {
@@ -20,49 +19,25 @@ function feeling(e: Entry, t: Context['t']) {
   return e.difficulty + '/5 · ' + ratings(t)[e.difficulty - 1]
 }
 
-export function History({
-  l,
-  t,
-  history,
-  detail,
-  active,
-}: ListProps & { active: boolean }) {
-  const [expanded, expand] = useState(false)
-  useBack(() => expand(false), 1, expanded && active)
-  return (
-    <>
-      <button
-        className="history-toggle between"
-        aria-expanded={expanded}
-        onClick={() => expand(!expanded)}
-      >
-        {t('Historique', 'History')}
-        <ChevronRight size={18} />
+export function History({ l, t, history, detail }: ListProps) {
+  return history.length ? (
+    history.map((e, i) => (
+      <button className="entry" key={i} onClick={() => detail(e.date)}>
+        <small>
+          {short(e.date)} · {e.time}
+        </small>
+        <strong>{savedName(e, l)}</strong>
+        <span>
+          {t('Temps', 'Time')} · {clock(e.elapsed)}
+        </span>
+        <span>
+          {t('Ressenti', 'Effort')} · {feeling(e, t)}
+        </span>
+        <ChevronRight />
       </button>
-      {expanded && (
-        <>
-          {history.length ? (
-            history.map((e, i) => (
-              <button className="entry" key={i} onClick={() => detail(e.date)}>
-                <small>
-                  {short(e.date)} · {e.time}
-                </small>
-                <strong>{savedName(e, l)}</strong>
-                <span>
-                  {t('Temps', 'Time')} · {clock(e.elapsed)}
-                </span>
-                <span>
-                  {t('Ressenti', 'Effort')} · {feeling(e, t)}
-                </span>
-                <ChevronRight />
-              </button>
-            ))
-          ) : (
-            <p>{t('Aucune séance pour le moment.', 'No workouts yet.')}</p>
-          )}
-        </>
-      )}
-    </>
+    ))
+  ) : (
+    <p>{t('Aucune séance pour le moment.', 'No workouts yet.')}</p>
   )
 }
 

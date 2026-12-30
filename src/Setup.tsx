@@ -22,7 +22,7 @@ import {
   Equipment,
   clock,
   Duration,
-  Back,
+  PageHeader,
   Modal,
   Wheel,
   Segments,
@@ -333,6 +333,7 @@ export function Setup(
     reminder: Reminder
     finish: (beginner: boolean, reminder: Reminder) => void
     editor?: Editor
+    back: () => void
   },
 ) {
   const { p, patch, t, l, editor, finish } = props
@@ -403,9 +404,10 @@ export function Setup(
   return (
     <div className="setup" key={editor ?? i}>
       {editor ? (
-        <h1>{titles[editor]}</h1>
+        <PageHeader t={t} title={titles[editor]} back={props.back} />
       ) : (
         <>
+          <PageHeader t={t} title={questions[i]} back={() => go(i - 1)} />
           <progress value={step} max={total} />
           <small>
             {t('Mon profil', 'My profile')} · {step} / {total}
@@ -414,11 +416,7 @@ export function Setup(
       )}
       {sections.map((n) => (
         <div className="stack" key={n}>
-          {!editor ? (
-            <h1>{questions[n]}</h1>
-          ) : editor === 'profile' ? (
-            <h2>{questions[n]}</h2>
-          ) : null}
+          {editor === 'profile' ? <h2>{questions[n]}</h2> : null}
           {n === 0 &&
             (editor ? (
               <Select
@@ -555,7 +553,6 @@ export function Setup(
         <p>{t('Donne un nom à chaque lieu.', 'Name each location.')}</p>
       )}
       <footer>
-        {!editor && <Back t={t} onClick={() => go(i - 1)} footer />}
         <button
           className="primary"
           disabled={

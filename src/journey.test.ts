@@ -210,7 +210,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     difficulty: 4,
   })
   click('.calendar .complete')
-  expect(document.querySelector('.content > h1')?.textContent).toContain(
+  expect(document.querySelector('.page-header h1')?.textContent).toContain(
     '25 décembre 2026',
   )
   click('.workout-row > button')
@@ -271,11 +271,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         ok: true,
         json: async () => [
           {
-            tag_name: 'v0.9.3',
+            tag_name: 'v0.9.4',
             assets: [
               {
                 browser_download_url:
-                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.3/hyvolt.apk',
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.4/hyvolt.apk',
               },
             ],
           },
@@ -294,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.3/hyvolt.apk',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.4/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
@@ -353,8 +353,8 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Sauvegarder')
   tap('Retour')
   tap('Programme')
-  expect(document.querySelector('.content')?.textContent).not.toMatch(
-    /Aujourd’hui|Mon historique/,
+  expect(document.querySelector('.today-info')?.textContent).toContain(
+    'Aujourd’hui',
   )
   expect(document.querySelector('.track')?.textContent).toContain(
     'Cardio-training',
@@ -371,8 +371,9 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     'Dos, hanches et fentes',
   )
   back()
+  click('.range')
   tap('Semaine suivante')
-  expect(document.body.textContent).toContain('20 min')
+  expect(document.body.textContent).toMatch(/20\smin/)
   tap('Bibliothèque')
   expect(document.querySelector('select')).toBeNull()
   tap('Filtres')
@@ -469,7 +470,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
     document.querySelector('.next-workout time')?.getAttribute('datetime'),
   ).toBe('2026-12-29')
   click('.next-workout')
-  expect(document.querySelector('.content > h1')?.textContent).toContain(
+  expect(document.querySelector('.page-header h1')?.textContent).toContain(
     '29 décembre 2026',
   )
   expect(document.querySelector('.day-workout')?.textContent).toContain(
@@ -486,6 +487,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   expect(document.querySelector(nextDay)?.textContent).toBe('29')
   tap('Historique')
   expect(document.querySelector('.entry')?.textContent).toContain('25/12/26')
+  tap('Retour')
   click(nextDay)
   click('.day-workout .workout-row > button')
   expect(document.querySelector('.day-workout .line')).toBeTruthy()

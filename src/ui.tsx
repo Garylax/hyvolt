@@ -1,6 +1,5 @@
 import { useBack } from './navigation'
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -35,9 +34,7 @@ export function Select({
   value,
   set,
   label,
-  groups,
 }: {
-  groups?: string[]
   items: string[]
   value: number
   set: (n: number) => void
@@ -101,21 +98,17 @@ export function Select({
             id={id}
           >
             {items.map((s, i) => (
-              <Fragment key={i}>
-                {groups?.[i] && groups[i] !== groups[i - 1] && (
-                  <small>{groups[i]}</small>
-                )}
-                <button
-                  aria-pressed={value === i}
-                  onClick={() => {
-                    set(i)
-                    show(false)
-                  }}
-                >
-                  {s}
-                  {i === value && <Check size={18} />}
-                </button>
-              </Fragment>
+              <button
+                key={i}
+                aria-pressed={value === i}
+                onClick={() => {
+                  set(i)
+                  show(false)
+                }}
+              >
+                {s}
+                {i === value && <Check size={18} />}
+              </button>
             ))}
           </div>
         )}
@@ -386,16 +379,27 @@ export function Duration({
   )
 }
 
-export function Back({
+export function PageHeader({
+  title,
   t,
-  onClick,
-  footer = false,
-}: Pick<Context, 't'> & { onClick: () => void; footer?: boolean }) {
+  back,
+  children,
+}: Pick<Context, 't'> & {
+  title: string
+  back: () => void
+  children?: React.ReactNode
+}) {
   return (
-    <button className={footer ? 'back' : 'back ghost'} onClick={onClick}>
-      <ArrowLeft size={20} />
-      {t('Retour', 'Back')}
-    </button>
+    <header className="page-header">
+      <h1>{title}</h1>
+      <div className="row between">
+        <button className="back ghost" onClick={back}>
+          <ArrowLeft size={20} />
+          {t('Retour', 'Back')}
+        </button>
+        {children}
+      </div>
+    </header>
   )
 }
 

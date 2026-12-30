@@ -633,6 +633,10 @@ const phases = [
   },
 ]
 
+export function trackLabel(track: Track, l: number) {
+  return !l && track.goal === 0 ? 'Polyvalent' : goals[track.goal].name[l]
+}
+
 export function defaultTrackId(p: Profile) {
   return p.trackId ?? goals[p.goal].defaultId
 }

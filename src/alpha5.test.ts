@@ -54,7 +54,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const tag = 'v0.9.3-alpha.10'
+const tag = 'v0.9.4-alpha.10'
 const url =
   'https://github.com/Garylax/hyvolt/releases/download/' +
   tag +

@@ -16,7 +16,7 @@ import {
 import { type Run, countdownFor, adaptation, next, done, tick } from './engine'
 import {
   type Context,
-  Back,
+  PageHeader,
   Avoid,
   Switch,
   Segments,
@@ -121,11 +121,15 @@ export function Player(props: Props) {
   if (r.paused)
     return (
       <div className="player paused">
-        <h1>
-          {confirm
-            ? t('Abandonner la séance ?', 'Discard workout?')
-            : 'Pause · ' + clock(r.elapsed)}
-        </h1>
+        <PageHeader
+          t={t}
+          title={
+            confirm
+              ? t('Abandonner la séance ?', 'Discard workout?')
+              : 'Pause · ' + clock(r.elapsed)
+          }
+          back={confirm ? () => ask(false) : leave}
+        />
         {confirm ? (
           <>
             <p>
@@ -134,7 +138,6 @@ export function Player(props: Props) {
                 'This workout will not appear in your history.',
               )}
             </p>
-            <Back t={t} onClick={() => ask(false)} />
             <button onClick={props.abandon}>
               {t('Confirmer l’abandon', 'Discard workout')}
             </button>
@@ -327,6 +330,7 @@ export function Player(props: Props) {
 }
 function Feedback({
   sounds,
+  leave,
   run: r,
   update,
   save,
@@ -415,6 +419,7 @@ function Feedback({
     })
   return (
     <div className="stack content">
+      <PageHeader t={t} title={t('Mon bilan', 'My review')} back={leave} />
       {!blocked && r.paused && r.completed !== undefined && (
         <button
           onClick={() => {
@@ -433,11 +438,11 @@ function Feedback({
       )}
       <div className="celebrate">
         <CircleCheckBig size={46} />
-        <h1>
+        <h2>
           {r.early
             ? t('Séance écourtée', 'Shortened workout')
             : t('Bien joué !', 'Nicely done!')}
-        </h1>
+        </h2>
         <p>
           {t('Programme', 'Program')} · {savedName(r.options, l)}
         </p>

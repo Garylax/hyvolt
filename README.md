@@ -63,7 +63,7 @@ Pour la publication, conserver le même identifiant Android et la même clé de 
 
 ## Règles de l’alpha
 
-L’accueil et la bibliothèque regroupent les programmes par tendance. L’objectif choisi à l’inscription détermine le programme initial. On peut ensuite changer de programme dans l’onglet Programme sans modifier son objectif.
+La tendance est affichée en étiquette sur chaque programme. Le profil et les réglages se trouvent dans l’en-tête d’Aujourd’hui. L’objectif choisi à l’inscription détermine le programme initial. On peut ensuite changer de programme dans l’onglet Programme sans modifier son objectif.
 
 | Tendance | Programme par défaut | Autres programmes |
 | --- | --- | --- |
@@ -72,9 +72,11 @@ L’accueil et la bibliothèque regroupent les programmes par tendance. L’obje
 | Endurance | Endurance fondamentale | Volume long |
 | Remise en forme | Récupération active | Mobilité & gainage |
 
-L’alpha 0.9 affiche les noms des programmes et le contenu des séances en français ou en anglais, y compris dans l’historique. Programme regroupe les vues Semaine et Calendrier. Depuis un jour de repos, « Prochaine séance » ouvre le détail de la date prévue et le retour affiche son mois. Le bouton Historique figure sous chaque vue. Les circuits personnels gardent leur nom. Dans les anciens circuits, leurs copies planifiées et les étapes restant à jouer, les pas latéraux remplacent la marche active, le vélo stationnaire et la course à pied à durée égale. L’historique conserve les exercices effectués.
+L’alpha 0.9 affiche les noms des programmes et le contenu des séances en français ou en anglais, y compris dans l’historique. Programme regroupe les vues Semaine et Calendrier. Depuis un jour de repos, « Prochaine séance » ouvre le détail de la date prévue et le retour affiche son mois. L’icône en haut à droite ouvre l’historique depuis chaque vue. Ouvrir la date puis déplier la séance pour consulter le bilan ou supprimer cette entrée après confirmation. Les circuits personnels gardent leur nom. Dans les anciens circuits, leurs copies planifiées et les étapes restant à jouer, les pas latéraux remplacent la marche active, le vélo stationnaire et la course à pied à durée égale. L’historique conserve les exercices effectués.
 
-- Chaque programme alterne trois séances sur quatre phases (Découverte, Volume, Densité et Récupération). Les ajouts et retraits décalent la rotation du programme concerné.
+- Toucher la carte du programme pour voir les séances, changer de programme ou modifier le rythme. Le rythme est également accessible sous le calendrier et dans Réglages. Toucher la plage de dates pour changer de semaine. Un week-end de repos regroupe les deux jours et permet de choisir la date à ouvrir.
+- Les quatre segments suivent les semaines civiles à partir du lundi de la semaine de départ du planning. Le segment en cours indique la part des créneaux prévus avec au moins une série validée. Les séances libres ne remplissent pas ces créneaux. Chaque programme alterne trois séances. Les ajouts et retraits décalent la rotation du programme concerné.
+- Dans la carte du jour, toucher le nom ou la date pour ouvrir le détail. « Commencer la séance » ouvre la même préparation que sur l’accueil. En cas de pause ou de bilan en attente, retourner sur Aujourd’hui pour terminer la séance en cours.
 - Une date peut accueillir plusieurs séances. Dans Programme, toucher le jour puis « Ajouter une séance » pour choisir un programme ou un circuit enregistré. Les séances se déplient séparément. Chaque séance terminée libère la place à la suivante sur l’accueil. Les rappels gardent un horaire commun pour la journée.
 - Bibliothèque et Séance libre donnent accès aux mêmes programmes. La progression libre suit l’historique de chaque programme indépendamment du calendrier. Les circuits personnels sont enregistrés sur cet appareil. Une séance planifiée conserve sa propre copie même si le modèle est supprimé.
 - Endurance musculaire lance un exercice à chaque minute. Une validation anticipée allonge le repos jusqu’au départ suivant. Intensité maximale propose un test chronométré unique. Saisir le nombre de répétitions dans le bilan pour comparer les résultats à exercice et durée identiques.

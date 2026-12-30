@@ -1,0 +1,460 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<title>HYVOLT — Direction artistique & UX/UI</title>
+<style>
+@font-face{font-family:Barlow;src:url(assets/barlow800.woff2);font-weight:800}
+@font-face{font-family:Barlow;src:url(assets/barlow800i.woff2);font-weight:800;font-style:italic}
+@font-face{font-family:Inter;src:url(assets/inter.woff2);font-weight:100 900}
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,sans-serif;color:#141416;font-size:10.5pt;line-height:1.5}
+.page{width:210mm;height:296mm;padding:14mm 17mm 14mm;page-break-after:always;position:relative;overflow:hidden;background:#fbfbf8}
+.page:last-child{page-break-after:auto}
+.foot{position:absolute;bottom:9mm;left:17mm;right:17mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#8a8a90;letter-spacing:.12em;text-transform:uppercase;border-top:1px solid #e3e3dc;padding-top:3mm}
+h1{font-family:Barlow;font-size:30pt;line-height:1.02;text-transform:uppercase;letter-spacing:.01em}
+h2{font-family:Barlow;font-size:19pt;text-transform:uppercase;margin:7mm 0 3mm;line-height:1.05}
+h3{font-size:11pt;margin:5mm 0 1.5mm}
+p{margin-bottom:2.6mm;color:#333338}
+small{color:#6d6d73}
+.kicker{font-size:8pt;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#4d6b00;margin-bottom:3mm}
+.rule{width:18mm;height:1.6mm;background:#b9df36;transform:skewX(-30deg);margin:4mm 0 6mm}
+ul{padding-left:5mm;margin-bottom:3mm}li{margin-bottom:1.4mm;color:#333338}
+table{width:100%;border-collapse:collapse;font-size:9pt;margin:3mm 0 5mm}
+th{text-align:left;font-size:7.5pt;letter-spacing:.14em;text-transform:uppercase;color:#6d6d73;padding:2mm;border-bottom:2px solid #141416}
+td{padding:1.6mm 2mm;border-bottom:1px solid #e3e3dc;vertical-align:top}
+code{font-family:ui-monospace,monospace;font-size:8.5pt;background:#efefeb;padding:.3mm 1.2mm;border-radius:1mm}
+.sw{display:inline-block;width:5mm;height:5mm;border-radius:1.2mm;border:1px solid #0002;vertical-align:-1.2mm;margin-right:2mm}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm}
+.card{background:#fff;border:1px solid #e3e3dc;border-radius:4mm;padding:5mm}
+.dark{background:#0a0a0b;color:#f5f5f2}.dark p,.dark li{color:#c9c9cf}
+.callout{border-left:1.6mm solid #b9df36;background:#f4f8e4;padding:3mm 4mm;font-size:9.5pt;border-radius:0 3mm 3mm 0;margin:4mm 0}
+.warn{border-left-color:#d64545;background:#fdf0f0}
+.tag{display:inline-block;font-size:7.5pt;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:1mm 2.5mm;border-radius:99px;background:#141416;color:#c1ed32}
+.tag.light{background:#e8f3c8;color:#425500}.tag.red{background:#f6d9d9;color:#8c1d1d}
+.logo{font-family:Barlow;font-style:italic;font-weight:800;letter-spacing:-.02em;transform:rotate(-4deg);display:inline-block}
+.logo .v{color:#c1ed32}.logo.onlight .v{color:#425500}.logo.mono .v{color:inherit}
+.shots{display:flex;gap:5mm;justify-content:center}
+.shots figure{text-align:center}
+.shots img{height:118mm;border-radius:4mm;border:1px solid #ddd}
+.shots figcaption{font-size:7.5pt;letter-spacing:.14em;text-transform:uppercase;color:#8a8a90;margin-top:2mm}
+.audit{display:grid;grid-template-columns:1.12fr .88fr;gap:6mm;margin-bottom:5mm}
+.audit .shots img{height:94mm}
+.audit h3{margin-top:0}
+.ok{color:#4d6b00;font-weight:700}.ko{color:#b02a2a;font-weight:700}
+.cover{background:#0a0a0b;color:#f5f5f2;padding:20mm}
+.cover .logo{font-size:64pt;color:#f5f5f2}
+.cover h1{font-size:44pt;margin-top:14mm}
+.cover p{color:#c9c9cf;font-size:12pt;max-width:130mm}
+.bolt{position:absolute;right:-30mm;top:60mm;font-family:Barlow;font-style:italic;font-size:340pt;color:#c1ed32;opacity:.13;line-height:1}
+.toc td:first-child{font-family:Barlow;font-size:13pt;width:14mm}
+.btn{display:inline-block;padding:3mm 6mm;border-radius:99px;font-weight:800;font-size:9pt;text-transform:uppercase;letter-spacing:.05em}
+.btn.primary{background:#b9df36;color:#0a0a0b}.btn.secondary{background:#efefeb;border:1px solid #d6d6d0}.btn.ghostb{background:none;color:#59595d}
+.pill{display:inline-flex;gap:2mm;align-items:center;padding:2mm 4mm;border-radius:99px;font-weight:700;font-size:9pt}
+.spec{font-size:8.5pt;color:#6d6d73}
+</style></head><body>
+
+<section class="page cover">
+<div class="bolt">V</div>
+<div class="logo">HY<span class="v">V</span>OLT</div>
+<h1>Direction<br>artistique<br>&amp; UX/UI</h1>
+<div class="rule"></div>
+<p>Document de référence et audit de l'application HYVOLT : identité, couleurs, typographie, composants, écrans, animations, accessibilité — et plan d'action priorisé, dont la correction complète du mode clair.</p>
+<p style="margin-top:18mm"><span class="tag">Version 1.0</span>&nbsp; <span class="tag">30 décembre 2026</span>&nbsp; <span class="tag">État audité : 0.9.2-alpha.9</span></p>
+<p style="margin-top:8mm"><small>Préparé pour Gary Lacroix. Sources : code de l'app (src/style.css), DESIGN_SYSTEM.md, retours alpha 0.8 à 0.9.2, 48 captures du contrôle visuel (390×844, clair et sombre). Les ratios de contraste sont calculés selon WCAG 2.x.</small></p>
+</section>
+
+<section class="page">
+<div class="kicker">Sommaire</div><h1>Ce que contient<br>ce document</h1><div class="rule"></div>
+<table class="toc">
+<tr><td>01</td><td><b>Identité de marque</b><br><small>Positionnement, personnalité, logo et ses variantes clair / sombre / monochrome</small></td></tr>
+<tr><td>02</td><td><b>Couleurs</b><br><small>Palette, tokens, contrastes calculés, règle d'usage du volt</small></td></tr>
+<tr><td>03</td><td><b>Typographie</b><br><small>Barlow Condensed + Inter, échelle, chiffres</small></td></tr>
+<tr><td>04</td><td><b>Grille, formes, iconographie</b></td></tr>
+<tr><td>05</td><td><b>Composants</b><br><small>Boutons, cartes, pastilles, segments, listes, champs, navigation, états</small></td></tr>
+<tr><td>06</td><td><b>Audit écran par écran</b><br><small>Captures clair et sombre, points forts, problèmes, recommandations</small></td></tr>
+<tr><td>07</td><td><b>Animations d'exercices</b></td></tr>
+<tr><td>08</td><td><b>Accessibilité</b></td></tr>
+<tr><td>09</td><td><b>Motion et micro-interactions</b></td></tr>
+<tr><td>10</td><td><b>Voix et libellés</b></td></tr>
+<tr><td>11</td><td><b>Plan d'action priorisé</b><br><small>Immédiat, court terme, plus tard — effort estimé pour chaque item</small></td></tr>
+<tr><td>A</td><td><b>Annexe : tokens prêts à implémenter</b></td></tr>
+</table>
+<div class="callout"><b>Verdict en une phrase.</b> L'identité sombre noir/volt est forte et cohérente ; le mode clair, ajouté après coup, est une traduction partielle du sombre — plusieurs éléments y restent noirs ou verts par héritage, pas par décision. Ce document fixe les règles pour que les deux thèmes soient deux versions pensées de la même marque, pas un original et sa photocopie.</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>Sommaire</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">01 · Identité de marque</div><h1>Hybride + volt</h1><div class="rule"></div>
+<p><b>HYVOLT</b> = hybride + volt. La promesse : muscle et endurance, sans compromis, pour les pratiquants polyvalents que les apps spécialisées (muscu pure ou course pure) ne servent pas. L'application cadre la semaine entière — l'utilisateur n'a pas à réfléchir aux exercices ni au moment, il exécute.</p>
+<div class="cols">
+<div class="card"><h3>Personnalité</h3><ul><li><b>Directe</b> : phrases courtes, chiffres devant.</li><li><b>Électrique</b> : le volt, l'inclinaison, la condensation des titres.</li><li><b>Sans blabla</b> : zéro motivation creuse, zéro phrase bateau.</li><li><b>Respectueuse du temps</b> : un écran, une action principale.</li></ul></div>
+<div class="card"><h3>Ce que la marque n'est pas</h3><ul><li>Pas un coach qui crie (« Bravo champion !!! »).</li><li>Pas une app médicale froide.</li><li>Pas un réseau social sportif.</li><li>Pas de noms poétiques : un libellé dit son contenu.</li></ul></div>
+</div>
+<h2>Le logo actuel</h2>
+<p>Le logotype est typographique : <b>Barlow Condensed 800 italique</b>, capitales, incliné à −4°, le <b>V en volt</b>. Il est rendu en texte dans l'app (classe <code>.brand</code>), pas en image — léger, net à toute taille, mais dépendant des tokens de couleur du thème.</p>
+<div class="cols">
+<div class="card dark" style="text-align:center;padding:10mm"><span class="logo" style="font-size:40pt">HY<span class="v">V</span>OLT</span><p class="spec" style="color:#9c9ca3">Sur noir — version de référence. V volt #C1ED32, contraste 14,5:1.</p></div>
+<div class="card" style="text-align:center;padding:10mm;background:#f7f7f4"><span class="logo onlight" style="font-size:40pt">HY<span class="v">V</span>OLT</span><p class="spec">Sur clair — état actuel. Le V passe en vert foncé #425500 (token <code>--accent</code>), contraste 7,7:1 : lisible, mais terne et « olive », il perd l'électricité.</p></div>
+</div>
+<h3>Pourquoi il marche mal en clair</h3>
+<ul>
+<li>Le volt pur (#B9DF36 en clair) sur fond clair donne un contraste de <b>1,43:1</b> : invisible. Il a donc été remplacé par un vert foncé fonctionnel (#425500), pensé pour du texte d'interface, pas pour un logo. Résultat : le V vire olive, la marque perd sa signature au premier coup d'œil — c'est exactement le retour de Gary.</li>
+<li>L'inclinaison −4° et le V coloré sont les deux seuls signes distinctifs ; en clair, il n'en reste qu'un.</li>
+<li>Le logo n'existe qu'en une seule construction : pas de version monochrome, pas d'icône seule formalisée, pas de zone de protection définie.</li>
+</ul>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>01 · Identité</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">01 · Identité de marque</div><h1>Variantes du logo</h1><div class="rule"></div>
+<p>Principe : en clair, on ne fonce pas le V, on <b>pose le logo sur un cartouche noir</b> ou on garde le V volt avec un contour. La signature reste le volt électrique ; c'est le fond qui s'adapte, pas la couleur de marque.</p>
+<div class="cols">
+<div class="card" style="text-align:center;padding:5mm;background:#f7f7f4"><span style="display:inline-block;background:#0a0a0b;border-radius:3mm;padding:4mm 7mm"><span class="logo" style="font-size:34pt;color:#f5f5f2">HY<span class="v">V</span>OLT</span></span><p class="spec"><b>A — Cartouche noir (recommandée en clair).</b> Le logo garde ses couleurs d'origine, le cartouche fait le contraste. Cohérent avec la carte séance, seul élément sombre assumé en clair si elle est conservée comme « bloc marque ».</p></div>
+<div class="card" style="text-align:center;padding:5mm;background:#f7f7f4"><span class="logo" style="font-size:30pt">HY<span class="v" style="-webkit-text-stroke:1.5px #141416">V</span>OLT</span><p class="spec"><b>B — V volt contouré noir.</b> Le volt reste pur, un liseré noir de 1,5 px le détache du fond. Plus léger que le cartouche, mais fragile en petite taille.</p></div>
+<div class="card dark" style="text-align:center;padding:5mm"><span class="logo" style="font-size:30pt">HY<span class="v">V</span>OLT</span><p class="spec" style="color:#9c9ca3"><b>C — Sombre (référence).</b> Inchangée. V volt #C1ED32 sur #0A0A0B.</p></div>
+<div class="card" style="text-align:center;padding:5mm"><span class="logo mono" style="font-size:30pt">HY<span class="v">V</span>OLT</span><p class="spec"><b>D — Monochrome.</b> Une seule couleur (noir sur clair, blanc sur sombre) pour gravure, filigrane, documents, favicon. Le V n'est pas coloré.</p></div>
+</div>
+<h2>Règles d'usage</h2>
+<table>
+<tr><th>Règle</th><th>Valeur</th></tr>
+<tr><td>Zone de protection</td><td>Hauteur du « H » tout autour du logotype, aucun élément dans cette zone.</td></tr>
+<tr><td>Taille minimale</td><td>Logotype : 64 px de large à l'écran. En dessous, utiliser le V seul (icône).</td></tr>
+<tr><td>Icône d'app / avatar</td><td>V volt incliné sur fond noir #0A0A0B, coins arrondis système. Jamais de V volt sur fond clair sans cartouche ni contour.</td></tr>
+<tr><td>Interdits</td><td>Changer la police, étirer, ajouter une ombre portée, mettre le V en vert olive #425500, poser le logo sur une photo sans voile, le placer sur fond volt (le V disparaît).</td></tr>
+</table>
+<div class="callout"><b>Décision à prendre par Gary :</b> variante A (cartouche) ou B (contour) pour le mode clair. Recommandation : <b>A</b> dans l'en-tête de l'app, <b>D</b> pour les documents. Effort d'implémentation : faible (CSS seul).</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>01 · Logo</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">02 · Couleurs</div><h1>Palette et tokens</h1><div class="rule"></div>
+<p>Deux thèmes, une marque. Le sombre est le thème d'origine ; le clair doit être une traduction par <b>rôles</b> (fond, surface, texte, accent), jamais un copier-coller de valeurs. Les valeurs ci-dessous sont celles du code actuel (<code>src/style.css</code>), auditées.</p>
+<table>
+<tr><th>Token</th><th>Sombre</th><th>Clair</th><th>Rôle</th></tr>
+<tr><td><code>--bg</code></td><td><span class="sw" style="background:#0a0a0b"></span>#0A0A0B</td><td><span class="sw" style="background:#f7f7f4"></span>#F7F7F4</td><td>Fond d'écran</td></tr>
+<tr><td><code>--surface</code></td><td><span class="sw" style="background:#141416"></span>#141416</td><td><span class="sw" style="background:#ffffff"></span>#FFFFFF</td><td>Cartes, panneaux</td></tr>
+<tr><td><code>--surface-2</code></td><td><span class="sw" style="background:#1e1e21"></span>#1E1E21</td><td><span class="sw" style="background:#efefeb"></span>#EFEFEB</td><td>Champs, segments, boutons secondaires</td></tr>
+<tr><td><code>--border</code></td><td><span class="sw" style="background:#2a2a2e"></span>#2A2A2E</td><td><span class="sw" style="background:#d6d6d0"></span>#D6D6D0</td><td>Bordures, séparateurs</td></tr>
+<tr><td><code>--text</code></td><td><span class="sw" style="background:#f5f5f2"></span>#F5F5F2</td><td><span class="sw" style="background:#111111"></span>#111111</td><td>Texte principal, chiffres</td></tr>
+<tr><td><code>--text-muted</code></td><td><span class="sw" style="background:#9c9ca3"></span>#9C9CA3</td><td><span class="sw" style="background:#59595d"></span>#59595D</td><td>Texte secondaire, métadonnées</td></tr>
+<tr><td><code>--volt</code></td><td><span class="sw" style="background:#c1ed32"></span>#C1ED32</td><td><span class="sw" style="background:#b9df36"></span>#B9DF36</td><td>Signature : fonds d'action, progression, sélection</td></tr>
+<tr><td><code>--accent</code></td><td><span class="sw" style="background:#c1ed32"></span>#C1ED32</td><td><span class="sw" style="background:#425500"></span>#425500</td><td>Texte/icônes accentués lisibles sur le fond du thème</td></tr>
+<tr><td><code>--on-volt</code></td><td><span class="sw" style="background:#0a0a0b"></span>#0A0A0B</td><td><span class="sw" style="background:#0a0a0b"></span>#0A0A0B</td><td>Texte sur fond volt, toujours noir</td></tr>
+</table>
+<h3>Couleurs sémantiques (hors tokens, en dur dans le CSS)</h3>
+<table>
+<tr><th>Usage</th><th>Sombre</th><th>Clair</th><th>Constat</th></tr>
+<tr><td>Danger / suppression</td><td>#FF8585</td><td>#A12020</td><td>Correctement décliné par thème. À tokeniser.</td></tr>
+<tr><td>Élément modifié (planning)</td><td>#77BAFF</td><td>#1756A3</td><td>Correctement décliné. À tokeniser.</td></tr>
+<tr><td>Carte séance du jour</td><td colspan="2">#141416 en dur, dans les deux thèmes</td><td><span class="ko">Problème relevé par Gary</span> : reste noire en clair.</td></tr>
+<tr><td>Pastille Série</td><td colspan="2">#1E1E21 en dur, texte blanc</td><td><span class="ko">Problème relevé par Gary</span> : reste noire en clair.</td></tr>
+<tr><td>Fond des animations</td><td colspan="2">#2A2A2A</td><td>Assumé : les animations sont en noir et blanc, le cadre sombre les sert dans les deux thèmes.</td></tr>
+</table>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>02 · Couleurs</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">02 · Couleurs</div><h1>Contrastes calculés</h1><div class="rule"></div>
+<p>Ratios WCAG 2.x des paires réelles de l'interface. Seuil texte courant : <b>4,5:1</b> (AA). Seuil grand texte et éléments graphiques : <b>3:1</b>.</p>
+<table>
+<tr><th>Paire</th><th>Ratio</th><th>Verdict</th></tr>
+<tr><td>Texte #F5F5F2 sur fond sombre #0A0A0B</td><td><b>18,1:1</b></td><td><span class="ok">Excellent</span></td></tr>
+<tr><td>Texte #111111 sur fond clair #F7F7F4</td><td><b>17,6:1</b></td><td><span class="ok">Excellent</span></td></tr>
+<tr><td>Volt #C1ED32 sur noir (texte, icônes, chrono)</td><td><b>14,5:1</b></td><td><span class="ok">Excellent — c'est la signature</span></td></tr>
+<tr><td>Noir sur volt clair #B9DF36 (bouton primaire)</td><td><b>12,9:1</b></td><td><span class="ok">Excellent</span></td></tr>
+<tr><td>Texte secondaire sombre #9C9CA3 sur #0A0A0B</td><td><b>7,3:1</b></td><td><span class="ok">AA+</span></td></tr>
+<tr><td>Texte secondaire clair #59595D sur #F7F7F4</td><td><b>6,5:1</b></td><td><span class="ok">AA+</span></td></tr>
+<tr><td>Accent clair #425500 sur #F7F7F4</td><td><b>7,7:1</b></td><td><span class="ok">Lisible</span> — mais olive, à réserver aux petits textes, jamais aux chiffres ni au logo</td></tr>
+<tr><td>Volt clair #B9DF36 sur fond clair #F7F7F4</td><td><b>1,4:1</b></td><td><span class="ko">Interdit</span> — invisible. Le volt en clair ne sert qu'en fond, avec texte noir dessus</td></tr>
+</table>
+<h2>La règle du volt</h2>
+<div class="cols">
+<div class="card"><h3>Le volt peut</h3><ul><li>Être le fond de l'action principale (texte noir dessus).</li><li>Marquer la sélection : segment actif, jour courant, case cochée.</li><li>Porter la progression : barre, graphe, chrono en sombre.</li><li>Colorer une icône ou un mot-clé <b>sur fond sombre</b>.</li></ul></div>
+<div class="card"><h3>Le volt ne doit jamais</h3><ul><li>Être un texte sur fond clair (1,4:1).</li><li>Colorer les chiffres du profil ou des statistiques en clair — retour explicite de Gary : <b>les chiffres sont noirs en clair, blancs en sombre</b>, l'accent ne sert qu'aux icônes et aux courbes.</li><li>Couvrir plus d'environ 10 % de la surface visible.</li><li>Être remplacé par l'olive #425500 là où la marque doit se voir (logo, titres).</li></ul></div>
+</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>02 · Contrastes</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">03 · Typographie</div><h1>Deux familles,<br>deux rôles</h1><div class="rule"></div>
+<div class="cols">
+<div class="card"><p class="spec">TITRES ET CHIFFRES</p><p style="font-family:Barlow;font-size:34pt;line-height:1">BARLOW CONDENSED 800</p><p>Condensée, massive, sportive. Titres d'écran, nom de programme, durée, chrono, répétitions. Italique réservée au logo.</p></div>
+<div class="card"><p class="spec">TEXTE COURANT</p><p style="font-size:24pt;font-weight:650;line-height:1.15">Inter variable</p><p>Neutre et très lisible en petite taille. Corps de texte, listes, boutons, métadonnées. Graisses utilisées : 450 à 800.</p></div>
+</div>
+<h2>Échelle (état actuel du code)</h2>
+<table>
+<tr><th>Rôle</th><th>Police</th><th>Taille</th><th>Exemple</th></tr>
+<tr><td>Chrono / répétitions (player)</td><td>Barlow 800</td><td>64–108 px, fluide</td><td><span style="font-family:Barlow;font-size:22pt">×9 · 00:42</span></td></tr>
+<tr><td>Durée de la séance (accueil)</td><td>Barlow 800</td><td>64 px</td><td><span style="font-family:Barlow;font-size:22pt">20 min</span></td></tr>
+<tr><td>Titre d'écran</td><td>Barlow 800</td><td>32 px</td><td><span style="font-family:Barlow;font-size:18pt">Aujourd'hui</span></td></tr>
+<tr><td>Titre de section / carte</td><td>Barlow 800</td><td>28 / 18 px</td><td><span style="font-family:Barlow;font-size:15pt">Mes maximums</span></td></tr>
+<tr><td>Corps</td><td>Inter</td><td>16 px, interligne 1,5</td><td>Corps entier et cardio</td></tr>
+<tr><td>Secondaire</td><td>Inter</td><td>14 px</td><td><small>Sans matériel · Maison</small></td></tr>
+<tr><td>Labels</td><td>Inter 700 capitales</td><td>13 px, +0,08 em</td><td><small style="letter-spacing:.08em">POLYVALENCE · 12 SÉANCES</small></td></tr>
+</table>
+<ul>
+<li><b>Chiffres tabulaires partout</b> (<code>font-variant-numeric: tabular-nums</code> déjà global) : le chrono ne saute pas, les colonnes de statistiques s'alignent. À conserver, c'est un point fort.</li>
+<li>Capitales réservées aux labels courts et aux CTA. Jamais de phrase entière en capitales.</li>
+<li>Plancher de lisibilité : aucun texte utile sous 13 px. Les libellés de navigation descendent à 11 px sur petit écran (<code>clamp</code>) — acceptable pour 3 onglets connus, à ne pas généraliser.</li>
+<li>Les deux polices sont embarquées localement (Fontsource) : aucun appel réseau, cohérent avec le 100 % hors-ligne.</li>
+</ul>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>03 · Typographie</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">04 · Grille et formes</div><h1>Espacements,<br>rayons, icônes</h1><div class="rule"></div>
+<table>
+<tr><th>Élément</th><th>Valeur actuelle</th><th>Appréciation</th></tr>
+<tr><td>Marges d'écran</td><td>20 px</td><td>Bon. Largeur max du contenu 520 px, centré.</td></tr>
+<tr><td>Grille d'espacement</td><td>Multiples de 4 ; écarts 8 / 12 / 16 px</td><td>Cohérent. À formaliser en tokens <code>--space-*</code>.</td></tr>
+<tr><td>Rayons</td><td>Cartes 20 px, boutons 16 px, segments et pastilles 24–28 px, champs 14 px, vignettes 8–16 px</td><td>Langage « pilule » assumé pour tout ce qui se touche. Cohérent.</td></tr>
+<tr><td>Élévation</td><td>Bordures 1 px, pas d'ombres, sauf menus déroulants</td><td>Bon choix mobile. En clair, les cartes blanches sur fond #F7F7F4 ont besoin de leur bordure pour se détacher — elle existe.</td></tr>
+<tr><td>Motif de fond</td><td>Lignes de champ + éclair en masque SVG, opacité 8–10 %</td><td>Signature discrète en sombre. En clair, même opacité sur fond quasi blanc : le motif devient gris sale par endroits (visible sur la capture de Gary). Réduire à 4–5 % en clair ou teinter en volt très pâle.</td></tr>
+<tr><td>Iconographie</td><td>Lucide, trait 1,8 px, outline</td><td>Cohérent, aucun emoji d'interface. Taille 20–24 px, 15 px dans le calendrier (limite basse).</td></tr>
+<tr><td>Cibles tactiles</td><td>Boutons ≥ 48 px, navigation 60 px, calendrier 50 px</td><td>Conforme aux recommandations Android (48 dp). Exceptions : filtres bibliothèque 44 px, ajustements durée 44 px — à remonter à 48.</td></tr>
+</table>
+<h2>Hiérarchie visuelle</h2>
+<p>Chaque écran suit le même ordre : date ou contexte en label, titre Barlow, une carte ou une liste, une action primaire volt en bas ou dans la carte. C'est lisible et prévisible. Le risque actuel n'est pas la hiérarchie, c'est la <b>densité des écrans de gestion</b> (Bibliothèque, Programme) où segments, filtres, recherche et listes se cumulent — traité dans l'audit écran par écran.</p>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>04 · Grille</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">05 · Composants</div><h1>Le système<br>de composants</h1><div class="rule"></div>
+<h3>Boutons</h3>
+<p><span class="btn primary">Préparer ma séance →</span>&nbsp; <span class="btn secondary">Séance libre</span>&nbsp; <span class="btn ghostb">Passer cet exercice</span></p>
+<table>
+<tr><th>Type</th><th>Style</th><th>Règle clair / sombre</th></tr>
+<tr><td>Primaire</td><td>Fond volt, texte noir, capitales, 56 px min</td><td>Identique dans les deux thèmes. Un seul par écran.</td></tr>
+<tr><td>Secondaire</td><td>Fond <code>--surface-2</code>, bordure</td><td>Segue les tokens, correct dans les deux thèmes.</td></tr>
+<tr><td>Fantôme</td><td>Texte seul, muted</td><td>Actions tertiaires et destructives discrètes (danger en rouge décliné par thème).</td></tr>
+<tr><td>Pressé</td><td>Échelle 0,98 + assombrissement 12 %</td><td>Feedback immédiat, bon. Désactivé : opacité 40 %.</td></tr>
+</table>
+<h3>Cartes et pastilles</h3>
+<div class="cols">
+<div class="card dark"><p class="spec" style="color:#9c9ca3">CARTE SÉANCE — SOMBRE</p><p style="font-family:Barlow;font-size:22pt;color:#c1ed32">Cardio-training</p><p>20 min · Corps entier et cardio</p></div>
+<div class="card"><p class="spec">CARTE SÉANCE — CLAIR (PROPOSÉ)</p><p style="font-family:Barlow;font-size:22pt">Cardio-training</p><p>20 min · Corps entier et cardio</p><p class="spec">Fond blanc, titre noir, durée noire, bouton volt. Ou bloc noir assumé comme « carte marque » — mais alors la pastille Série et le logo suivent la même logique, et c'est un choix écrit, pas un oubli.</p></div>
+</div>
+<p style="margin-top:4mm"><span class="pill" style="background:#1e1e21;color:#fff">⚡ Série · 0 jour</span> <small>actuel, dans les deux thèmes</small>&nbsp;&nbsp;<span class="pill" style="background:#efefeb;border:1px solid #d6d6d0">⚡ Série · 0 jour</span> <small>proposé en clair</small></p>
+<h3>Segments, listes, champs, navigation</h3>
+<ul>
+<li><b>Segments</b> (Semaine / Calendrier / À venir) : fond <code>--surface-2</code>, actif en volt texte noir. Lisible dans les deux thèmes. Le problème n'est pas visuel mais fonctionnel : « À venir » fait doublon, Gary demande son retrait.</li>
+<li><b>Listes d'exercices</b> : miniature 16:9 de 64×36, nom, matériel, chevron. Propre depuis la 0.9.2. Les exercices sans animation montrent un placeholder haltère — à remplacer par un fond uni + initiale, moins « cassé ».</li>
+<li><b>Champs</b> : fond <code>--surface-2</code>, rayon 14 px, placeholder muted renforcé en 0.9.2. Focus visible par contour accent — bon.</li>
+<li><b>Navigation basse</b> : 3 onglets, fond translucide flouté, actif en accent. En clair, l'actif olive #425500 est lisible mais terne ; passer l'icône active en noir avec un point ou un fond volt pâle serait plus « marque ».</li>
+<li><b>États sélectionnés</b> : bordure accent + fond teinté 6 %. En clair la teinte olive grise le fond ; préférer une teinte volt (#B9DF36 à 18 %) avec bordure noire.</li>
+</ul>
+<div class="callout warn"><b>Boutons photo de profil :</b> « Changer la photo » et « Retirer la photo » sont des boutons pleine largeur de 48 px, au même niveau visuel que les actions principales. Retour de Gary : trop gros. Proposition : une rangée compacte sous l'avatar — « Prendre une photo », « Choisir », « Retirer » en boutons fantômes 40 px — plus recadrage après choix (voir plan d'action).</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>05 · Composants</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">06 · Audit écran par écran</div><h1>Aujourd'hui<br>&amp; Programme</h1><div class="rule"></div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-01-aujourdhui.png"><figcaption>Clair</figcaption></figure><figure><img src="assets/sombre-01-aujourdhui.png"><figcaption>Sombre</figcaption></figure></div></div>
+<div><h3>Aujourd'hui</h3>
+<p><span class="ok">Fort :</span> une décision, une carte, une action. Durée énorme, lisible à bout de bras.</p>
+<p><span class="ko">Problème (Gary) :</span> en clair, la carte séance et la pastille Série restent noires ; le logo vire olive. L'écran clair ressemble à un écran sombre posé sur fond blanc.</p>
+<p><b>Recommandation :</b> carte et pastille en tokens de surface en clair (ou bloc marque assumé partout), logo variante cartouche, motif de fond atténué.</p></div>
+</div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-02-semaine.png"><figcaption>Semaine · clair</figcaption></figure><figure><img src="assets/sombre-03-calendrier.png"><figcaption>Calendrier · sombre</figcaption></figure></div></div>
+<div><h3>Programme — Semaine / Calendrier / À venir / Historique</h3>
+<p><span class="ok">Fort :</span> semaine lisible, jour courant surligné, calendrier avec légende d'états claire.</p>
+<p><span class="ko">Problème (Gary) :</span> « À venir » doublonne Semaine + Calendrier. Trois segments + Historique pour une même information temporelle.</p>
+<p><b>Recommandation :</b> retirer « À venir » (décidé), garder Semaine / Calendrier, Historique en accès secondaire. Les jours terminés du calendrier en accent olive en clair : passer en noir gras + coche volt sur fond pâle.</p></div>
+</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>06 · Audit</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">06 · Audit écran par écran</div><h1>Bibliothèque</h1><div class="rule"></div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-06-exercices.png"><figcaption>Exercices · clair</figcaption></figure><figure><img src="assets/sombre-10-programmes.png"><figcaption>Programmes · sombre</figcaption></figure></div></div>
+<div><h3>Exercices et programmes</h3>
+<p><span class="ok">Fort :</span> miniatures 16:9 nettes depuis la 0.9.2, catégories dépliables, noms de programmes classiques qui disent leur contenu, recherche + filtres.</p>
+<p><span class="ko">Problèmes :</span> densité élevée (segments + recherche + 2 filtres + grille/liste + tout replier) ; placeholder haltère pour les exercices sans animation, qui se lit comme une image cassée ; filtres à 44 px de hauteur, sous la cible recommandée.</p>
+<p><b>Recommandations :</b> placeholder neutre (fond <code>--surface-2</code> + icône discrète), filtres à 48 px, envisager de fusionner « Tout replier » dans l'en-tête de section. Le reste est sain.</p></div>
+</div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-11-detail-programme.png"><figcaption>Détail programme · clair</figcaption></figure><figure><img src="assets/sombre-08-pompes.png"><figcaption>Fiche exercice · sombre</figcaption></figure></div></div>
+<div><h3>Détail programme et fiche exercice</h3>
+<p><span class="ok">Fort :</span> les 3 séances du programme visibles d'un coup, phase et progression explicites, animation 16:9 sans crop, corps entier dans le cadre.</p>
+<p><span class="ko">Problème :</span> en clair, la séance sélectionnée est bordée d'olive sur fond grisâtre ; la hiérarchie « c'est celle-ci la prochaine » pourrait être plus franche (bordure noire, badge volt).</p>
+<p><b>Recommandation :</b> état sélectionné en clair = bordure 2 px noire + fond volt pâle. Même règle partout (choix d'onboarding, durée, douleur).</p></div>
+</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>06 · Audit</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">06 · Audit écran par écran</div><h1>Préparation<br>&amp; séance</h1><div class="rule"></div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-17-duree.png"><figcaption>Durée · clair</figcaption></figure><figure><img src="assets/sombre-19-preparation.png"><figcaption>Récapitulatif · sombre</figcaption></figure></div></div>
+<div><h3>Préparation (durée, douleur, récapitulatif)</h3>
+<p><span class="ok">Fort :</span> parcours en 3 étapes numérotées, roue de durée agréable, récapitulatif éditable avant de commencer, action primaire toujours visible en bas.</p>
+<p><span class="ko">Problèmes :</span> boutons d'ajustement ± à 44 px ; valeur de durée sélectionnée en olive en clair, moins « électrique » que le volt du sombre.</p>
+<p><b>Recommandations :</b> cibles à 48 px ; valeur sélectionnée noire très grasse sur fond volt pâle en clair, volt en sombre.</p></div>
+</div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-20-lecteur.png"><figcaption>Player · clair</figcaption></figure><figure><img src="assets/sombre-20-lecteur.png"><figcaption>Player · sombre</figcaption></figure></div></div>
+<div><h3>Player de séance</h3>
+<p><span class="ok">Fort :</span> c'est l'écran le plus abouti. Animation 16:9, répétitions géantes tabulaires, prochain exercice annoncé, tap pour valider, rien d'autre. En sombre, le ×9 volt sur noir est la signature de l'app.</p>
+<p><span class="ko">Problème :</span> en clair, le compteur passe en olive — l'écran perd son énergie au moment où elle compte le plus, pendant l'effort.</p>
+<p><b>Recommandation :</b> en clair, compteur noir sur pastille volt, ou noir seul en très grand. Jamais d'olive pour le chiffre central. Tester aussi le player en clair sous forte luminosité : c'est là que le thème clair sert vraiment.</p></div>
+</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>06 · Audit</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">06 · Audit écran par écran</div><h1>Profil, statistiques,<br>réglages</h1><div class="rule"></div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-14-profil.png"><figcaption>Profil · clair</figcaption></figure><figure><img src="assets/sombre-16-graphe.png"><figcaption>Graphe · sombre</figcaption></figure></div></div>
+<div><h3>Profil et statistiques</h3>
+<p><span class="ok">Fort :</span> maximums alignés en chiffres tabulaires, graphe avec axes gradués et points reliés, bascule Résumé / Graphe claire.</p>
+<p><span class="ko">Problèmes (Gary) :</span> chiffres des maximums et totaux en vert olive en clair, « dégueux » selon ses mots — ils doivent être noirs. Boutons photo trop gros, pas de recadrage, pas de prise de photo directe.</p>
+<p><b>Recommandations :</b> chiffres en <code>--text</code> dans les deux thèmes, accent réservé aux icônes et à la courbe ; rangée d'actions photo compacte + recadrage + appareil photo (plan d'action).</p></div>
+</div>
+<div class="audit">
+<div><div class="shots"><figure><img src="assets/clair-12-reglages.png"><figcaption>Réglages · clair</figcaption></figure><figure><img src="assets/sombre-15-statistiques.png"><figcaption>Résumé · sombre</figcaption></figure></div></div>
+<div><h3>Réglages</h3>
+<p><span class="ok">Fort :</span> liste sobre, thème actif identifiable, version et mise à jour accessibles, réinitialisation séparée.</p>
+<p><span class="ko">Problème :</span> aucun bloquant. C'est l'écran où le mode clair fonctionne le mieux, parce qu'il n'utilise que des tokens de surface et de texte — la preuve que le système de tokens est bon quand il est suivi.</p>
+<p><b>Recommandation :</b> aucun changement, sinon tokeniser les couleurs sémantiques en dur.</p></div>
+</div>
+<div class="callout"><b>Synthèse de l'audit :</b> aucun écran n'est à refaire. Tous les problèmes relevés viennent de trois causes : des couleurs en dur qui ignorent le thème (carte séance, pastille Série), le token <code>--accent</code> qui vire olive en clair là où la marque devrait parler (logo, chiffres, compteur), et quelques cibles tactiles à 44 px. Trois causes, trois correctifs, un thème clair cohérent.</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>06 · Audit</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">07 · Animations d'exercices</div><h1>Le personnage<br>est la marque</h1><div class="rule"></div>
+<div class="cols">
+<div><img src="assets/reference-pont-fessier.png" style="width:100%;height:52mm;object-fit:cover;border-radius:4mm"><p class="spec">Référence personnage validée par Gary : le mec du pont fessier — gabarit, proportions, tenue noire. À corriger : il est pieds nus, les chaussures sont désormais obligatoires.</p></div>
+<div>
+<h3>Direction artistique</h3>
+<ul>
+<li>Personnage 3D réaliste, musculature athlétique sans excès, <b>noir et blanc doux</b>, contraste adouci.</li>
+<li>Tenue constante : t-shirt noir, short noir, <b>chaussures de sport noires partout</b> (décidé le 30/12).</li>
+<li>Vue parfaitement de côté, ou de face/dos quand l'exercice l'exige. Jamais de trois-quarts par défaut.</li>
+<li>Cadrage large, caméra à hauteur d'yeux, corps entier toujours dans le champ, marges confortables.</li>
+<li>Fond studio gris foncé uni, lumière douce. Le cadre 16:9 sombre est assumé dans les deux thèmes.</li>
+</ul>
+<h3>Spécifications techniques</h3>
+<ul>
+<li>Format <b>16:9 sans crop</b>, WebP animé 854×480, 12 images/s, débruité, qualité 85 (recette validée sur les pompes).</li>
+<li><b>Boucle propre</b> : coupe au point de retour à la position de départ, raccord invisible. C'est le critère d'acceptation posé par Gary pour la génération Google Flow.</li>
+<li>Production : Google Flow validé le 30/12 (test pompes sur genoux, personnage cohérent avec la référence, chaussures présentes du premier coup), image de référence + prompt cadre à chaque génération.</li>
+</ul>
+</div>
+</div>
+<h3>État et cohérence</h3>
+<p>14 exercices animés sur 40. Incohérences connues à régénérer : <b>dead bug, pont fessier, pompes sur genoux, planche</b> (pieds nus) ; pompes sur genoux aussi pour les proportions. Les 26 restantes se produisent par lots, avec la même référence et le même prompt cadre, et passent le contrôle visuel avant intégration : chaussures, proportions, vue, marges, boucle.</p>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>07 · Animations</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">08 · Accessibilité</div><h1>Lisible,<br>touchable, clair</h1><div class="rule"></div>
+<table>
+<tr><th>Critère</th><th>État</th><th>Action</th></tr>
+<tr><td>Contraste du texte</td><td>17–18:1 pour le texte principal, 6,5–7,3:1 pour le secondaire</td><td><span class="ok">Conforme AA/AAA.</span> Maintenir : aucun nouveau texte sous 4,5:1.</td></tr>
+<tr><td>Volt sur clair</td><td>1,4:1 en texte</td><td><span class="ko">Interdit en texte.</span> Fond uniquement, texte noir dessus (12,9:1).</td></tr>
+<tr><td>Cibles tactiles</td><td>48 px en général ; filtres et ajustements à 44 px</td><td>Remonter les exceptions à 48 px.</td></tr>
+<tr><td>Lisibilité pendant l'effort</td><td>Compteur 64–108 px tabulaire, tap plein écran</td><td><span class="ok">Point fort.</span> Compteur noir ou sur volt en clair, jamais olive.</td></tr>
+<tr><td>Focus clavier</td><td>Contour accent visible</td><td>Conserver ; vérifier sur fond volt (contour noir).</td></tr>
+<tr><td>Mouvement réduit</td><td><code>prefers-reduced-motion</code> respecté</td><td><span class="ok">Conforme.</span> Étendre aux animations d'exercices : image fixe si réduit.</td></tr>
+<tr><td>Thèmes</td><td>Clair et sombre, choix dans les réglages</td><td>Ajouter « Système » comme troisième option quand le clair sera corrigé.</td></tr>
+<tr><td>Taille de texte système</td><td>Tailles en px fixes</td><td>Tester à 130 % de police Android : les listes et segments doivent tenir sans tronquer.</td></tr>
+</table>
+<p>Le mode clair n'est pas qu'une préférence esthétique : en extérieur ou en salle lumineuse, c'est le thème lisible. Le corriger, c'est aussi un correctif d'accessibilité.</p>
+
+<div class="kicker" style="margin-top:8mm">09 · Motion</div><h1 style="font-size:24pt">Rapide, pas animé</h1><div class="rule"></div>
+<ul>
+<li>Transitions d'écran : fondu + montée de 6 px, <b>160 ms</b>, ease-out. L'app semble rapide, jamais décorative.</li>
+<li>Retour tactile : échelle 0,98 au pressé, 150 ms. Validation d'exercice et fin de séance : un seul moment d'accent, bref (200–250 ms).</li>
+<li>Compte à rebours 3-2-1 visuel et sonore au lancement, dernier bip différent, désactivable.</li>
+<li>Progression de séance : barre volt qui avance en continu (transition 850 ms linéaire), sans à-coups.</li>
+<li>Interdits : rebonds, parallaxe, animations d'attente ludiques, tout ce qui retarde l'action. Respect de <code>prefers-reduced-motion</code> partout.</li>
+</ul>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>08–09 · Accessibilité, motion</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">10 · Voix et libellés</div><h1>Des noms qui disent<br>leur contenu</h1><div class="rule"></div>
+<p>La voix HYVOLT est celle d'un coach qui respecte ton temps : français, tutoiement, phrases courtes, une idée par phrase, chiffres factuels.</p>
+<div class="cols">
+<div class="card"><h3>On écrit</h3><ul><li>« Cardio-training », « Endurance musculaire », « Récupération active » — le nom dit la séance.</li><li>« Préparer ma séance », « Touche pour valider », « Passer cet exercice » — le bouton dit l'action.</li><li>« Série · 0 jour », « 20 min », « ×9 » — le chiffre d'abord.</li><li>Erreurs humaines : cause probable + action, jamais de code brut.</li></ul></div>
+<div class="card"><h3>On n'écrit pas</h3><ul><li>Noms poétiques ou mythologiques (« Pas de brume », noms nordiques) — essayés, rejetés par Gary.</li><li>Phrases bateau d'encouragement, superlatifs gratuits.</li><li>Synonymes décoratifs : le vocabulaire est fixe — séance, programme, exercice, série, répétitions, repos.</li><li>Anglicismes quand le français dit la même chose.</li></ul></div>
+</div>
+<h3>Micro-règles</h3>
+<ul>
+<li>Accord des unités : « 0 jour », « 1 jour », « 2 jours » (corrigé en 0.9.2, à verrouiller par un test).</li>
+<li>Durées : « 20 min », « 00:55 », « 3:25:20 » — format constant par contexte, chiffres tabulaires.</li>
+<li>Encouragement sobre et mérité : record battu, série tenue, programme terminé. Rien pour +2 répétitions.</li>
+<li>Anglais : même sobriété, mêmes noms de programmes traduits par le contenu, pas mot à mot poétique.</li>
+</ul>
+<div class="callout">Test simple pour tout nouveau libellé : si l'utilisateur doit demander « ça veut dire quoi ? », le libellé est raté. C'est arrivé avec la phase « Repères », renommée « Découverte » — la règle vient de là.</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>10 · Voix</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">11 · Plan d'action</div><h1>Priorités</h1><div class="rule"></div>
+<h3><span class="tag red">Immédiat</span> — prochaine version</h3>
+<table>
+<tr><th>#</th><th>Correctif</th><th>Effort</th></tr>
+<tr><td>1</td><td><b>Mode clair cohérent</b> : carte séance et pastille Série en tokens de surface (ou bloc marque assumé), motif de fond atténué en clair.</td><td>Faible</td></tr>
+<tr><td>2</td><td><b>Logo clair</b> : variante cartouche noir (ou contour, au choix de Gary), fin du V olive.</td><td>Faible</td></tr>
+<tr><td>3</td><td><b>Chiffres noirs en clair</b> : maximums, totaux, compteur du player en <code>--text</code> ; séparer <code>--brand</code> et <code>--accent-text</code>.</td><td>Faible</td></tr>
+<tr><td>4</td><td><b>Retrait de « À venir »</b> dans Programme (décidé par Gary).</td><td>Faible</td></tr>
+<tr><td>5</td><td><b>Photo de profil</b> : actions compactes, recadrage après choix, prise de photo directe.</td><td>Moyen</td></tr>
+<tr><td>6</td><td><b>Cibles tactiles</b> : filtres et ajustements de durée de 44 à 48 px.</td><td>Faible</td></tr>
+</table>
+<h3><span class="tag light">Court terme</span></h3>
+<table>
+<tr><th>#</th><th>Chantier</th><th>Effort</th></tr>
+<tr><td>7</td><td>Régénérer les 4 animations pieds nus via Google Flow (référence pont fessier, chaussures, boucle vérifiée), puis les 26 restantes par lots.</td><td>Moyen, étalé</td></tr>
+<tr><td>8</td><td>État sélectionné en clair : bordure noire + fond volt pâle, partout.</td><td>Faible</td></tr>
+<tr><td>9</td><td>Placeholder d'exercice sans animation neutre, fini l'haltère « image cassée ».</td><td>Faible</td></tr>
+<tr><td>10</td><td>Tokeniser les couleurs sémantiques en dur (danger, modifié, fond animations).</td><td>Faible</td></tr>
+<tr><td>11</td><td>Thème « Système » en plus de clair/sombre.</td><td>Faible</td></tr>
+</table>
+<h3><span class="tag light">Plus tard</span></h3>
+<table>
+<tr><th>#</th><th>Chantier</th><th>Effort</th></tr>
+<tr><td>12</td><td>Icône d'app et déclinaisons logo formalisées (V seul, monochrome, favicon).</td><td>Faible</td></tr>
+<tr><td>13</td><td>Test police système à 130 % et correctifs de troncature.</td><td>Moyen</td></tr>
+<tr><td>14</td><td>Image fixe des animations si mouvement réduit activé.</td><td>Faible</td></tr>
+<tr><td>15</td><td>Contrôle visuel automatisé intégré à chaque release (déjà outillé, à rendre systématique clair + sombre).</td><td>En cours</td></tr>
+</table>
+<p><small>Effort : faible = quelques heures, CSS ou ajustement local ; moyen = une demi-journée à deux jours avec tests et contrôle visuel. Aucun item ne demande de refonte d'écran.</small></p>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>11 · Plan d'action</span></div>
+</section>
+
+<section class="page">
+<div class="kicker">Annexe A</div><h1>Tokens prêts<br>à implémenter</h1><div class="rule"></div>
+<p>Proposition qui corrige les trois causes identifiées sans changer l'identité sombre. Changements par rapport au code actuel : séparation <code>--brand</code> / <code>--accent-text</code>, chiffres en <code>--text</code>, surfaces de la carte séance et de la pastille Série tokenisées, sémantiques tokenisées.</p>
+<table>
+<tr><th>Token</th><th>Sombre</th><th>Clair</th><th>Usage</th></tr>
+<tr><td><code>--bg</code></td><td>#0A0A0B</td><td>#F7F7F4</td><td>Fond</td></tr>
+<tr><td><code>--surface</code></td><td>#141416</td><td>#FFFFFF</td><td>Cartes, dont carte séance</td></tr>
+<tr><td><code>--surface-2</code></td><td>#1E1E21</td><td>#EFEFEB</td><td>Champs, segments, pastille Série</td></tr>
+<tr><td><code>--border</code></td><td>#2A2A2E</td><td>#D6D6D0</td><td>Bordures</td></tr>
+<tr><td><code>--text</code></td><td>#F5F5F2</td><td>#111111</td><td>Texte et <b>tous les chiffres</b></td></tr>
+<tr><td><code>--text-muted</code></td><td>#9C9CA3</td><td>#59595D</td><td>Secondaire</td></tr>
+<tr><td><code>--brand</code></td><td>#C1ED32</td><td>#B9DF36</td><td>Volt signature : fonds, progression, sélection. <b>Jamais en texte sur clair</b></td></tr>
+<tr><td><code>--brand-soft</code></td><td>volt 10 %</td><td>volt 18 %</td><td>Fonds d'état sélectionné</td></tr>
+<tr><td><code>--accent-text</code></td><td>#C1ED32</td><td>#425500</td><td>Petits textes/icônes accentués lisibles. Ni logo, ni chiffres</td></tr>
+<tr><td><code>--on-brand</code></td><td>#0A0A0B</td><td>#0A0A0B</td><td>Texte sur volt</td></tr>
+<tr><td><code>--danger</code></td><td>#FF8585</td><td>#A12020</td><td>Suppression, erreurs</td></tr>
+<tr><td><code>--changed</code></td><td>#77BAFF</td><td>#1756A3</td><td>Élément modifié du planning</td></tr>
+<tr><td><code>--media-bg</code></td><td>#2A2A2A</td><td>#2A2A2A</td><td>Cadre des animations, assumé</td></tr>
+</table>
+<h3>Règles d'application</h3>
+<ul>
+<li><code>.brand span</code> (le V) : <code>--brand</code> sur fond sombre ou cartouche noir ; jamais <code>--accent-text</code>.</li>
+<li><code>.maximum dd</code>, <code>.totals b</code>, <code>.focus b</code> : <code>--text</code>. En clair, le compteur du player peut recevoir un fond <code>--brand</code> en pastille.</li>
+<li><code>.scheduled</code> et <code>.streak</code> : supprimer les couleurs en dur, utiliser <code>--surface</code> / <code>--surface-2</code> et <code>--text</code> — sauf décision explicite « bloc marque noir » consignée ici.</li>
+<li>États sélectionnés en clair : bordure <code>--text</code> 2 px + fond <code>--brand-soft</code>.</li>
+</ul>
+<div class="callout"><b>Ce document vit :</b> chaque décision DA/UX de Gary s'y consigne avec sa date. V1.0, 30/12/2026, base 0.9.2-alpha.9.</div>
+<div class="foot"><span>HYVOLT — DA &amp; UX/UI</span><span>Annexe A · Tokens</span></div>
+</section>
+
+</body></html>

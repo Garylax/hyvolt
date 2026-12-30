@@ -29,7 +29,7 @@ import {
 } from './circuit'
 import {
   type Context,
-  Back,
+  PageHeader,
   Segments,
   Select,
   Avoid,
@@ -177,10 +177,6 @@ export function Prepare({
   )
   const summary = (
     <section className="stack">
-      <small>
-        {workout.track.name[l]} · {workout.phase.name[l]} · {workout.index + 1}/
-        {workout.length}
-      </small>
       <p>{workout.track.description[l]}</p>
       <p>{workout.session.cue[l]}</p>
       {!!p.progress && (
@@ -219,16 +215,25 @@ export function Prepare({
       )}
     </section>
   )
+  function screenTitle() {
+    if (!stage) return t('Durée de la séance', 'Workout duration')
+    if (stage === 1) return t('Une douleur aujourd’hui ?', 'Any pain today?')
+    if (screen === 'picker') return t('Ajouter un exercice', 'Add exercise')
+    if (screen === 'name') return t('Sauvegarder le programme', 'Save program')
+    if (custom) return o.name?.trim() || t('Mon circuit', 'My circuit')
+    if (item) return t('Remplacer ', 'Replace ') + item.name[l]
+    if (draft) return t('Éditer le programme', 'Edit plan')
+    return programName
+  }
   return (
     <>
-      <header>
-        <Back t={t} onClick={back} />
+      <PageHeader t={t} back={back} title={screenTitle()}>
         {custom && (
           <button className="ghost cancel" onClick={leave}>
             {t('Annuler', 'Cancel')}
           </button>
         )}
-      </header>
+      </PageHeader>
       <div
         className="stack content"
         key={[stage, screen, !!draft, slot].join('-')}
@@ -239,7 +244,6 @@ export function Prepare({
         </small>
         {stage === 0 ? (
           <>
-            <h1>{t('Durée de la séance', 'Workout duration')}</h1>
             {(!custom || o.program) && <h2>{programName}</h2>}
             <section className="stack">
               <div className={o.minutes !== options.minutes ? 'changed' : ''}>
@@ -292,7 +296,6 @@ export function Prepare({
           </>
         ) : stage === 1 ? (
           <>
-            <h1>{t('Une douleur aujourd’hui ?', 'Any pain today?')}</h1>
             <Segments
               items={[t('Non', 'No'), t('Oui', 'Yes')]}
               value={pain}
@@ -318,7 +321,6 @@ export function Prepare({
           </>
         ) : screen === 'picker' ? (
           <>
-            <h1>{t('Ajouter un exercice', 'Add exercise')}</h1>
             <ExerciseList
               l={l}
               t={t}
@@ -337,7 +339,6 @@ export function Prepare({
           </>
         ) : screen === 'name' ? (
           <>
-            <h1>{t('Sauvegarder le programme', 'Save program')}</h1>
             <label>
               {t('Nom du programme', 'Program name')}
               <input
@@ -388,7 +389,6 @@ export function Prepare({
           </>
         ) : custom ? (
           <>
-            <h1>{o.name?.trim() || t('Mon circuit', 'My circuit')}</h1>
             {saved && (
               <p role="status">{t('Programme sauvegardé', 'Program saved')}</p>
             )}
@@ -438,10 +438,6 @@ export function Prepare({
           </>
         ) : item ? (
           <>
-            <h1>
-              {t('Remplacer ', 'Replace ')}
-              {item.name[l]}
-            </h1>
             <p>
               {t(
                 'Suggestions pour la même zone',
@@ -456,6 +452,7 @@ export function Prepare({
                   onClick={() => {
                     swap({ ...draft, [slot!]: e })
                     select(undefined)
+                    window.scrollTo(0, 0)
                   }}
                 >
                   {e.name[l]}
@@ -464,7 +461,6 @@ export function Prepare({
           </>
         ) : draft ? (
           <>
-            <h1>{t('Éditer le programme', 'Edit plan')}</h1>
             {first.map((s) => {
               const canSwap = available.some(
                 (e) => e !== s.ex && e.zone === s.ex!.zone,
@@ -499,7 +495,6 @@ export function Prepare({
           </>
         ) : playable ? (
           <>
-            <h1>{programName}</h1>
             {phases}
             {summary}
             <button

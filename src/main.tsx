@@ -28,8 +28,8 @@ import {
 } from './storage'
 import { optionsFor, done, resting, type Profile, type Options } from './engine'
 import { Player, type Result } from './Player'
-import { Back, clock, two } from './ui'
-import { goals, savedName, trackById, workoutFor } from './programs'
+import { PageHeader, clock, two } from './ui'
+import { trackLabel, savedName, trackById, workoutFor } from './programs'
 import {
   dateKey,
   nextMonth,
@@ -49,6 +49,7 @@ import { useAndroidUpdate } from './Update'
 import { SettingsMenu, Reminders } from './Settings'
 import { enableSound, remind } from './native'
 import '@fontsource/barlow-condensed/latin-800.css'
+import '@fontsource/barlow-condensed/latin-900.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 function App() {
@@ -273,6 +274,12 @@ function App() {
   }
   const settings = t('Réglages', 'Settings')
   const profileTitle = t('Mon profil', 'My profile')
+  const pageTitles: Record<string, string> = {
+    account: profileTitle,
+    settings,
+    reminders: t('Modifier mes rappels', 'Edit reminders'),
+    free: t('Séance libre', 'Free workout'),
+  }
   if (screen) return screen
   return (
     <main>
@@ -340,24 +347,25 @@ function App() {
         />
       ) : (
         <>
-          <header>
-            {(page || detail) && <Back t={t} onClick={back} />}
-            {!ready ? (
-              <div className="row">
-                <button
-                  className="ghost"
-                  aria-label={t('Thème', 'Theme')}
-                  onClick={() => change({ theme: light ? 1 : 0 })}
-                >
-                  {light ? <Moon /> : <Sun />}
-                </button>
-                <button className="lang" onClick={() => change({ l: 1 - l })}>
-                  {l ? 'FR' : 'EN'}
-                </button>
+          {(!ready || (tab === 0 && !page)) && (
+            <header className="masthead">
+              <div className="brand">
+                HY<span>V</span>OLT
               </div>
-            ) : (
-              !page &&
-              !detail && (
+              {!ready ? (
+                <div className="row">
+                  <button
+                    className="ghost"
+                    aria-label={t('Thème', 'Theme')}
+                    onClick={() => change({ theme: light ? 1 : 0 })}
+                  >
+                    {light ? <Moon /> : <Sun />}
+                  </button>
+                  <button className="lang" onClick={() => change({ l: 1 - l })}>
+                    {l ? 'FR' : 'EN'}
+                  </button>
+                </div>
+              ) : (
                 <div className="row">
                   <button
                     className="ghost"
@@ -374,15 +382,16 @@ function App() {
                     <Settings />
                   </button>
                 </div>
-              )
-            )}
-          </header>
+              )}
+            </header>
+          )}
           {setup ? (
             <Setup
               {...ctx}
               p={draft}
               patch={(v) => edit({ ...draft, ...v })}
               editor={editor}
+              back={back}
               reminder={data.reminder}
               finish={(beginner, reminder) => {
                 const maxima = draft.maxima.map((v, i) =>
@@ -419,6 +428,9 @@ function App() {
                     'Reminders unavailable. Check permissions and retry.',
                   )}
                 </p>
+              )}
+              {pageTitles[page] && (
+                <PageHeader title={pageTitles[page]} t={t} back={back} />
               )}
               {page === 'free' ? (
                 <FreeWorkout {...ctx} {...programs} />
@@ -461,6 +473,18 @@ function App() {
                   dates={dates}
                   programs={data.programs}
                   launch={run ? undefined : launch}
+                  runNotice={
+                    run &&
+                    (done(run)
+                      ? t(
+                          'Bilan à compléter dans Aujourd’hui.',
+                          'Review pending in Today.',
+                        )
+                      : t(
+                          'Séance en pause dans Aujourd’hui.',
+                          'Workout paused in Today.',
+                        ))
+                  }
                   past={data.past}
                   history={history}
                   savePast={(past) => change({ past })}
@@ -516,7 +540,9 @@ function App() {
                       </small>
                       {activeTrack && (
                         <div>
-                          <small>{goals[activeTrack.goal].name[l]}</small>
+                          <span className="track-label">
+                            {trackLabel(activeTrack, l)}
+                          </span>
                           <p>
                             {savedName(run.options, l) || activeTrack.name[l]}
                           </p>
@@ -561,7 +587,9 @@ function App() {
                             <small>{p.places[d.place].name}</small>
                           )}
                           {single && (
-                            <small>{goals[single.track.goal].name[l]}</small>
+                            <span className="track-label">
+                              {trackLabel(single.track, l)}
+                            </span>
                           )}
                           <h2>{d.program?.name ?? single?.track.name[l]}</h2>
                           {single && <span>{single.session.name[l]}</span>}
@@ -614,13 +642,4 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById('root')!).render(
-  <>
-    <div className="masthead">
-      <div className="brand">
-        HY<span>V</span>OLT
-      </div>
-    </div>
-    <App />
-  </>,
-)
+createRoot(document.getElementById('root')!).render(<App />)
