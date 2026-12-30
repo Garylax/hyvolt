@@ -1,5 +1,5 @@
 import { catalog, type Exercise } from './catalog'
-import { pool, type Profile, type Step, type Options } from './engine'
+import { generate, pool, type Profile, type Step, type Options } from './engine'
 
 // Built-ins are keyed by their French name, personal exercises by their local ID.
 export const exerciseKey = (e: Exercise) => e.id ?? e.name[0]
@@ -17,6 +17,34 @@ export type Program = Circuit &
     stretch: boolean
   }
 export const empty: Circuit = { items: [], cycles: 3, rest: 20, between: 45 }
+
+export function validCircuit(c: Circuit) {
+  const seconds = (n: number) => Number.isInteger(n) && n >= 0 && n <= 600
+  return (
+    Number.isInteger(c.cycles) && c.cycles >= 1 && c.cycles <= 1000 &&
+    seconds(c.rest) && seconds(c.between) &&
+    Array.isArray(c.items) && c.items.length > 0 &&
+    c.items.every((i) => typeof i?.key === 'string' && i.key.length > 0 &&
+      seconds(i.amount) && i.amount > 0)
+  )
+}
+
+export function generateCircuit(p: Profile, o: Options): Circuit | undefined {
+  const steps = generate(p, o)
+  const round = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
+  if (!round.length) return
+  const rest = steps.find((s) => s.kind === 'rest')?.seconds ?? 0
+  const circuit = {
+    items: round.map((s) => ({
+      key: exerciseKey(s.ex!),
+      amount: s.reps || s.seconds,
+    })),
+    cycles: steps.filter((s) => s.kind === 'work' && s.slot === 0).length,
+    rest,
+    between: rest,
+  }
+  if (validCircuit(circuit)) return circuit
+}
 
 export function circuitPlan(p: Profile, o: Options, c: Circuit) {
   const all = [...p.custom, ...catalog]
@@ -38,7 +66,7 @@ export function circuitPlan(p: Profile, o: Options, c: Circuit) {
     extra * (Number(p.warm) + Number(p.stretch))
   const steps: Step[] = []
   if (
-    items.length &&
+    validCircuit(c) &&
     items.every((x) => x.valid) &&
     seconds <= o.minutes * 60
   ) {

@@ -1,9 +1,10 @@
-import { initial, done, type Profile, type Run } from './engine'
+import { initial, done, hasWork, type Profile, type Run } from './engine'
 import { savedName, savedTrack, trackById } from './programs'
 import type { Result } from './Player'
-import type { Program } from './circuit'
+import { validCircuit, type Program } from './circuit'
 import type { Reminder } from './native'
 import {
+  asDay,
   dateKey,
   nextMonth,
   offset,
@@ -52,6 +53,7 @@ export type Data = {
   programs: Program[]
 }
 export const key = 'hyvolt.v4'
+export const recoveryKey = key + '.recovery'
 // Keep the thumbnail out of the workout state saved on every timer tick.
 export const photoKey = 'hyvolt.photo'
 export function readPhoto() {
@@ -63,7 +65,14 @@ export function readPhoto() {
   }
 }
 export function resetData() {
-  for (const k of ['hyvolt.v1', 'hyvolt.v2', 'hyvolt.v3', photoKey, key])
+  for (const k of [
+    'hyvolt.v1',
+    'hyvolt.v2',
+    'hyvolt.v3',
+    photoKey,
+    recoveryKey,
+    key,
+  ])
     localStorage.removeItem(k)
   return fresh()
 }
@@ -91,7 +100,10 @@ function number(n: number, min: number, max: number) {
 }
 function validDate(s: string) {
   return (
-    /^\d{4}-\d\d-\d\d$/.test(s) && dateKey(offset(s)) === s && s >= '2000-01-01'
+    typeof s === 'string' &&
+    /^\d{4}-\d\d-\d\d$/.test(s) &&
+    dateKey(offset(s)) === s &&
+    s >= '2000-01-01'
   )
 }
 const pair = (x: string[]) =>
@@ -110,65 +122,79 @@ const exercise = (e: Exercise) =>
   (e.seconds === undefined || number(e.seconds, 1, 600))
 const time = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s)
 
-const validProgram = (x: Program) =>
-  typeof x.name === 'string' &&
+export const validProgram = (x: Program) =>
+  typeof x?.name === 'string' &&
+  x.name.trim().length > 0 &&
+  typeof x.location === 'string' &&
   typeof x.warm === 'boolean' &&
   typeof x.stretch === 'boolean' &&
   number(x.zone, -1, 5) &&
   number(x.minutes, 1, 180) &&
   number(x.intensity, 0, 2) &&
-  number(x.cycles, 1, 1000) &&
-  number(x.rest, 0, 600) &&
-  number(x.between, 0, 600) &&
-  x.items.every((i) => typeof i.key === 'string' && number(i.amount, 1, 600))
-const validTrack = (id?: string) => id === undefined || trackById.has(id)
-function validDay(day: Day, maxPlace: number) {
-  const validSlot = (s: Slot) =>
-    number(s.place, 0, maxPlace) &&
-    validTrack(s.trackId) &&
-    (s.id === undefined || (typeof s.id === 'string' && s.id.length > 0)) &&
-    (s.program === undefined ||
-      (s.trackId === undefined && validProgram(s.program)))
-  if (!validSlot(day) || !number(day.minutes, 0, 180)) return false
-  if (day.extra === undefined) return true
+  validCircuit(x)
+
+function validEntry(e: Entry) {
   return (
-    day.minutes > 0 &&
-    Array.isArray(day.extra) &&
-    day.extra.every((s) => validSlot(s) && number(s.minutes, 1, 180)) &&
-    new Set(sessions(day).map(slotId)).size === 1 + day.extra.length
+    validDate(e?.date) &&
+    (e.record === undefined ||
+      (number(e.record?.reps, 1, 999) &&
+        number(e.record.seconds, 1, 60) &&
+        typeof e.record.key === 'string')) &&
+    number(e.elapsed, 0, 10800) &&
+    typeof e.name === 'string' &&
+    typeof e.time === 'string' &&
+    (e.sessionIndex === undefined || number(e.sessionIndex, 0, 2)) &&
+    (e.slot === undefined || typeof e.slot === 'string') &&
+    (e.trackId === undefined || typeof e.trackId === 'string') &&
+    (e.adjust === undefined || Number.isInteger(e.adjust)) &&
+    number(e.difficulty, 1, 5) &&
+    ids(e.pain, zones.length) &&
+    Array.isArray(e.sets) &&
+    e.sets.every((x) => pair(x?.name))
   )
 }
+const validTrack = (id?: string) => id === undefined || trackById.has(id)
+// A bad copy of a personal circuit must not discard other slots on the same day.
+function recoverDay(day: Day, maxPlace: number, invalid: () => void) {
+  const { extra = [], ...first } = day ?? {}
+  const seen = new Set<string>()
+  if (!Array.isArray(extra)) invalid()
+  const slots = [first, ...(Array.isArray(extra) ? extra : [])].filter(
+    (s, i) => {
+      if (s) migrateTrack(s)
+      if (
+        !number(s?.place, 0, maxPlace) ||
+        !number(s.minutes, i ? 1 : 0, 180) ||
+        !validTrack(s.trackId) ||
+        (s.id !== undefined && (typeof s.id !== 'string' || !s.id)) ||
+        seen.has(slotId(s)) ||
+        (s.program !== undefined &&
+          (s.trackId !== undefined || !validProgram(s.program)))
+      ) {
+        invalid()
+        return false
+      }
+      if (s.program) migrateProgram(s.program)
+      if (!s.minutes && Array.isArray(extra) && extra.length) {
+        invalid()
+        return false
+      }
+      seen.add(slotId(s))
+      return true
+    },
+  )
+  return asDay(slots)
+}
 
-function validate(d: Data) {
-  const p = d.profile,
-    s = p.schedule,
-    r = d.reminder
+function validProfile(p: Profile) {
+  const s = p.schedule
   const place = (v: number) => number(v, 0, p.places.length - 1)
   return (
-    d.version === 4 &&
-    validDate(d.calibrationDue) &&
     p.injuries &&
     typeof p.injuries === 'object' &&
     !Array.isArray(p.injuries) &&
     Object.entries(p.injuries).every(
       ([zone, end]) => number(+zone, 0, zones.length - 1) && validDate(end),
-    ) &&
-    (s.overrides === undefined ||
-      (s.overrides &&
-        typeof s.overrides === 'object' &&
-        !Array.isArray(s.overrides) &&
-        Object.entries(s.overrides).every(
-          ([day, x]) => validDate(day) && validDay(x, p.places.length - 1),
-        ))) &&
-    number(d.l, 0, 1) &&
-    (d.sounds === undefined || typeof d.sounds === 'boolean') &&
-    number(d.theme, 0, 2) &&
-    typeof d.ready === 'boolean' &&
-    validDate(d.since) &&
-    d.past &&
-    typeof d.past === 'object' &&
-    Object.entries(d.past).every(
-      ([day, x]) => validDate(day) && validDay(x, Number.MAX_SAFE_INTEGER),
     ) &&
     number(p.goal, 0, 3) &&
     validTrack(p.trackId) &&
@@ -180,12 +206,13 @@ function validate(d: Data) {
     number(p.sex, -1, 1) &&
     typeof p.warm === 'boolean' &&
     typeof p.stretch === 'boolean' &&
-    p.custom.every(exercise) &&
     ids(p.avoid, zones.length) &&
+    Array.isArray(p.personal) &&
     p.personal.length === 3 &&
     p.personal.every(
       (v, i) => v === '' || number(+v, [1, 50, 10][i], [120, 250, 350][i]),
     ) &&
+    Array.isArray(p.maxima) &&
     p.maxima.length === 4 &&
     p.maxima.every((m, i) => m === null || number(m, 0, i === 3 ? 600 : 200)) &&
     ['custom', 'fixed', 'regular'].includes(s.mode) &&
@@ -193,28 +220,18 @@ function validate(d: Data) {
     place(s.place) &&
     number(s.duration, 1, 180) &&
     number(s.interval, 1, 90) &&
-    s.days.length === 7 &&
-    s.days.every((x) => validDay(x, p.places.length - 1)) &&
-    typeof r.enabled === 'boolean' &&
+    s.days.length === 7
+  )
+}
+
+function validReminder(r: Reminder) {
+  return (
+    typeof r?.enabled === 'boolean' &&
     typeof r.time === 'string' &&
     time(r.time) &&
+    Array.isArray(r.delays) &&
     r.delays.length > 0 &&
-    r.delays.every((n) => number(n, 0, 1440)) &&
-    d.history.every(
-      (e) =>
-        validDate(e.date) &&
-        (e.record === undefined ||
-          (number(e.record.reps, 1, 999) &&
-            number(e.record.seconds, 1, 60) &&
-            typeof e.record.key === 'string')) &&
-        number(e.elapsed, 0, 10800) &&
-        typeof e.name === 'string' &&
-        typeof e.time === 'string' &&
-        number(e.difficulty, 1, 5) &&
-        ids(e.pain, zones.length) &&
-        e.sets.every((x) => pair(x.name)),
-    ) &&
-    d.programs.every(validProgram)
+    r.delays.every((n) => number(n, 0, 1440))
   )
 }
 type Legacy = Omit<Data, 'version' | 'programs' | 'reminder'> & {
@@ -226,7 +243,8 @@ function migrate(d: Legacy): Data {
   const { mode, days, interval, anchor, duration } = p.schedule
   const name = (free: boolean) =>
     free ? (d.l ? 'Free workout' : 'Séance libre') : 'HYVOLT'
-  if (d.run) d.run.options.name = name(d.run.options.free)
+  if (d.run?.options && typeof d.run.options === 'object')
+    d.run.options.name = name(d.run.options.free)
   return {
     ...d,
     version: 4,
@@ -247,8 +265,8 @@ function migrate(d: Legacy): Data {
     history: d.history.map((e) => ({
       ...e,
       time: '—',
-      name: name(e.free),
-      difficulty: e.difficulty + 2,
+      name: name(e?.free),
+      difficulty: e?.difficulty + 2,
     })),
     reminder: {
       enabled: r.enabled,
@@ -388,24 +406,57 @@ function migrateProgram(program: Program) {
     if (retired.has(item.key)) item.key = sideSteps.name[0]
 }
 
-function migrateWorkouts(d: Data) {
-  migrateTrack(d.profile)
-  for (const place of d.profile.places)
-    place.items = place.items.filter((id) => id !== 6)
-  for (const ex of d.profile.custom) ex.gear = ex.gear.filter((id) => id !== 6)
-  d.programs.forEach(migrateProgram)
-  const { days, overrides } = d.profile.schedule
-  for (const day of [
-    ...days,
-    ...Object.values(overrides ?? {}),
-    ...Object.values(d.past),
-  ]) {
-    for (const slot of [day, ...(day.extra ?? [])]) {
-      migrateTrack(slot)
-      if (slot.program) migrateProgram(slot.program)
+function recoverWorkouts(d: Data, invalid: () => void) {
+  // Filter before migrating. Even a null entry or a malformed items array
+  // must never reach a migration that assumes a well-formed workout.
+  function keep<T>(list: T[], valid: (item: T) => boolean): T[] {
+    if (!Array.isArray(list)) {
+      invalid()
+      return []
     }
+    const kept = list.filter(valid)
+    if (kept.length !== list.length) invalid()
+    return kept
   }
+  d.programs = keep(d.programs, validProgram)
+  d.programs.forEach(migrateProgram)
+  d.history = keep(d.history, validEntry)
   d.history.forEach((entry) => migrateName(entry, d.l))
+
+  d.past = recoverDates(d.past, Number.MAX_SAFE_INTEGER)
+  const p = d.profile
+  if (
+    !p?.schedule ||
+    !Array.isArray(p.places) ||
+    !Array.isArray(p.schedule.days)
+  )
+    return false
+  migrateTrack(p)
+  for (const place of p.places) {
+    if (!Array.isArray(place?.items)) return false
+    place.items = place.items.filter((id) => id !== 6)
+  }
+  p.custom = keep(p.custom, (ex) => {
+    if (!Array.isArray(ex?.gear)) return false
+    ex.gear = ex.gear.filter((id) => id !== 6)
+    return exercise(ex)
+  })
+  const maxPlace = p.places.length - 1
+  function recoverDates(days: Record<string, Day>, max: number) {
+    const result: Record<string, Day> = {}
+    if (!days || typeof days !== 'object' || Array.isArray(days)) invalid()
+    else
+      for (const [date, day] of Object.entries(days)) {
+        if (validDate(date)) result[date] = recoverDay(day, max, invalid)
+        else invalid()
+      }
+    return result
+  }
+  const s = p.schedule
+  s.days = s.days.map((day) => recoverDay(day, maxPlace, invalid))
+  if (s.overrides !== undefined)
+    s.overrides = recoverDates(s.overrides, maxPlace)
+  return validProfile(p)
 }
 
 function migrateRun(run: Run, l: number) {
@@ -424,14 +475,21 @@ function migrateRun(run: Run, l: number) {
   }
 }
 
-export function read(): Data {
+export type Loaded = {
+  data: Data
+  status: 'new' | 'ok' | 'recovered' | 'unreadable'
+  original?: string
+}
+
+export function load(): Loaded {
   try {
-    const value = JSON.parse(
+    const raw =
       localStorage.getItem(key) ??
-        localStorage.getItem('hyvolt.v3') ??
-        localStorage.getItem('hyvolt.v2') ??
-        'null',
-    )
+      localStorage.getItem('hyvolt.v3') ??
+      localStorage.getItem('hyvolt.v2') ??
+      localStorage.getItem('hyvolt.v1')
+    if (raw === null) return { data: fresh(), status: 'new' }
+    const value = JSON.parse(raw)
     const d: Data =
       value?.version === 2
         ? migrate(value)
@@ -443,9 +501,50 @@ export function read(): Data {
               profile: { ...value.profile, injuries: {} },
             }
           : value
-    if (!d) return fresh()
-    migrateWorkouts(d)
-    if (!validate(d)) return fresh()
+    if (d?.version !== 4) throw Error('Unsupported save')
+    const defaults = fresh()
+    let recovered = false
+    function invalid() {
+      recovered = true
+    }
+    if (!number(d.l, 0, 1)) {
+      invalid()
+      d.l = defaults.l
+    }
+    if (!recoverWorkouts(d, invalid) || typeof d.ready !== 'boolean') {
+      // Keep independent collections accessible in memory even if the profile
+      // cannot safely be used. Never persist a replacement profile.
+      return {
+        status: 'unreadable',
+        data: {
+          ...defaults,
+          l: d.l,
+          history: d.history,
+          programs: d.programs,
+          past: d.past,
+        },
+      }
+    }
+    if (!validReminder(d.reminder)) {
+      invalid()
+      d.reminder = defaults.reminder
+    }
+    if (!validDate(d.calibrationDue)) {
+      invalid()
+      d.calibrationDue = defaults.calibrationDue
+    }
+    if (!validDate(d.since)) {
+      invalid()
+      d.since = defaults.since
+    }
+    if (!number(d.theme, 0, 2)) {
+      invalid()
+      d.theme = defaults.theme
+    }
+    if (d.sounds !== undefined && typeof d.sounds !== 'boolean') {
+      invalid()
+      delete d.sounds
+    }
     if (!d.ready)
       d.profile.personal = d.profile.personal.map(
         (v, i) => v || initial.personal[i],
@@ -461,7 +560,9 @@ export function read(): Data {
           !run.options ||
           !number(run.options.minutes, 1, 180) ||
           !Array.isArray(run.steps) ||
-          !run.steps.length ||
+          !hasWork(run.steps) ||
+          (run.options.program !== undefined &&
+            !validProgram(run.options.program)) ||
           !number(run.index, 0, run.steps.length) ||
           (run.options.name !== undefined &&
             typeof run.options.name !== 'string') ||
@@ -484,8 +585,14 @@ export function read(): Data {
         delete d.run
       }
     }
-    return d
+    return recovered
+      ? { data: d, status: 'recovered', original: raw }
+      : { data: d, status: 'ok' }
   } catch {
-    return fresh()
+    return { data: fresh(), status: 'unreadable' }
   }
+}
+
+export function read(): Data {
+  return load().data
 }

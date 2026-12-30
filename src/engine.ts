@@ -71,6 +71,9 @@ export type Step = {
   kind: 'rest' | 'warm' | 'stretch' | 'work'
 }
 
+export const hasWork = (steps: Step[]) =>
+  steps.some((s) => s.kind === 'work' && s.ex && s.seconds > 0)
+
 export function adaptation(
   progress: number,
   difficulty: number,
@@ -215,7 +218,9 @@ export function generate(
   const allowed = pool(p, o)
   const mobility = allowed.filter((e) => e.zone === 5 && e.timed)
   const workout =
-    (!o.free || o.trackId) && o.zone < 0 ? workoutFor(p, o.date, o) : undefined
+    !o.program && (!o.free || o.trackId) && o.zone < 0
+      ? workoutFor(p, o.date, o)
+      : undefined
   const trackId = workout?.track.id
   const exercises = workout
     ? movements(workout.session, allowed)
@@ -271,6 +276,7 @@ export function generate(
       : trackId === 'fenrir'
         ? Math.floor((left + 60 - circuit.at(-1)!.seconds) / cost)
         : Math.floor((left + between) / (cost - rest + between))
+  if (cycles < 1) return []
   for (let cycle = 0; cycle < cycles; cycle++) {
     for (const step of circuit) {
       steps.push({ ...step, cycle })

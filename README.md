@@ -2,6 +2,8 @@
 
 Application de fitness Android hors ligne. React, TypeScript et Vite sont embarqués via Capacitor 8. Le profil, les séances et les rappels restent sur l’appareil sous la clé `hyvolt.v4`. La photo est enregistrée séparément sous forme de miniature JPEG dans `hyvolt.photo`. Aucun compte requis. Seule la recherche et la récupération des mises à jour utilisent GitHub. Les données ne sont pas chiffrées par l’application. Effacer le stockage ou désinstaller l’APK supprime l’historique.
 
+Si la sauvegarde est illisible, HYVOLT affiche un avertissement et fonctionne en mémoire sans écraser les données. Relancer l’application pour retenter la lecture. En cas de récupération partielle, HYVOLT isole les entrées invalides et conserve une copie de l’original sous `hyvolt.v4.recovery` avant d’enregistrer les modifications. Si la copie échoue, l’original reste en place. La réinitialisation complète efface également cette copie.
+
 ## Développement
 
 Utiliser Node.js 22.12+ ou 24 et npm. Depuis la racine du projet, lancer
@@ -18,7 +20,7 @@ npm test
 npm run build
 ```
 
-Vitest couvre le générateur, le chronomètre et un parcours React sous jsdom. Le build vérifie les types et produit `dist/` avec les polices et illustrations locales.
+Vitest couvre le générateur, le chronomètre et les parcours React sous jsdom. Avec le JDK 21 dans le PATH, `npm test` exécute aussi le contrôle SHA-256 Java sur des fichiers de test, sans SDK Android. Le build vérifie les types et produit `dist/` avec les polices et illustrations locales.
 
 ## APK Android de test
 
@@ -35,9 +37,15 @@ La dernière commande suppose un téléphone connecté avec débogage USB autori
 
 ## Mises à jour Android
 
-Au lancement, HYVOLT vérifie les versions publiées sur GitHub. Si une version plus récente dispose d’un APK, « Mise à jour en cours » bloque l’accès, le téléchargement démarre et HYVOLT ouvre l’installateur. Android peut demander d’autoriser cette source puis de confirmer l’installation. Après une interruption, « Réessayer » reprend avec l’APK en cache s’il est valide. Sans réseau, HYVOLT démarre librement, même si une mise à jour a déjà été détectée.
+**Utiliser exclusivement les APK des [publications du dépôt officiel Garylax/hyvolt](https://github.com/Garylax/hyvolt/releases).** La clé privée de signature de l’alpha est publique. Un tiers peut donc signer un APK frauduleux qu’Android pourrait accepter comme mise à jour et qui aurait alors accès aux données locales.
 
-Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.9.0-alpha.9` correspond par exemple à `versionName "0.9.0-alpha.9"` et `versionCode 14`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
+Au lancement en ligne, HYVOLT vérifie les versions publiées sur GitHub. Lorsqu’une mise à jour avec APK est disponible, HYVOLT affiche la progression et ouvre l’installateur après vérification. Android peut demander d’autoriser cette source puis de confirmer l’installation. Sans réseau, HYVOLT démarre librement, même si une mise à jour a déjà été détectée.
+
+L’application Android vérifie le paquet, la version et la signature. Si l’API GitHub fournit une empreinte SHA-256 pour l’APK, HYVOLT la compare au fichier téléchargé, y compris lors d’une reprise depuis le cache. Une empreinte différente ou mal formée interrompt l’installation et laisse l’application accessible. Si GitHub omet l’empreinte, seuls les contrôles habituels s’appliquent pour permettre la mise à jour des anciennes publications.
+
+L’empreinte provient de la même publication que l’APK. Une compromission du dépôt permettrait de modifier les deux. La clé actuelle est conservée pendant l’alpha pour permettre les mises à jour sur place. **Avant la bêta ou une diffusion large**, une migration vers une clé privée est prévue avec une stratégie de conservation des données. Il est également recommandé de signer le manifeste de mise à jour avec une seconde clé privée conservée hors du dépôt et d’embarquer uniquement sa clé publique de vérification. Ce mécanisme reste à mettre en place.
+
+Pour la publication, conserver le même identifiant Android et la même clé de signature, augmenter `versionCode` et aligner `versionName` sur la version du paquet npm. Le tag `v0.9.1-alpha.9` correspond par exemple à `versionName "0.9.1-alpha.9"` et `versionCode 15`. Dans le navigateur, la vérification manuelle des réglages donne un lien direct vers l’APK.
 
 ## Essai rapide
 

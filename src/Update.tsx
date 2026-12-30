@@ -129,7 +129,12 @@ export function useAndroidUpdate(t: Context['t']) {
   const notice = failure && (
     <aside>
       <p role="alert">
-        {failure.code === 'PERMISSION'
+        {failure.code === 'DIGEST'
+          ? t(
+              'Installation refusée. L’empreinte SHA-256 de l’APK ne correspond pas à celle publiée sur GitHub.',
+              'Installation refused. The APK’s SHA-256 digest does not match the one published on GitHub.',
+            )
+          : failure.code === 'PERMISSION'
           ? t(
               'Autorise HYVOLT à installer cette mise à jour dans les réglages Android.',
               'Allow HYVOLT to install this update in Android settings.',

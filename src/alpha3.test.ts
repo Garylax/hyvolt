@@ -1,7 +1,7 @@
 import gradle from '../android/app/build.gradle?raw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { checkUpdates, version } from './releases'
-import { read, key } from './storage'
+import { read, key, load } from './storage'
 import { initial } from './engine'
 import { circuitPlan, empty } from './circuit'
 import { reminderDates } from './native'
@@ -94,7 +94,7 @@ it('migre les données 0.2, les trois anciens ressentis et les rappels sans inve
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(data) })
   expect(read()).toEqual(data)
 })
-it('réinitialise proprement le stockage illisible ou structurellement invalide', () => {
+it('distingue une sauvegarde illisible ou invalide d’une première installation', () => {
   const fresh = read()
   for (const item of [
     '{bad',
@@ -107,7 +107,7 @@ it('réinitialise proprement le stockage illisible ou structurellement invalide'
     }),
   ]) {
     vi.stubGlobal('localStorage', { getItem: () => item })
-    expect(read()).toEqual(fresh)
+    expect(load()).toEqual({ status: 'unreadable', data: fresh })
   }
 })
 it('ordonne les délais libres, y compris la veille, sans doubler le même rappel', () => {
@@ -132,12 +132,12 @@ it('aligne la version de l’APK Android sur celle du manifeste de mise à jour'
 
 it('compare les versions numériques et privilégie un APK du dépôt', async () => {
   const url =
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.0-alpha.10/hyvolt.apk'
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.1-alpha.10/hyvolt.apk'
   const fetch = vi.fn().mockResolvedValue(
     response([
-      { tag_name: 'v0.9.0-alpha.6' },
+      { tag_name: 'v0.9.1-alpha.6' },
       {
-        tag_name: 'v0.9.0-alpha.10',
+        tag_name: 'v0.9.1-alpha.10',
         assets: [{ browser_download_url: url }],
       },
       { tag_name: '1.0.0', draft: true },
@@ -145,7 +145,7 @@ it('compare les versions numériques et privilégie un APK du dépôt', async ()
   )
   vi.stubGlobal('fetch', fetch)
   await expect(checkUpdates()).resolves.toEqual({
-    version: 'v0.9.0-alpha.10',
+    version: 'v0.9.1-alpha.10',
     url,
   })
   expect(fetch.mock.calls[0][0]).toBe(

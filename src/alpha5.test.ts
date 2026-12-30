@@ -54,7 +54,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const tag = 'v0.9.0-alpha.10'
+const tag = 'v0.9.1-alpha.10'
 const url =
   'https://github.com/Garylax/hyvolt/releases/download/' +
   tag +
@@ -67,7 +67,7 @@ function release(tag_name: string, ...urls: string[]) {
     assets: urls.map((browser_download_url) => ({ browser_download_url })),
   }
 }
-function response(...releases: ReturnType<typeof release>[]) {
+function response(...releases: unknown[]) {
   return { ok: true, json: async () => releases }
 }
 
@@ -91,10 +91,48 @@ it('ignore les versions sans APK direct du dépôt et les URL de tags différent
   await expect(checkUpdates()).resolves.toEqual({ version: tag, url })
 })
 
-function Root() {
-  const { screen, notice } = useAndroidUpdate((fr) => fr)
+function Root({ en = false }: { en?: boolean }) {
+  const { screen, notice } = useAndroidUpdate((fr, english) => en ? english : fr)
   return screen ?? createElement('div', null, 'Accueil', notice)
 }
+it('transmet le digest de l’APK sélectionné et signale un refus en français et en anglais sans bloquer', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const digest = 'sha256:' + 'ab'.repeat(32)
+  const assets = [
+    { browser_download_url: url + '.txt', digest: 'sha256:' + '00'.repeat(32) },
+    { browser_download_url: url, digest },
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ tag_name: tag, assets })))
+  install.mockRejectedValueOnce({ code: 'DIGEST' }).mockRejectedValueOnce({ code: 'DIGEST' })
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(Root)))
+  expect(install).toHaveBeenCalledExactlyOnceWith({ url, version: tag, digest })
+  expect(container.textContent).toContain('Accueil')
+  expect(container.querySelector('[role=alert]')?.textContent).toContain('Installation refusée')
+  await act(async () => container.querySelector('button')!.click())
+  expect(install).toHaveBeenNthCalledWith(2, { url, version: tag, digest })
+  await act(async () => root.render(createElement(Root, { en: true })))
+  expect(container.querySelector('[role=alert]')?.textContent).toContain('SHA-256 digest does not match')
+  act(() => container.querySelectorAll('button')[1].click())
+  expect(container.textContent).toBe('Accueil')
+  act(() => root.unmount())
+})
+
+it('accepte un digest absent ou null et transmet une valeur invalide pour refus natif', async () => {
+  const fetch = vi.fn()
+  for (const digest of [undefined, null, 'sha256:bad', 42]) {
+    fetch.mockResolvedValueOnce(response({
+      tag_name: tag, assets: [{ browser_download_url: url, digest }],
+    }))
+  }
+  vi.stubGlobal('fetch', fetch)
+  await expect(checkUpdates()).resolves.toStrictEqual({ version: tag, url })
+  await expect(checkUpdates()).resolves.toStrictEqual({ version: tag, url })
+  await expect(checkUpdates()).resolves.toMatchObject({ digest: 'sha256:bad' })
+  await expect(checkUpdates()).resolves.toMatchObject({ digest: '' })
+})
+
 it('affiche la progression native puis les étapes Android sans ouvrir de lien', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(release(tag, url))))

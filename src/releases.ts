@@ -26,9 +26,9 @@ function compare(a: number[], b: number[]) {
 type Release = {
   tag_name: string
   draft?: boolean
-  assets?: { browser_download_url: string }[]
+  assets?: { browser_download_url: string; digest?: string | null }[]
 }
-export type Update = { version: string; url: string }
+export type Update = { version: string; url: string; digest?: string }
 export async function checkUpdates(): Promise<Update | null> {
   if (!navigator.onLine) throw new Error('Offline')
   const controller = new AbortController()
@@ -84,6 +84,10 @@ export async function checkUpdates(): Promise<Update | null> {
       if (!apk) continue
       best = parts
       update = { version: name, url: apk.browser_download_url }
+      // Older assets can lack a digest. Never downgrade a malformed value
+      // to an absent one, since Android must reject it.
+      if (apk.digest != null)
+        update.digest = typeof apk.digest === 'string' ? apk.digest : ''
     }
     if (!recognized && releases.some((r) => !r.draft)) throw Error()
     return update

@@ -14,12 +14,14 @@ import { zones, type Exercise } from './catalog'
 import {
   compatibleVariant,
   generate,
+  hasWork,
   target,
   type Options,
   type Run,
 } from './engine'
 import {
   circuitPlan,
+  generateCircuit,
   exerciseKey,
   empty,
   type Circuit,
@@ -37,6 +39,7 @@ import {
   loadChange,
 } from './ui'
 import { workoutFor } from './programs'
+import { validProgram } from './storage'
 import { ExerciseList } from './Library'
 
 type Props = Context & {
@@ -79,6 +82,7 @@ export function Prepare({
   const [saved, confirm] = useState(!!options.program)
   const plan = circuitPlan(profile, o, c)
   const steps = custom ? plan.steps : generate(profile, o, draft ?? swaps)
+  const playable = hasWork(steps)
   const cycles = steps.filter((s) => s.kind === 'work' && s.slot === 0).length
   const first = steps.filter((s) => s.kind === 'work' && s.cycle === 0)
   const item = first.find((s) => s.slot === slot)?.ex
@@ -120,7 +124,7 @@ export function Prepare({
   }
   useBack(back)
   function play() {
-    if (!steps.length) return
+    if (!playable) return
     start({
       steps,
       options: {
@@ -374,6 +378,7 @@ export function Prepare({
                     warm: settings.warm,
                     stretch: settings.stretch,
                   }
+                  if (!playable || !validProgram(program)) return
                   save([
                     program,
                     ...programs.filter((x) => x.name !== programName),
@@ -381,7 +386,7 @@ export function Prepare({
                   confirm(true)
                   go(2)
                 },
-                !o.name?.trim() || !steps.length,
+                !o.name?.trim() || !playable,
               )}
             </footer>
           </>
@@ -421,7 +426,7 @@ export function Prepare({
               )}
               <div className="row">
                 <button
-                  disabled={!steps.length}
+                  disabled={!playable}
                   onClick={() => {
                     show('name')
                     window.scrollTo(0, 0)
@@ -431,7 +436,7 @@ export function Prepare({
                   {saved && <Check size={16} aria-hidden="true" />}
                   {saveLabel}
                 </button>
-                {submit(t('Commencer', 'Start'), play, !steps.length)}
+                {submit(t('Commencer', 'Start'), play, !playable)}
               </div>
             </footer>
           </>
@@ -496,7 +501,7 @@ export function Prepare({
               })}
             </footer>
           </>
-        ) : steps.length ? (
+        ) : playable ? (
           <>
             <h1>{programName}</h1>
             {phases}
@@ -614,21 +619,8 @@ function CircuitEditor({
         <button
           disabled={!plan.available.length}
           onClick={() => {
-            const generated = generate(p, o)
-            const round = generated.filter(
-              (x) => x.kind === 'work' && x.cycle === 0,
-            )
-            const rest = generated.find((x) => x.kind === 'rest')?.seconds ?? 0
-            change({
-              items: round.map((x) => ({
-                key: exerciseKey(x.ex!),
-                amount: x.reps || x.seconds,
-              })),
-              cycles: generated.filter((x) => x.kind === 'work' && x.slot === 0)
-                .length,
-              rest,
-              between: rest,
-            })
+            const generated = generateCircuit(p, o)
+            if (generated) change(generated)
           }}
         >
           {t('Générer un circuit', 'Generate circuit')}

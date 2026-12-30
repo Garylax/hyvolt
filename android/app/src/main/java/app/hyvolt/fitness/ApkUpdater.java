@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,8 +56,10 @@ public class ApkUpdater extends Plugin {
             try {
                 String version = call.getString("version", "").replaceFirst("^[vV]", "");
                 File target = apk();
-                // A refused permission or a cancelled installation can be retried offline.
-                if (!matches(target, version)) {
+                // A cancelled installation can be retried with the cached APK.
+                if (matches(target, version)) {
+                    if (!verifyDigest(call, target)) return;
+                } else {
                     File directory = target.getParentFile();
                     if (!directory.isDirectory() && !directory.mkdirs()) {
                         throw new IOException("Cannot create update cache");
@@ -64,7 +67,7 @@ public class ApkUpdater extends Plugin {
                     File partial = new File(getContext().getCacheDir(), "hyvolt-download.apk");
                     try {
                         download(new URL(url), partial);
-                        progress("verifying", 0, 0);
+                        if (!verifyDigest(call, partial)) return;
                         if (!matches(partial, version)) {
                             call.reject("Incompatible APK", "INVALID");
                             return;
@@ -79,6 +82,14 @@ public class ApkUpdater extends Plugin {
                 call.reject("APK download or verification failed", e);
             }
         });
+    }
+
+    private boolean verifyDigest(PluginCall call, File file) throws IOException, NoSuchAlgorithmException {
+        progress("verifying", 0, 0);
+        if (ApkIntegrity.matches(file, call.getString("digest"))) return true;
+        file.delete(); // A retry must fetch a fresh copy.
+        call.reject("APK SHA-256 mismatch", "DIGEST");
+        return false;
     }
 
     private void download(URL url, File file) throws IOException {
@@ -172,7 +183,23 @@ public class ApkUpdater extends Plugin {
 
     @ActivityCallback
     private void permissionReturned(PluginCall call, ActivityResult result) {
-        if (call != null) launch(call, false);
+        if (call == null) return;
+        // The user may have spent time outside the app. Recheck the file
+        // before granting the installer access to it.
+        worker.execute(() -> {
+            try {
+                File target = apk();
+                if (!verifyDigest(call, target)) return;
+                String version = call.getString("version", "").replaceFirst("^[vV]", "");
+                if (!matches(target, version)) {
+                    call.reject("Incompatible APK", "INVALID");
+                    return;
+                }
+                getActivity().runOnUiThread(() -> launch(call, false));
+            } catch (Exception e) {
+                call.reject("APK verification failed", e);
+            }
+        });
     }
 
     @ActivityCallback

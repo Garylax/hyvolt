@@ -16,7 +16,8 @@ import { Library, FreeWorkout } from './Library'
 import { Avatar, Account } from './Account'
 import { useBack } from './navigation'
 import {
-  read,
+  load,
+  recoveryKey,
   pending,
   readPhoto,
   resetData,
@@ -51,7 +52,9 @@ import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 function App() {
   const [photo, setPhoto] = useState(readPhoto)
-  const [data, set] = useState(read)
+  const [startup, setStartup] = useState(load)
+  const [data, set] = useState(startup.data)
+  const unreadable = startup.status === 'unreadable'
   const { profile: p, l, theme, ready, run, history } = data
   const [trail, navigate] = useState([0]),
     [page, open] = useState(''),
@@ -83,6 +86,7 @@ function App() {
   }
   function reset() {
     const fresh = resetData()
+    setStartup({ data: fresh, status: 'new' })
     setPhoto('')
     set(fresh)
     edit(fresh.profile)
@@ -119,13 +123,21 @@ function App() {
     patch: (v: Partial<Profile>) => change({ profile: { ...p, ...v } }),
   }
   useEffect(() => {
+    if (unreadable) return
     try {
+      if (startup.original !== undefined) {
+        if (data === startup.data) return
+        // Never replace a partially recovered save if its backup fails.
+        localStorage.setItem(recoveryKey, startup.original)
+        setStartup({ data, status: 'recovered' })
+        return
+      }
       localStorage.setItem(key, JSON.stringify(data))
       fail(false)
     } catch {
       fail(true)
     }
-  }, [data])
+  }, [data, startup])
   useEffect(() => {
     document.documentElement.lang = l ? 'en' : 'fr'
     const media = window.matchMedia?.('(prefers-color-scheme: light)')
@@ -148,6 +160,7 @@ function App() {
     change({ past, since: today })
   }, [today, ready])
   useEffect(() => {
+    if (unreadable) return
     let active = true
     remind(data.reminder, p.schedule, l)
       .then(() => {
@@ -163,7 +176,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [data.reminder, p.schedule, l, today])
+  }, [data.reminder, p.schedule, l, today, unreadable])
   useEffect(() => {
     function refresh() {
       date(dateKey())
@@ -277,6 +290,22 @@ function App() {
   return (
     <main>
       {notice}
+      {unreadable && (
+        <p role="alert">
+          {t(
+            'Sauvegarde illisible ou inaccessible. Les données existantes sont préservées. Les modifications ne seront pas enregistrées. Relance l’application pour réessayer.',
+            'Save unreadable or unavailable. Existing data is preserved. Changes will not be saved. Restart the app to try again.',
+          )}
+        </p>
+      )}
+      {startup.status === 'recovered' && (
+        <p role="status">
+          {t(
+            'Sauvegarde récupérée en partie. Les entrées invalides ont été isolées et l’original est conservé.',
+            'Save partially recovered. Invalid entries were isolated and the original has been preserved.',
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert">
           {t(

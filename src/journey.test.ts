@@ -8,7 +8,6 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
-  localStorage.setItem('hyvolt.v2', '{invalid')
   document.body.innerHTML = '<div id="root"></div>'
   await act(async () => {
     await import('./main')
@@ -272,11 +271,11 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
         ok: true,
         json: async () => [
           {
-            tag_name: 'v0.9.0',
+            tag_name: 'v0.9.1',
             assets: [
               {
                 browser_download_url:
-                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.0/hyvolt.apk',
+                  'https://github.com/Garylax/hyvolt/releases/download/v0.9.1/hyvolt.apk',
               },
             ],
           },
@@ -295,7 +294,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   )
   await check()
   expect(document.querySelector('.version a')?.getAttribute('href')).toBe(
-    'https://github.com/Garylax/hyvolt/releases/download/v0.9.0/hyvolt.apk',
+    'https://github.com/Garylax/hyvolt/releases/download/v0.9.1/hyvolt.apk',
   )
   tap('Clair')
   expect(document.body.classList.contains('light')).toBe(true)
@@ -513,6 +512,7 @@ it('crée le programme, joue une séance du jour, adapte la suite et conserve le
   tap('Annuler')
   expect(read().history).toHaveLength(1)
   tap('Réinitialiser complètement')
+  localStorage.setItem('hyvolt.v2', '{invalid')
   tap('Tout effacer')
   expect(document.querySelector('.welcome')).toBeTruthy()
   expect(read()).toMatchObject({
